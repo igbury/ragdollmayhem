@@ -311,7 +311,8 @@ end
 function Progress.buy(player: Player, id: any): boolean
 	local price = type(id) == "string" and Progression.PRICE[id]
 	local cash = player:GetAttribute(Progression.CASH) or 0
-	if not price or not player:GetAttribute("ProgressLoaded") or Progression.missing(player, id) == nil or cash < price then
+	local waits = type(id) == "string" and require(game:GetService("ReplicatedStorage").Shared.Release).waits(id)
+	if not price or waits or not player:GetAttribute("ProgressLoaded") or Progression.missing(player, id) == nil or cash < price then
 		return false -- not for sale, saves not in yet, already theirs, or too poor
 	end
 	player:SetAttribute(Progression.CASH, cash - price)

@@ -6,6 +6,7 @@
 -- The kill counters below (Kills, RangedKills, ThrownKills) stay as stats and for the analytics funnels.
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 local Shop = require(script.Parent:WaitForChild("Shop")) -- ALL WEAPONS and the other passes unlock too
+local Release = require(script.Parent:WaitForChild("Release")) -- the update's new things wait for its time
 
 local Progression = {}
 
@@ -127,6 +128,9 @@ end
 
 -- nil when `player` may use weapon `id`, else what it still takes ("1000$", "25 KILLS" or GROUP_NEED).
 function Progression.missing(player: Player, id: string): string?
+	if Release.waits(id) then
+		return Release.LOCKED_TEXT -- the update's new things open at Release.AT, for everyone
+	end
 	if Progression.GROUP[id] then
 		return if player:GetAttribute(Progression.GROUP_ATTRIBUTE) then nil else Progression.GROUP_NEED
 	end

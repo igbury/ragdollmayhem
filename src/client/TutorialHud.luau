@@ -198,7 +198,7 @@ function TutorialHud.start()
 		local best, bestPrice = nil, math.huge
 		for _, w in Weapons do
 			local price = Progression.PRICE[w.id]
-			if price and price < bestPrice and Progression.missing(player, w.id) then
+			if price and price < bestPrice and Progression.missing(player, w.id) and not require(Shared.Release).waits(w.id) then
 				best, bestPrice = w, price
 			end
 		end

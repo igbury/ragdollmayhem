@@ -193,6 +193,8 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 
 	task.spawn(function()
 		task.wait(3) -- the bike asset loads (server/Bike)
+		local Release = require(game:GetService("ReplicatedStorage").Shared.Release)
+		task.wait(Release.left()) -- they ride out with the update (shared/Release)
 		for i = 1, RIDERS do
 			local r: Rider = { wp = 1, heading = 0 }
 			local a, b = ROUTE[i], ROUTE[i % #ROUTE + 1]

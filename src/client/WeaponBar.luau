@@ -259,7 +259,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	end
 	local function take(i: number)
 		local need = missing(i)
-		local price = need and i <= #weapons and Progression.PRICE[weapons[i].id]
+		local price = need and i <= #weapons and not require(ReplicatedStorage.Shared.Release).waits(weapons[i].id) and Progression.PRICE[weapons[i].id] -- not out yet: just LOCKED (shared/Release)
 		if price then
 			local cash = player:GetAttribute(Progression.CASH) or 0
 			if asked == i and os.clock() - askedAt < CONFIRM_TIME then
@@ -844,6 +844,10 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		end
 	end)
 	player:GetAttributeChangedSignal(Progression.GROUP_ATTRIBUTE):Connect(relock)
+	local Release = require(ReplicatedStorage.Shared.Release)
+	if not Release.out() then
+		task.delay(Release.left() + 0.5, function() relock(); checkAfford() end) -- the update's new things open (shared/Release)
+	end
 	for _, key in { "AllWeapons", "AllGuns", "AllMelee", "AllExplosives", "Anime", "Doomsday" } do -- passes that unlock (shared/Shop)
 		player:GetAttributeChangedSignal("Pass" .. key):Connect(relock)
 	end

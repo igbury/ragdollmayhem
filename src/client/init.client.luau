@@ -4458,4 +4458,5 @@ require(script:WaitForChild("TutorialHud")).start()
 require(script:WaitForChild("MedicAim")).start(dummyFolder)
 require(script:WaitForChild("Disasters")).start() -- tornado, tsunami, meteors, nuke (server/Disasters)
 require(script:WaitForChild("CashHud")).start() -- the cash counter, top right
+require(script:WaitForChild("ReleaseCountdown")).start() -- the update's countdown, top centre (shared/Release)
 require(script:WaitForChild("HitFeel")) -- our blows' combo counter and KO moment (Fx.ourHit)

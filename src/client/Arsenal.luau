@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Progression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Progression"))
+local Release = require(ReplicatedStorage.Shared:WaitForChild("Release")) -- the update's new things wait for its time
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
 local Shop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shop"))
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -295,7 +296,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		for _, card in order do
 			if card.ride then -- RIDES: RIDE once bought, else its price (BUY when the cash covers it)
 				local need = Progression.missing(player, card.ride)
-				local afford = need and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
+				local afford = need and not Release.waits(card.ride) and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
 				card.button.Text = if afford then `BUY {need}` else need or "RIDE"
 				card.button.BackgroundColor3 = if afford then KINDS.medical.ink else BLACK
 				local c = KINDS.ride
@@ -308,7 +309,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			local equipped = if i > api.attackFrom then held ~= nil and held == api.attacks[i - api.attackFrom] else api.get() == i and not held
 			local lock = api.locked and api.locked(i) -- weapon progression: what it still needs
 			local price = lock and i <= #weapons and Progression.PRICE[w.id]
-			local afford = price and (player:GetAttribute(Progression.CASH) or 0) >= price
+			local afford = price and not Release.waits(w.id) and (player:GetAttribute(Progression.CASH) or 0) >= price
 			card.button.Text = afford and `BUY {lock}` or lock or equipped and "EQUIPPED!" or "EQUIP" -- out of reach: just what it takes (80$)
 			card.button.BackgroundColor3 = if afford then KINDS.medical.ink elseif equipped then WHITE else BLACK
 			card.button.TextColor3 = if equipped and not lock then BLACK else WHITE
@@ -533,6 +534,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			Name = "Pick", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 48,
 		})
 		hit.Activated:Connect(function()
+			if Release.waits(e.ride or (w and w.id) or "") then return end -- not out yet: no buying, no cash pack (shared/Release)
 			if e.ride and Progression.missing(player, e.ride) then -- not theirs yet: buy it (short: the cash pack that covers it)
 				local short = Progression.PRICE[e.ride] - (player:GetAttribute(Progression.CASH) or 0)
 				if short > 0 then
@@ -660,6 +662,11 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 	player.AttributeChanged:Connect(function(attribute) -- cash in, a weapon or a pass bought
 		if cover.Visible and (attribute == Progression.CASH or attribute == Progression.ATTRIBUTE.kills or attribute:sub(1, 3) == "Own" or attribute:sub(1, 4) == "Pass") then refresh(true) end
 	end)
+	if not Release.out() then
+		task.delay(Release.left() + 0.5, function() -- the update's new things open (shared/Release)
+			if cover.Visible then refresh(true) end
+		end)
+	end
 	backdrop.Activated:Connect(function() setOpen(false) end)
 	UIS.InputBegan:Connect(function(input, processed)
 		if processed or UIS:GetFocusedTextBox() then return end
