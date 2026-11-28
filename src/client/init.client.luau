@@ -111,14 +111,14 @@ local aimAnims = {} -- third-person aiming poses, see AimPose
 for _, kind in { "gun", "rocket", "throw" } do
 	local anim = Instance.new("Animation")
 	anim.AnimationId = keyframeId(require(script:WaitForChild("AimPose"))(kind))
-	aimAnims[kind] = anim
+	if anim.AnimationId ~= "" then aimAnims[kind] = anim end
 end
 local aimTracks: { [string]: AnimationTrack } = {}
 local dragAnims = {} -- holding a dummy in one hand (F): at your side / pressing it down / raking it / the punt, see DragPose
 for _, kind in { "hold", "scrape", "punt", "smash" } do
 	local anim = Instance.new("Animation")
 	anim.AnimationId = keyframeId(require(script:WaitForChild("DragPose"))(kind))
-	dragAnims[kind] = anim
+	if anim.AnimationId ~= "" then dragAnims[kind] = anim end -- live, a clip missing from AnimIds is "" and LoadAnimation would kill onCharacter
 end
 local dragTracks: { [string]: AnimationTrack } = {}
 
@@ -968,6 +968,8 @@ local function buildArms(char: Model)
 		local lowerOffset = joint(hand, lower, "Wrist")
 		local elbowOffset = joint(lower, upper, "Elbow")
 		if not (lowerOffset and elbowOffset) then
+			warn(("[Arms] %s: hand=%s lower=%s upper=%s wrist=%s elbow=%s; ball fist stays"):format(
+				prefix, tostring(hand), tostring(lower), tostring(upper), tostring(lowerOffset ~= nil), tostring(elbowOffset ~= nil)))
 			continue
 		end
 		local function stretch(cf: CFrame): CFrame
@@ -977,7 +979,10 @@ local function buildArms(char: Model)
 		local upperOffset = lowerOffset * stretch(elbowOffset)
 		local list = {}
 		for _, entry in { { hand, CFrame.identity }, { lower, lowerOffset }, { upper, upperOffset } } do
+			local was = entry[1].Archivable
+			entry[1].Archivable = true -- a part that is not archivable clones to nil (seen live, not in Studio)
 			local clone = entry[1]:Clone()
+			entry[1].Archivable = was
 			for _, child in clone:GetChildren() do
 				if not child:IsA("SurfaceAppearance") then
 					child:Destroy() -- joints, ragdoll constraints, attachments
@@ -994,8 +999,12 @@ local function buildArms(char: Model)
 			clone.Parent = model
 			table.insert(list, { part = clone, offset = entry[2] })
 		end
-		local wrist = hand:FindFirstChild(prefix .. "WristRigAttachment") :: Attachment
+		local wrist = hand:FindFirstChild(prefix .. "WristRigAttachment") :: Attachment?
 		local grip = hand:FindFirstChild(prefix .. "GripAttachment") :: Attachment?
+		if not wrist then
+			warn("[Arms] no " .. prefix .. "WristRigAttachment; ball fist stays")
+			continue
+		end
 		arms[side] = { pieces = list, wrist = wrist.Position, grip = grip and grip.CFrame or DEFAULT_GRIP }
 	end
 	-- clothing only renders on body parts that sit in a model with a Humanoid
@@ -2491,8 +2500,10 @@ local function onCharacter(char: Model)
 	carry = Vector3.zero
 	mv.low, mv.sliding, mv.dashing, mv.diveUntil = false, false, false, 0
 	task.spawn(function()
-		if not player:HasAppearanceLoaded() then
-			player.CharacterAppearanceLoaded:Wait()
+		-- ponytail: 10 s cap; live, the appearance event can be missed and the arms were never built
+		local deadline = os.clock() + 10
+		while not player:HasAppearanceLoaded() and os.clock() < deadline do
+			task.wait(0.2)
 		end
 		if player.Character == char then
 			buildArms(char)

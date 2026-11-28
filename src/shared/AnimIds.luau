@@ -14,6 +14,7 @@ return {
 	Drag_hold = "97264625439040",
 	Drag_punt = "137165099590143",
 	Drag_scrape = "108083480926031",
+	Drag_smash = "114184043402509",
 	DummyDodge = "140641961945101",
 	DummyGuard = "98444839885311",
 	DummyHaymaker = "104237341365898",
