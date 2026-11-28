@@ -74,8 +74,13 @@ Progression.PRICE = {
 	FireSyringe = 1100,
 	ExplosiveSyringe = 1400,
 	ZombieSyringe = 1600,
+	-- the rides (client/Arsenal RIDES, server/Bike): bought like a weapon, then spawned from their card
+	Scooter = 500,
+	Bike = 900,
 }
 Progression.GROUP = { Frostgun = true } -- only for joining the group
+-- [weapon id] = kills (the Kills attribute, saved): the MEDIC tools that were free unlock by kill count, not cash
+Progression.KILLS = { Bandage = 10, Cast = 25, HealSyringe = 50, DeathSyringe = 100 }
 
 function Progression.own(id: string): string
 	return "Own" .. id
@@ -120,13 +125,18 @@ function Progression.cash(weapon: string?, kind: string?, share: number?): numbe
 	return base * (Progression.KIND_CASH[kind or ""] or 1) * (share or 1)
 end
 
--- nil when `player` may use weapon `id`, else what it still takes ("1000$" or GROUP_NEED).
+-- nil when `player` may use weapon `id`, else what it still takes ("1000$", "25 KILLS" or GROUP_NEED).
 function Progression.missing(player: Player, id: string): string?
 	if Progression.GROUP[id] then
 		return if player:GetAttribute(Progression.GROUP_ATTRIBUTE) then nil else Progression.GROUP_NEED
 	end
 	if Shop.DOOMSDAY[id] then
 		return if Shop.locked(player, "Doomsday") then "DOOMSDAY PACK" else nil
+	end
+	local kills = Progression.KILLS[id]
+	if kills then
+		local short = not Shop.owns(player, "AllWeapons") and kills - (player:GetAttribute(Progression.ATTRIBUTE.kills) or 0)
+		return if short and short > 0 then `{kills} KILLS` else nil
 	end
 	local price = Progression.PRICE[id]
 	if not price or Progression.START[id] or player:GetAttribute(Progression.own(id)) then

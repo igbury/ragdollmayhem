@@ -115,7 +115,7 @@ for _, kind in { "gun", "rocket", "throw" } do
 end
 local aimTracks: { [string]: AnimationTrack } = {}
 local dragAnims = {} -- holding a dummy in one hand (F): at your side / pressing it down / raking it / the punt, see DragPose
-for _, kind in { "hold", "scrape", "punt" } do
+for _, kind in { "hold", "scrape", "punt", "smash" } do
 	local anim = Instance.new("Animation")
 	anim.AnimationId = keyframeId(require(script:WaitForChild("DragPose"))(kind))
 	dragAnims[kind] = anim
@@ -257,6 +257,12 @@ local mv = {
 	lastWallNormal = nil :: Vector3?, -- the wall last run on this airtime
 	loop = "", -- the looping movement look last reported to the server (see Others)
 }
+-- held with F, a wall within REACH ahead, one click: the wall smash (mv.startSmash). Drawn back BACK
+-- off the wall (the arm winds up: DragPose "smash"), then driven face first into it, the hit at HIT
+-- (server: the head bursts, here: impact frames); back in the fist by LENGTH. NECK: collar to the middle of the head, along the body.
+mv.SMASH = { REACH = 5.5, PROBE = 1.2, HIT = 0.17, LENGTH = 0.4, BACK = 3.5, NECK = 1.1, params = RaycastParams.new() }
+mv.SMASH.params.FilterType = Enum.RaycastFilterType.Exclude
+mv.SMASH.params.RespectCanCollide = true
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -536,7 +542,7 @@ do
 end
 local controls = label({
 	Visible = false, -- H shows it (below); the weapons have their own bar now (WeaponBar)
-	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nE  Grab / drop\nC  Fall\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
+	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
 	TextSize = 14,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextYAlignment = Enum.TextYAlignment.Bottom,
@@ -2032,6 +2038,44 @@ local function startPunt()
 	end)
 end
 
+-- Held with F, a wall right ahead, a click: smash its face into the wall (the path: the per-frame
+-- block). False when there is no wall there (the click punts instead).
+function mv.startSmash(): boolean
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not holding or not root then
+		return false
+	end
+	local look = camera.CFrame.LookVector * XZ
+	look = look.Magnitude > 0.1 and look.Unit or root.CFrame.LookVector
+	mv.SMASH.params.FilterDescendantsInstances = { char, dummyFolder }
+	-- a ball, not a thin ray: a wall with a hole already knocked in it (Map.blast) still counts
+	local wallHit = workspace:Spherecast(root.Position + Vector3.yAxis * 1.5, mv.SMASH.PROBE, look * mv.SMASH.REACH, mv.SMASH.params)
+	local body = dummyOf(holding.part)
+	if not wallHit or math.abs(wallHit.Normal.Y) >= PUNT_WALL or not (body and body:FindFirstChild("Head")) then
+		return false -- no wall, or no head left to smash: the click punts
+	end
+	local start = os.clock()
+	holding.smash = { at = start, point = wallHit.Position, normal = wallHit.Normal }
+	root.CFrame = CFrame.lookAt(root.Position, root.Position - wallHit.Normal * XZ)
+	if dragTracks.smash then
+		dragTracks.smash:Play(0.04)
+	end
+	task.delay(mv.SMASH.HIT, function()
+		if holding and holding.smash and holding.smash.at == start then
+			Sfx.playLocal(Sfx.THUD, wallHit.Position)
+			grabRemote:FireServer("wallsmash", wallHit.Position)
+			-- the head bursts on this hit (server): the manga impact frames, a freeze and a kick, here at
+			-- once rather than after the round trip
+			local skull = body:FindFirstChild("Head") :: BasePart?
+			Fx.hitstop(3)
+			Fx.kick(3)
+			Fx.impactFrames(skull and skull.Position or wallHit.Position, "CRUNCH!", Fx.KO_FRAMES, body)
+		end
+	end)
+	return true
+end
+
 -- Ground slam: R in the air arms it; the landing hits the ground with both hands, harder the
 -- faster you were falling (see updateLanding).
 local slamming = false
@@ -2109,11 +2153,11 @@ mv.began = function(input, processed)
 			return -- mid-punt: no swing, shot or throw until the kick is done
 		end
 		if holding and holding.drag then
-			if holding.punt then
+			if holding.punt or (holding.smash and os.clock() - holding.smash.at < mv.SMASH.LENGTH) then
 				return -- already on its way
 			elseif camera.CFrame.LookVector.Y < RAKE_LOOK then
 				holding.digHeld = true -- held in one hand, looking down: rake it through the ground while held
-			else
+			elseif not mv.startSmash() then
 				startPunt()
 			end
 			return
@@ -2420,9 +2464,11 @@ local function onCharacter(char: Model)
 	for kind, anim in dragAnims do
 		local track = humanoid.Animator:LoadAnimation(anim)
 		track.Priority = Enum.AnimationPriority.Action2 -- over the walk and the sprint cycle
-		track.Looped = kind ~= "punt"
+		track.Looped = kind ~= "punt" and kind ~= "smash"
 		if kind == "punt" then
 			track.Priority = Enum.AnimationPriority.Action4 -- the whole body, over everything
+		elseif kind == "smash" then
+			track.Priority = Enum.AnimationPriority.Action3 -- the swing, over the hold
 		end
 		dragTracks[kind] = track
 	end
@@ -3315,6 +3361,11 @@ task.spawn(function()
 		if processed or input.KeyCode ~= Enum.KeyCode.LeftControl then
 			return
 		end
+		local seat = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		seat = seat and seat.SeatPart
+		if seat and seat.Parent and seat.Parent:GetAttribute("Wheelie") then
+			return -- on the bike and the scooter Ctrl is the wheelie (client/BikeClient)
+		end
 		mv.ctrlCursor = not mv.ctrlCursor
 		local at = os.clock()
 		freedAt = at
@@ -3521,21 +3572,39 @@ RunService.RenderStepped:Connect(function(dt)
 					target = from * (1 - s) ^ 2 + over * (2 * s * (1 - s)) + foot * s ^ 2
 				end
 			end
+			-- the wall smash: tipped face first at the wall, drawn back, then driven in (head into the wall)
+			local smash = holding.smash
+			local smashing = smash and os.clock() - smash.at < mv.SMASH.LENGTH
+			if smashing then
+				local t = os.clock() - smash.at
+				local into = (-smash.normal * XZ).Unit
+				local faceUp = (Vector3.yAxis + into * 0.8).Unit
+				local faceLook = (into - Vector3.yAxis * 0.8).Unit
+				if turn then
+					turn.CFrame = CFrame.fromMatrix(Vector3.zero, faceLook:Cross(faceUp), faceUp, -faceLook)
+				end
+				local hitAt = smash.point - faceUp * mv.SMASH.NECK -- the head driven into the wall: the wall stops it at the face
+				local backAt = smash.point - into * mv.SMASH.BACK - faceUp * mv.SMASH.NECK + Vector3.yAxis * 0.5
+				local wind = mv.SMASH.HIT * 0.55
+				target = if t < wind then target:Lerp(backAt, t / wind)
+					elseif t < mv.SMASH.HIT then backAt:Lerp(hitAt, (t - wind) / (mv.SMASH.HIT - wind))
+					else hitAt
+			end
 			-- never below the ground actually under it: the grip is strong enough to push a body
 			-- through a thin floor (or the edge of a wall) and lose it under the map
 			bounceParams.FilterDescendantsInstances = { char, dummyFolder }
 			local ground = workspace:Raycast(target + Vector3.yAxis * 3, Vector3.yAxis * -8, bounceParams)
-			if ground and not punting then
+			if ground and not punting and not smashing then
 				target = Vector3.new(target.X, math.max(target.Y, ground.Position.Y + DRAG_COLLAR_MIN), target.Z)
 			end
 			-- and not into a wall: it stops against it and slides along, instead of being forced in
-			if not punting then
+			if not punting and not smashing then
 				target = clearOf(dragRoot.Position + Vector3.yAxis, target, 0.9, char)
 			end
 			align.Position = target
 			local body = dummyOf(holding.part)
 			local landed = body and Impact.step(holding.impact, body, dt)
-			if landed and not punting and not raking then -- raking: one long scrape, not a thud a frame
+			if landed and not punting and not raking and not smashing then -- smashing: the server's own hit -- raking: one long scrape, not a thud a frame
 				Sfx.playLocal(Sfx.THUD, landed.part.Position)
 				grabRemote:FireServer("slam", landed.part, landed.lost, landed.dir)
 			end
@@ -3760,8 +3829,8 @@ RunService.RenderStepped:Connect(function(dt)
 		dragTracks.scrape:AdjustSpeed(math.clamp((root.AssemblyLinearVelocity * XZ).Magnitude / RAKE_SPEED, 0.3, 1.6))
 	end
 	for kind, track in dragTracks do
-		if kind == "punt" then
-			continue
+		if kind == "punt" or kind == "smash" then
+			continue -- one-shots, played where they start
 		end
 		local weight = weights[kind] or 0
 		if weight > 0.02 then
@@ -4056,6 +4125,15 @@ RunService.RenderStepped:Connect(function(dt)
 				x, y = at.X * z / at.Z, at.Y * z / at.Z
 			end
 			x, y = math.clamp(x, 0.45, 1.25), math.clamp(y, -1.0, -0.4)
+			-- the wall smash (mv.startSmash): the fist hauled up and back toward you, then punched out
+			local smash = holding.smash and os.clock() - holding.smash.at
+			if smash and smash < mv.SMASH.LENGTH then
+				local wind = mv.SMASH.HIT * 0.55
+				local back = if smash < wind then smash / wind elseif smash < mv.SMASH.HIT then 1 - (smash - wind) / (mv.SMASH.HIT - wind) else 0
+				local out = if smash < wind then 0 elseif smash < mv.SMASH.HIT then (smash - wind) / (mv.SMASH.HIT - wind)
+					else 1 - (smash - mv.SMASH.HIT) / (mv.SMASH.LENGTH - mv.SMASH.HIT)
+				x, y, z = x + 0.25 * back - 0.3 * out, y + 0.45 * back + 0.15 * out, z + 0.9 * back - 0.6 * out
+			end
 			local spot = viewCF * Vector3.new(x, y, z)
 			-- knuckles along the line from your eye through the fist (the collar itself may be off
 			-- screen): the forearm then runs back out of the bottom right corner, never across the view

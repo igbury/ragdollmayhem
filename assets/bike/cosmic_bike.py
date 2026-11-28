@@ -17,6 +17,7 @@ from mathutils import Matrix, Vector as V
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE = 1024
+ALBEDO = "Bike_Albedo_1024.png"  # the scooter script imports this module and renames it
 INK_TILE = 0.97  # body UVs live in [0, INK_TILE]; the corner above it is flat ink for the outline
 X, Z = V((1, 0, 0)), V((0, 0, 1))
 SQ2 = math.sqrt(2)
@@ -528,7 +529,7 @@ def bake(objs, decal):
     k = int(SIZE * (INK_TILE + 0.004))
     px[k:, k:, :3] = INK  # the outline's corner
     img.pixels.foreach_set(px.ravel())
-    img.filepath_raw = os.path.join(HERE, "Bike_Albedo_1024.png")
+    img.filepath_raw = os.path.join(HERE, ALBEDO)
     img.file_format = "PNG"
     img.save()
     return img
@@ -647,4 +648,5 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "cosmic_bike.blend"))
 
 
-main()
+if __name__ == "__main__":
+    main()

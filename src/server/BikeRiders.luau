@@ -2,8 +2,8 @@
 -- Downtown's cyclists: a few dummies ride COSMIC bikes (server/Bike) round the skyscraper block,
 -- server-driven. Any hit (init.server hit(): a riding dummy always goes down) or anything else that
 -- ragdolls the rider throws it off: the seat weld goes, the bike's Upright lets go and the bike
--- topples with whatever speed it had. A while later the bike is stood up again and the rider (or a
--- fresh dummy, if it died or left) gets back on. A fallen bike is a free bike: a player can take it.
+-- topples with whatever speed it had. The rider never gets back on: it is an ordinary dummy from then
+-- on, and the bike stays where it fell, a free bike a player can take (server/Bike holds it up then).
 -- init.server starts it with its dummies table; the dummy Heartbeat skips its walking brain while
 -- `d.riding` is set.
 
@@ -26,10 +26,9 @@ local WHEELBASE = 3.68 -- studs between the hubs (client/BikeClient)
 local GRIP = 5 -- per second: sideways slide taken out
 local DRIVE_SIGN = -1 -- the rear hinge direction that rolls it forward (client/BikeClient)
 local TOPPLE = 14 -- angular push that starts the fall, per unit of bike mass
-local REMOUNT = 12 -- seconds down before it gets back on
 local SIT_ANIM = "rbxassetid://2506281703" -- Roblox's own R15 sit
 
-type Rider = { bike: Model?, d: any?, wp: number, heading: number, track: AnimationTrack?, downAt: number?, since: number? }
+type Rider = { bike: Model?, d: any?, wp: number, heading: number, track: AnimationTrack?, since: number? }
 
 local function flat(v: Vector3): Vector3
 	return v * Vector3.new(1, 0, 1)
@@ -44,6 +43,26 @@ end
 
 local function headingOf(v: Vector3): number
 	return math.atan2(-v.X, -v.Z)
+end
+
+-- `at` moved onto the ground under (or over) it, a little above it: a bike built into the road
+-- shoots out or sticks. Cars, dummies and players are not ground. No ground found: `at` as it is.
+local GROUND_FROM, GROUND_LIFT = 60, 0.3 -- studs above `at` the ray starts; gap left under the tyres
+local function onGround(at: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	local skip = game:GetService("CollectionService"):GetTagged("Car")
+	table.insert(skip, workspace:FindFirstChild("Dummies"))
+	for _, p in game:GetService("Players"):GetPlayers() do
+		table.insert(skip, p.Character)
+	end
+	params.FilterDescendantsInstances = skip
+	local hit = workspace:Raycast(at + Vector3.yAxis * GROUND_FROM, -Vector3.yAxis * (GROUND_FROM * 3), params)
+	if not hit then
+		warn("BikeRiders: no ground under", at)
+		return at
+	end
+	return Vector3.new(at.X, hit.Position.Y + GROUND_LIFT, at.Z)
 end
 
 function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any })
@@ -65,21 +84,10 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 	end
 
 	local function newBike(r: Rider, at: Vector3)
+		at = onGround(at)
 		r.wp = nearestLeg(at)
 		local look = flat(ROUTE[r.wp] - at)
 		r.bike = PoliceCar.spawn(CFrame.lookAt(at, at + (if look.Magnitude > 0.1 then look else Vector3.xAxis)), nil, "Bike")
-	end
-
-	-- stood up where it lies, facing on along the route
-	local function standUp(r: Rider)
-		local bike = r.bike :: Model
-		local chassis, _, upright = parts(bike)
-		local at = flat(chassis.Position) + Vector3.new(0, 0.5, 0)
-		r.wp = nearestLeg(at)
-		local look = flat(ROUTE[r.wp] - at)
-		bike:PivotTo(CFrame.lookAt(at, at + (if look.Magnitude > 0.1 then look else Vector3.xAxis)) * CFrame.new(0, 1.7, 0))
-		chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-		upright.Enabled = true
 	end
 
 	local function mount(r: Rider)
@@ -88,6 +96,7 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 		r.heading = headingOf(chassis.CFrame.LookVector)
 		upright.CFrame, upright.MaxTorque = CFrame.Angles(0, r.heading, 0), 1e6
 		d.riding = true
+		d.model:SetAttribute("BikeRider", true) -- server/PoliceCar puts any other dummy straight off a seat
 		d.humanoid.WalkSpeed = 0
 		d.model:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
 		seat:Sit(d.humanoid)
@@ -101,7 +110,7 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 				chassis:SetNetworkOwner(nil)
 			end
 		end)
-		r.downAt, r.since = nil, os.clock()
+		r.since = os.clock()
 	end
 
 	-- off it goes: the rider limp (the hit did that), the bike falls the way it was leaning
@@ -109,12 +118,13 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 		local d = r.d
 		if d then
 			d.riding = false
+			d.model:SetAttribute("BikeRider", nil)
 		end
+		r.d = nil -- off for good: an ordinary dummy now
 		if r.track then
 			r.track:Stop(0)
 			r.track = nil
 		end
-		r.downAt = os.clock()
 		local bike = r.bike
 		if not (bike and bike.Parent) then
 			return
@@ -181,29 +191,8 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 		chassis.AssemblyLinearVelocity = v - cf.RightVector * cf.RightVector:Dot(v) * math.min(1, GRIP * dt)
 	end
 
-	-- down a while: stand the bike up (or a new one if a player has it or it is gone) and get back on
-	local function remount(r: Rider)
-		local d = r.d
-		local up = d and d.model.Parent and d.state == "Awake" and not d.model:GetAttribute("Ragdolled") and not d.heldBy
-		if d and not up and d.state ~= "Dead" and d.model.Parent then
-			return -- still down or carried off: wait for it
-		end
-		local bike = r.bike
-		local _, seat = if bike and bike.Parent then parts(bike) else nil, nil
-		if not bike or not bike.Parent or (seat and seat.Occupant) then
-			newBike(r, ROUTE[math.random(#ROUTE)])
-		else
-			standUp(r)
-		end
-		if not up then
-			local _, s = parts(r.bike :: Model)
-			watch(r, spawnDummy(s.CFrame * CFrame.new(3, 2, 0)))
-		end
-		mount(r)
-	end
-
 	task.spawn(function()
-		task.wait(3) -- the bike asset loads (server/Bike) and the map is built
+		task.wait(3) -- the bike asset loads (server/Bike)
 		for i = 1, RIDERS do
 			local r: Rider = { wp = 1, heading = 0 }
 			local a, b = ROUTE[i], ROUTE[i % #ROUTE + 1]
@@ -220,9 +209,6 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 					ride(r, dt)
 				elseif d and d.riding then
 					fall(r) -- the bike went (Toolbox clear) or the dummy did
-				elseif os.clock() - (r.downAt or 0) > REMOUNT then
-					r.downAt = os.clock() - REMOUNT + 2 -- try again in 2 s if it cannot yet
-					remount(r)
 				end
 			end
 		end)

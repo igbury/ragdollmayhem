@@ -839,7 +839,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	player:GetAttributeChangedSignal(Progression.CASH):Connect(checkAfford)
 	player:GetAttributeChangedSignal("ProgressLoaded"):Connect(checkAfford)
 	player.AttributeChanged:Connect(function(attribute) -- a weapon bought (shared/Progression)
-		if attribute:sub(1, 3) == "Own" then
+		if attribute:sub(1, 3) == "Own" or attribute == Progression.ATTRIBUTE.kills then -- (Progression.KILLS)
 			relock()
 		end
 	end)
@@ -987,7 +987,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 			hubAbout.Text = wait > 0 and string.format("Ready in %.1f s", wait) or `Ability · click to use · {chosen.cd} s cooldown`
 		else
 			local need = missing(pick)
-			hubAbout.Text = need == Progression.GROUP_NEED and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
+			hubAbout.Text = (need == Progression.GROUP_NEED or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
 		end
 		hubPage.Text = pageName[page]
 		hubPage.TextColor3 = pageColor[page] or Color3.new(1, 1, 1)

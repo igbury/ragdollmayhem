@@ -23,6 +23,7 @@ Settings.DEFAULTS = {
 	TouchSimple = true, -- touch screens: EASY controls (aim assist, fewer moves) or PRO (client/TouchControls)
 	-- SCREEN SHAKE: times the camera shake (client/Fx). Never set + the device's Reduce Motion on = 0.3.
 	ShakeScale = 1,
+	WheelieMeter = true, -- WHEELIE METER: the balance bar beside the bike or scooter in a wheelie (client/BikeClient)
 	Flashes = true, -- FLASHES: off = no impact frames, softer lightning and blasts (client/Fx, client/Disasters)
 }
 

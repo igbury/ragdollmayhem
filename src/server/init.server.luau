@@ -355,6 +355,9 @@ local Body: any = {
 	HOP_FALL = 0.12, -- chance a second of going over while it hops along
 	CRUTCH_SPEED = 4,
 }
+-- F, a click by a wall (grab "wallsmash"): HURT the blow, at most once per GAP s; the head bursts on it
+-- and the wall cracks there a little (Map.blast, BLAST studs across at BLAST_POWER: the punt's is 2.4 / 55)
+Body.SMASH = { HURT = 1.6, GAP = 0.3, BLAST = 1.6, BLAST_POWER = 40 }
 -- A line from `list` other than the one the dummy said last, so a beating does not loop one line.
 -- (On Body: the main script is at Luau's 200 top-level locals.)
 function Body.fresh(d, list: { string }): string
@@ -2032,6 +2035,9 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 		end
 	else
 		addInjury(d, "bruised " .. info.area)
+		if d.crush and info.zone == "Head" then
+			burst = true -- smashed into a wall (grab "wallsmash")
+		end
 		-- a blunt weapon comes with someone swinging it (`from`); a fall or a throw has nobody
 		local weapon = kind == "blunt" and from ~= nil
 		if p.trauma >= info.breakAt * (weapon and BONE_TOUGH_WEAPON or BONE_TOUGH) / brittle then
@@ -2329,12 +2335,15 @@ end)
 -- count; they have their own cap (RESPAWN.MAX_BODIES).
 local function trimDummies(limit: number?) -- `limit`: a lower cap than MAX_DUMMIES (SANDBOX + in shared/Shop)
 	local living = {}
+	local riders = 0
 	for _, d in dummies do
-		if d.state ~= "Dead" then
+		if d.riding then
+			riders += 1 -- Downtown's cyclists (server/BikeRiders): the oldest, but never the ones to go
+		elseif d.state ~= "Dead" then
 			table.insert(living, d)
 		end
 	end
-	if #living < math.min(limit or MAX_DUMMIES, MAX_DUMMIES) then
+	if #living + riders < math.min(limit or MAX_DUMMIES, MAX_DUMMIES) or #living == 0 then
 		return
 	end
 	table.sort(living, function(a, b)
@@ -2642,6 +2651,24 @@ grabRemote.OnServerEvent:Connect(function(player, action, arg, ...)
 		if d.dragging then -- (a gravity gun launch is no lesson)
 			Tutorial.event(player, "punt")
 		end
+	elseif action == "wallsmash" then
+		-- held by F and driven face first into a wall: arg is the point on the wall the holder saw.
+		-- The head bursts against it (hit, d.crush)
+		local d = held[player]
+		local face = d and d.dragging and d.model:FindFirstChild("Head") :: BasePart?
+		local head = headOf(player)
+		if not face or not head or not finite(arg) or (arg - head.Position).Magnitude > 9
+			or (face.Position - arg).Magnitude > 7 or os.clock() < (d.smashAt or 0) then
+			return
+		end
+		d.smashAt = os.clock() + Body.SMASH.GAP
+		local into = (arg - head.Position) * Vector3.new(1, 0, 1)
+		into = into.Magnitude > 0.1 and into.Unit or Vector3.zAxis
+		fxRemote:FireAllClients("Punt", nil, arg, -into) -- dust off the wall and a shake
+		Map.blast(arg, Body.SMASH.BLAST, Body.SMASH.BLAST_POWER, nil, true) -- the wall, not the floor at its foot
+		d.crush = true
+		hit(d, face, into, Body.SMASH.HURT, 0, "blunt", arg, head.Position)
+		d.crush = nil
 	elseif action == "release" then
 		local d = held[player]
 		if d then
@@ -2759,7 +2786,10 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		return
 	end
 	local plus = not Shop.locked(player, "SandboxPlus") -- SANDBOX + (shared/Shop): every kind, higher caps
-	if action == "spawn" and PoliceCar.KINDS[extra] and finite(arg) and (arg - head.Position).Magnitude < 200 then
+	if action == "spawn" and PoliceCar.KINDS[extra] then
+		if not (Progress.has(player, extra) and finite(arg) and (arg - head.Position).Magnitude < 200) then
+			return -- a ride not bought yet (Progression.PRICE), or out of reach
+		end
 		-- one drivable car where the aim is, nose away from the player (server/PoliceCar)
 		local flat = (arg - head.Position) * Vector3.new(1, 0, 1)
 		local look = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
@@ -5241,8 +5271,6 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-require(script.BikeRiders).start(spawnDummy, dummies) -- Downtown's cyclists
-
 -- Factory machines and the arena's lava (Map): dummies go through harm() (`kind` "fire" burns), players
 -- take Humanoid damage and are flung by their own client (it owns their physics).
 local function hazard(model: Model, damage: number, velocity: Vector3, kind: string?)
@@ -5271,6 +5299,7 @@ for _, spot in Factory.DUMMY_SPOTS do
 	spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 end
 Map.build(hazard)
+require(script.BikeRiders).start(spawnDummy, dummies) -- Downtown's cyclists: after the map, so their street is there to stand on
 -- What the Myth bosses (server/Monsters) do to the dummies: they hunt them, never the players.
 -- A table straight in the call: this script is at Luau's 200-locals limit.
 Monsters.start(remotes, {
@@ -5452,8 +5481,10 @@ Tutorial.start({
 	end,
 	dummies = function(): { Model }
 		local list = {}
-		for model in dummies do
-			table.insert(list, model)
+		for model, d in dummies do
+			if not d.riding then -- Downtown's cyclists stay on their bikes (server/BikeRiders)
+				table.insert(list, model)
+			end
 		end
 		return list
 	end,

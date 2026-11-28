@@ -31,7 +31,13 @@ local KINDS = {
 	ability = { color = Color3.fromRGB(165, 90, 230), ink = Color3.fromRGB(60, 20, 110), label = "ANIME" }, -- the ANIME ATTACKS pass
 	misc = { color = Color3.fromRGB(255, 140, 40), ink = Color3.fromRGB(130, 50, 0), label = "MISC" }, -- gadgets (MISC below)
 	power = { color = Color3.fromRGB(30, 200, 110), ink = Color3.fromRGB(0, 70, 40), label = "DOOMSDAY" }, -- the Doomsday Pack (shared/Shop.DOOMSDAY)
+	ride = { color = Color3.fromRGB(212, 240, 36), ink = Color3.fromRGB(90, 110, 0), label = "RIDES" }, -- the bike and scooter (RIDES below)
+	premium = { color = Color3.fromRGB(255, 196, 30), ink = Color3.fromRGB(150, 70, 0), label = "PREMIUM" }, -- bookmark only: the ANIME and DOOMSDAY cards
 }
+-- the bookmark a category's cards sit under, when not its own
+local TAB_OF = { ability = "premium", power = "premium" }
+-- RIDES: a card each; a click puts the vehicle down in front of you (server "spawn", server/Bike)
+local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" } }
 -- the categories a game pass opens (shared/Shop key): their bookmark and their cards ask for the pass until it is owned
 local PASS_OF = { ability = "Anime", power = "Doomsday" }
 -- true when category `k` is locked: the pass purchase is prompted instead
@@ -41,7 +47,7 @@ local function promptPass(k: string): boolean
 	MarketplaceService:PromptGamePassPurchase(player, Shop.item(key).pass)
 	return true
 end
-local TABS = { "melee", "gun", "thrown", "medical", "misc", "ability", "power" } -- the bookmarks, top down
+local TABS = { "melee", "gun", "thrown", "medical", "misc", "ride", "premium" } -- the bookmarks, top down
 -- weapons pulled out of their tag's bookmark into MISC
 local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true }
 local function kindOf(w): string
@@ -55,7 +61,7 @@ local TAB_W, TAB_H, TAB_OUT, TAB_GAP = 0.13, 0.11, 0.085, 0.016 -- book scale: a
 -- hold still while the book is open.
 local MARGIN, GX, GY = 0.045, 0.04, 0.028 -- page scale: white margin, gutters across and down
 local ROWS = 3 -- per page
-local EVEN_TABS = { power = true } -- bookmarks whose panels are all one size (DOOMSDAY)
+local EVEN_TABS = { premium = true } -- bookmarks whose panels are all one size (PREMIUM)
 local LONG_NAME = 10 -- letters: a name this long takes a whole row (FRYING PAN, SLEDGEHAMMER, ...)
 local function weights(rng: Random, k: number, lo: number, hi: number): { number }
 	local out, sum = {}, 0
@@ -239,12 +245,13 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		halftone(block, c.ink, 53)
 		ink(block, INK)
 	end
-	-- the page-turn arrows, low on the outer edges (by the corner a page is turned by; the bookmarks have the left edge above)
+	-- the page-turn arrows, on the outer bottom corners (by the corner a page is turned by), below the
+	-- last bookmark (PREMIUM) on the left edge
 	local turners = {}
 	for side = 0, 1 do
 		local b = letters(book, if side == 0 then "<" else ">", {
 			Name = if side == 0 then "PrevPage" else "NextPage", AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(side, 0.88), Size = UDim2.fromScale(0.065, 0.092), ZIndex = 55,
+			Position = UDim2.fromScale(side, 1), Size = UDim2.fromScale(0.065, 0.092), ZIndex = 55,
 			BackgroundTransparency = 0, BackgroundColor3 = KINDS.melee.color, TextColor3 = WHITE,
 		})
 		new("UIAspectRatioConstraint", b, { AspectRatio = 1 })
@@ -286,6 +293,15 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 	end
 	local function refresh(keepPage: boolean?)
 		for _, card in order do
+			if card.ride then -- RIDES: RIDE once bought, else its price (BUY when the cash covers it)
+				local need = Progression.missing(player, card.ride)
+				local afford = need and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
+				card.button.Text = if afford then `BUY {need}` else need or "RIDE"
+				card.button.BackgroundColor3 = if afford then KINDS.medical.ink else BLACK
+				local c = KINDS.ride
+				card.gradient.Color = shading(if need and not afford then c.color:Lerp(GREY, 0.65) else c.color, c.ink)
+				continue
+			end
 			local w, i = card.w, card.i
 			-- an ability: the one held; a weapon: in hand (an ability in hand holds the fists, not them)
 			local held = api.held and api.held()
@@ -309,7 +325,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		local shown = {}
 		for _, card in order do
 			-- the medic kit lives under its own bookmark only, not in the all-weapons view
-			if (kind == nil and card.kind ~= "medical") or card.kind == kind then table.insert(shown, card) end
+			if (kind == nil and card.tab ~= "medical" and card.tab ~= "ride") or card.tab == kind then table.insert(shown, card) end
 		end
 		local even = EVEN_TABS[kind] -- every card the same size
 		local rows = rowsOf(shown, even)
@@ -420,7 +436,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		if on then
 			if opening then
 				seed = math.random(1, 1e6)
-				if tutorialCard and player:GetAttribute("TutorialStep") == "pick" then kind = tutorialCard.kind end -- the pistol's bookmark
+				if tutorialCard and player:GetAttribute("TutorialStep") == "pick" then kind = tutorialCard.tab end -- the pistol's bookmark
 				for _, t in tabs do t.show(true) end
 			end
 			refresh(true)
@@ -449,9 +465,12 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 	for k, a in api.attacks or {} do
 		table.insert(entries, { i = api.attackFrom + k, orb = a.color, w = { id = a.id, name = a.name, tag = "ability" } })
 	end
+	for _, r in RIDES do
+		table.insert(entries, { i = "ride:" .. r.id, ride = r.id, w = { id = r.id, name = r.name, tag = "ride" } })
+	end
 	for _, e in entries do
 		local i, w = e.i, e.w
-		local c = KINDS[kindOf(w)]
+		local c = KINDS[if e.ride then "ride" else kindOf(w)]
 		local frame = new("Frame", pages[0], {
 			Name = w.id, BorderSizePixel = 0, ZIndex = 43, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5),
 		})
@@ -472,6 +491,23 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			})
 			new("UICorner", orb, { CornerRadius = UDim.new(0.5, 0) })
 			ink(orb, INK).LineJoinMode = Enum.LineJoinMode.Round -- (a mitred one ignores the corner)
+		elseif e.ride then -- the vehicle's still copy (ReplicatedStorage.ToolboxPreviews, built by the server)
+			local view = new("ViewportFrame", holder, {
+				BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 45,
+				Ambient = Color3.fromRGB(170, 170, 180), LightDirection = Vector3.new(-1, -1.5, -0.6),
+			})
+			task.spawn(function()
+				local previews = ReplicatedStorage:WaitForChild("ToolboxPreviews", 30)
+				local source = previews and previews:WaitForChild(e.ride, 10)
+				if not source then return end
+				local model = source:Clone()
+				model.Parent = view
+				local cf, size = model:GetBoundingBox()
+				local camera = new("Camera", view, { FieldOfView = 30 })
+				local distance = math.max(size.X, size.Y, size.Z) * 1.15 / 2 / math.tan(math.rad(15))
+				camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(1, 0.45, -0.7).Unit * distance, cf.Position) -- three quarters, from the side
+				view.CurrentCamera = camera
+			end)
 		else
 			vp, turnIcon = icon(models[w.id] or fist, holder, w.id, ICON_ZOOM); vp.ZIndex = 45
 		end
@@ -497,6 +533,26 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			Name = "Pick", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 48,
 		})
 		hit.Activated:Connect(function()
+			if e.ride and Progression.missing(player, e.ride) then -- not theirs yet: buy it (short: the cash pack that covers it)
+				local short = Progression.PRICE[e.ride] - (player:GetAttribute(Progression.CASH) or 0)
+				if short > 0 then
+					MarketplaceService:PromptProductPurchase(player, Shop.packFor(short).product)
+				else
+					ReplicatedStorage.Remotes.Action:FireServer("buy", e.ride) -- stays open: the card turns to RIDE (refresh)
+				end
+				return
+			end
+			if e.ride then -- on the ground a few studs ahead, nose away from you (as the Toolbox's aim spawn)
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not root then return end
+				local params = RaycastParams.new()
+				params.FilterDescendantsInstances = { player.Character }
+				local ahead = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * 8
+				local hitGround = workspace:Raycast(ahead + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+				ReplicatedStorage.Remotes.Action:FireServer("spawn", if hitGround then hitGround.Position else ahead - Vector3.new(0, 3, 0), e.ride)
+				setOpen(false)
+				return
+			end
 			if promptPass(kindOf(w)) then return end -- an ANIME / DOOMSDAY card without its pass
 			if i <= #weapons and api.locked(i) and Progression.PRICE[w.id] then
 				api.buy(i) -- stays open: the card turns to EQUIP once it is theirs (refresh below)
@@ -504,7 +560,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			end
 			choose(i); setOpen(false)
 		end)
-		local card = { i = i, kind = kindOf(w), glyphs = glyphs, frame = frame, button = equip, stroke = stroke, gradient = gradient, vp = vp, w = w, turn = turnIcon, hover = false, unhover = nil :: any, holder = nil :: Frame? }
+		local card = { i = i, kind = if e.ride then "ride" else kindOf(w), tab = if e.ride then "ride" else TAB_OF[kindOf(w)] or kindOf(w), ride = e.ride, glyphs = glyphs, frame = frame, button = equip, stroke = stroke, gradient = gradient, vp = vp, w = w, turn = turnIcon, hover = false, unhover = nil :: any, holder = nil :: Frame? }
 		-- hover: the panel grows from its centre, drawn over its neighbours
 		local grow = new("UIScale", frame, {})
 		local function hover(on)
@@ -542,7 +598,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 	local y = 0.05
 	for _, k in TABS do
 		local has = false
-		for _, card in order do has = has or card.kind == k end
+		for _, card in order do has = has or card.tab == k end
 		if not has then continue end
 		local c = KINDS[k]
 		local frame = new("Frame", book, {
@@ -560,7 +616,9 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		function tab.show(now: boolean?)
 			local open = kind == k
 			gradient.Color = shading(if open then c.color:Lerp(BLACK, 0.22) else c.color, c.ink)
-			local to = UDim2.fromScale(if open then -TAB_OUT * 0.68 else -TAB_OUT, at)
+			local out = if open then TAB_OUT * 0.68 else TAB_OUT
+			local to = UDim2.fromScale(-out, at)
+			label.Size = UDim2.fromScale(out / TAB_W, 1) -- the label fits what still sticks out, never cut by the page
 			if now then
 				frame.Position = to
 			else
@@ -568,7 +626,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			end
 		end
 		label.Activated:Connect(function()
-			if turning or promptPass(k) then return end -- ANIME / DOOMSDAY: the pass first
+			if turning or promptPass(k) then return end -- a pass's own bookmark: the pass first (PREMIUM's cards ask one each)
 			kind = if kind == k then nil else k -- the open one again: closed, every category back
 			Sfx.ui(Sfx.COMIC_PAGE_TURN, 0.4)
 			for _, t in tabs do t.show() end
@@ -600,7 +658,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		bars[4].Position, bars[4].Size = UDim2.fromOffset(b.X, a.Y), UDim2.fromOffset(full.X - b.X, b.Y - a.Y) -- right
 	end)
 	player.AttributeChanged:Connect(function(attribute) -- cash in, a weapon or a pass bought
-		if cover.Visible and (attribute == Progression.CASH or attribute:sub(1, 3) == "Own" or attribute:sub(1, 4) == "Pass") then refresh(true) end
+		if cover.Visible and (attribute == Progression.CASH or attribute == Progression.ATTRIBUTE.kills or attribute:sub(1, 3) == "Own" or attribute:sub(1, 4) == "Pass") then refresh(true) end
 	end)
 	backdrop.Activated:Connect(function() setOpen(false) end)
 	UIS.InputBegan:Connect(function(input, processed)

@@ -30,6 +30,17 @@ function TutorialHud.start()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
+	-- off while the Arsenal book is open (it sits above the book and covers the cards), except on the
+	-- tutorial's own "pick" step, which points into the book
+	task.spawn(function()
+		local hud = player.PlayerGui:WaitForChild("RagdollHud")
+		local function sync()
+			gui.Enabled = not hud:GetAttribute("WeaponPickerOpen") or player:GetAttribute("TutorialStep") == "pick"
+		end
+		hud:GetAttributeChangedSignal("WeaponPickerOpen"):Connect(sync)
+		player:GetAttributeChangedSignal("TutorialStep"):Connect(sync)
+		sync()
+	end)
 
 	local function line(y: number, height: number, width: number, color: Color3, stroke: number): TextLabel
 		local l = Instance.new("TextLabel")
@@ -82,7 +93,7 @@ function TutorialHud.start()
 
 	local HINTS = {
 		punch = "Walk up to it and LEFT CLICK to punch!",
-		grab = "Press F on a ragdoll to grab it",
+		grab = "Press F on a ragdoll to drag it", -- F drags (E grabs): the kick step wants it dragged (server/Tutorial)
 		kick = "Look straight ahead and LEFT CLICK to kick it into a wall!",
 		done = "Nice kick!",
 	}
@@ -387,7 +398,58 @@ function TutorialHud.start()
 	end)
 	showChallenge()
 
-	-- the outline: on a dummy marked for this player, until it dies
+	-- the outline: on a dummy marked for this player, until it dies. A Highlight's own line has a fixed
+	-- width, so a thick contour comes from a solid yellow copy of each body part kept just behind it:
+	-- pushed PUSH studs away along the camera's line of sight and grown to match, plus CONTOUR studs a
+	-- side, so all the camera sees of it is a band round the silhouette.
+	local CONTOUR, PUSH = 0.18, 1.5
+	local contours = {} -- [model] = { { part, copy } }
+	local streaming = {} -- [model] = its DescendantAdded connection: parts stream in after the outline goes on
+	local contourFolder = Instance.new("Folder")
+	contourFolder.Name = "TutorialContours"
+	contourFolder.Parent = workspace
+	local function addCopy(model: Model, part: Instance)
+		if not (part:IsA("BasePart") and part.Transparency < 1 and part.Archivable) or part:FindFirstAncestorOfClass("Accessory") then
+			return
+		end
+		local copy = part:Clone()
+		for _, child in copy:GetChildren() do
+			if not child:IsA("DataModelMesh") then child:Destroy() end -- the head's mesh stays: a round head, not a box
+		end
+		copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CanTouch, copy.CastShadow = true, false, false, false, false
+		copy.Material, copy.Color, copy.Transparency = Enum.Material.SmoothPlastic, YELLOW, 0
+		copy.Parent = contourFolder
+		table.insert(contours[model], { part, copy })
+	end
+	local function addContour(model: Model)
+		contours[model] = {}
+		for _, part in model:GetDescendants() do
+			addCopy(model, part)
+		end
+		streaming[model] = model.DescendantAdded:Connect(function(part) addCopy(model, part) end)
+	end
+	local function removeContour(model: Model)
+		for _, pair in contours[model] or {} do
+			pair[2]:Destroy()
+		end
+		contours[model] = nil
+		if streaming[model] then
+			streaming[model]:Disconnect()
+			streaming[model] = nil
+		end
+	end
+	game:GetService("RunService"):BindToRenderStep("TutorialContours", Enum.RenderPriority.Camera.Value + 1, function()
+		local eye = workspace.CurrentCamera.CFrame.Position
+		for model, list in contours do
+			for _, pair in list do
+				local part, copy = pair[1], pair[2]
+				copy.Transparency = if part:IsDescendantOf(model) then 0 else 1 -- a severed limb: its band goes
+				local k = 1 + PUSH / math.max((part.Position - eye).Magnitude, 1)
+				copy.Size = part.Size * k + Vector3.one * (2 * CONTOUR * k)
+				copy.CFrame = part.CFrame.Rotation + eye + (part.Position - eye) * k
+			end
+		end
+	end)
 	local function watch(model: Instance)
 		if not model:IsA("Model") then
 			return
@@ -402,11 +464,16 @@ function TutorialHud.start()
 				h.OutlineColor, h.OutlineTransparency = YELLOW, 0
 				h.FillColor, h.FillTransparency = YELLOW, 0.85
 				h.Parent = model
+				addContour(model)
 			elseif h and not mine then
 				h:Destroy()
+				removeContour(model)
 			end
 		end
 		update()
+		model.AncestryChanged:Connect(function()
+			if not model.Parent then removeContour(model) end -- removed alive (a reset, the map changing)
+		end)
 		model:GetAttributeChangedSignal("State"):Connect(update)
 		model:GetAttributeChangedSignal("TutorialFor"):Connect(update)
 	end

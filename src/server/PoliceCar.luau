@@ -49,6 +49,7 @@ local SPECS = {
 	},
 	Tank = { label = "Tank", wheel = "Tank_Wheel", fit = Vector3.new(11.5, 8, 21) }, -- built by server/Tank.luau
 	Bike = { label = "Bike", fit = Vector3.new(2.6, 4, 7.2) }, -- built by server/Bike.luau
+	Scooter = { label = "Scooter", fit = Vector3.new(2.4, 4.6, 4.8) }, -- server/Bike.luau too
 }
 PoliceCar.KINDS = SPECS
 
@@ -496,6 +497,17 @@ local function seatUp(model: Model, chassis: BasePart, seat: VehicleSeat, origin
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local hum = seat.Occupant
 		local player = hum and Players:GetPlayerFromCharacter(hum.Parent)
+		if hum and not player and not (hum.Parent and hum.Parent:GetAttribute("BikeRider")) then
+			-- a dummy that only bumped into the seat (it touch-sits any Humanoid): straight back off.
+			-- Only server/BikeRiders seats one on purpose, marked BikeRider.
+			task.defer(function()
+				local weld = seat:FindFirstChild("SeatWeld")
+				if weld and seat.Occupant == hum then
+					weld:Destroy()
+				end
+			end)
+			return
+		end
 		model:SetAttribute("Driver", if player then player.Name else "")
 		prompt.Enabled = hum == nil and not model:GetAttribute("Wrecked")
 		if player then
