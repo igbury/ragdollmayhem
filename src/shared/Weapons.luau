@@ -71,6 +71,9 @@ return {
 	-- stands in it slips and goes down (server/Specials foam); right mouse + click swings the tank itself
 	{ id = "Extinguisher", name = "FIRE EXTINGUISHER", tag = "gun", short = "FOAM", kind = "gun", auto = true, cd = 0.1, range = 20, push = 26,
 		heavy = { id = "ExtinguisherBash", equipId = "Extinguisher", cooldownGroup = "ExtinguisherBash", kind = "melee", hurt = "blunt", cd = 0.9, range = 9, dmg = 3, push = 100, chip = 1.5, knockdown = 2 } },
+	-- binoculars: right mouse raises them and zooms as the sniper's scope does (client/BinocularView); a click
+	-- spots the dummy under the cross: everyone sees it through walls for `spot` s (server/Specials spot)
+	{ id = "Binoculars", name = "BINOCULARS", tag = "gun", short = "BINO", kind = "scope", cd = 0.5, range = 900, spot = 15 },
 	-- cosmic power: an ability, no weapon in hand: held, a beam of comic cosmic energy from the palm that
 	-- holds on the dummy under the crosshair (server/Specials cosmic, client Fx Cosmic)
 	{ id = "CosmicPower", name = "COSMIC POWER", tag = "power", short = "CSMC", kind = "gun", auto = true, cd = 0.1, range = 70, dmg = 0.5, push = 20 },

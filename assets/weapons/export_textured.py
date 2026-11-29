@@ -3,8 +3,9 @@
 # its pieces (the drum, the neon core). Roblox recentres a mesh on its bounding box, so each gets two 1 mm
 # specks that make the box symmetric about its origin: the MeshPart's CFrame is then the grip (a piece:
 # its own pivot). Prints the numbers UPLOADED needs (studs, Roblox axes). Headless:
-#   blender -b --factory-startup -P assets/weapons/export_textured.py
+#   blender -b --factory-startup -P assets/weapons/export_textured.py [-- Name ...]
 import os
+import sys
 
 import bmesh
 import bpy
@@ -18,6 +19,7 @@ WEAPONS = {
     "Railgun": ("railgun/railgun.blend", "Railgun_Body", {"Railgun_Laser_Core": "Core"}),
     "GrenadeLauncher": ("grenade_launcher/grenade_launcher.blend", "Launcher_Body", {"Launcher_Drum": "Drum"}),
     "Extinguisher": ("extinguisher/extinguisher.blend", "Extinguisher_Body", {}),
+    "Binoculars": ("binoculars/binoculars.blend", "Binoculars_Body", {}),
 }
 INK_UV = (0.993, 0.993)
 
@@ -57,6 +59,8 @@ def centred(obj, name, origin):
 
 os.makedirs(OUT, exist_ok=True)
 for name, (path, body, pieces) in WEAPONS.items():
+    if "--" in sys.argv and name not in sys.argv[sys.argv.index("--"):]:
+        continue
     bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, path))
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and (o.name == body or o.parent and o.parent.name == body)]
     grip = bpy.data.objects[body].matrix_world.translation.copy()

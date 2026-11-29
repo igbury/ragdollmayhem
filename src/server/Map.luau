@@ -120,6 +120,7 @@ local function later(seconds: number, fn: () -> ())
 end
 
 local loose = {} -- live loose cubes, oldest first
+Map.loose = loose -- (server/SlowMo)
 local function track(p: BasePart)
 	table.insert(loose, p)
 	p.Destroying:Once(function()
@@ -983,8 +984,8 @@ end
 Map.dropUnbuilt = dropUnbuilt
 
 -- Carve a crater. `inner` leaves an untouched island in the middle (ring crater). `standing`: only
--- break structures (walls, pillars), not the floor tiles in reach.
-function Map.blast(position: Vector3, radius: number, power: number, inner: number?, standing: boolean?)
+-- break structures (walls, pillars), not the floor tiles in reach. Returns how many pieces it broke.
+function Map.blast(position: Vector3, radius: number, power: number, inner: number?, standing: boolean?): number
 	local function inside(tile: BasePart): boolean
 		local d, h = ((tile.Position - position) * Vector3.new(1, 0, 1)).Magnitude, tile.Size.X * 0.71
 		return d + h <= radius and d - h >= (inner or 0)
@@ -1024,6 +1025,7 @@ function Map.blast(position: Vector3, radius: number, power: number, inner: numb
 	for _, f in Map.blasted do
 		f(position, radius, power)
 	end
+	return #broken
 end
 
 -- Rip a rectangular slab out of the floor and throw it up as cubes.
@@ -1079,8 +1081,8 @@ end
 -- The destructible arena (2*HALF square, x east, -z north) is split into themed zones round a
 -- stone plaza: a statue to the north, a little town (NE), a park (NW), a ragdoll bowling lane
 -- (SW) and a building site (SE), joined by cobbled paths. Outside it, on the grass rim, the
--- landmarks: a launch ramp with a target to land on (N), a parkour canyon (E), a drop tower (W),
--- a trampoline field (S) and rooftops (NW). All of it breaks; only the bedrock under it does not. Plan: the "Ragdoll Mayhem — nowa mapa" design.
+-- landmarks: a launch ramp with the pools to land in (N), a parkour canyon (E), a drop tower (W),
+-- a helipad (S) and rooftops (NW). All of it breaks; only the bedrock under it does not. Plan: the "Ragdoll Mayhem — nowa mapa" design.
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 
@@ -1425,6 +1427,7 @@ local function sign(text: string, position: Vector3, color: Color3)
 	label.Parent = gui
 	gui.Parent = anchor
 end
+Map.sign = sign -- server/Pools names its own
 
 -- A landmark: a structure (it breaks brick by brick, what nothing holds up falls, it mends itself) made of
 -- boxes of any size, `boxes(add)` calling add(cframe, size, color, material) in `origin` space (world
@@ -1459,35 +1462,18 @@ local function building(name: string, x0: number, x1: number, z0: number, z1: nu
 	end)
 end
 
--- A pad that throws whatever lands on it straight up. Dummies (server-owned) are thrown here;
--- a player's client owns its character, so it reads the "Bounce" attribute (the pad's pieces keep it)
--- and jumps itself. Square, so it breaks into bricks like everything else.
-local function trampoline(name: string, position: Vector3, width: number, bounce: number)
-	landmark(name, function(add)
-		add(CFrame.new(position + Vector3.yAxis * 0.6), Vector3.new(width + 1.2, 1.2, width + 1.2), Color3.fromRGB(57, 208, 230), Enum.Material.Neon)
-		local pad = add(CFrame.new(position + Vector3.yAxis * 0.7), Vector3.new(width, 1.4, width), Color3.fromRGB(43, 42, 51), Enum.Material.Rubber)
-		pad.Name = "Trampoline"
-		pad:SetAttribute("Bounce", bounce)
-		local recent = setmetatable({}, { __mode = "k" })
-		pad.Touched:Connect(function(other)
-			local model = other:FindFirstAncestorOfClass("Model")
-			if not model or Players:GetPlayerFromCharacter(model) or recent[model] and os.clock() - recent[model] < 0.4 then
-				return
-			end
-			if model:FindFirstChildOfClass("Humanoid") then
-				recent[model] = os.clock()
-				for _, part in model:GetDescendants() do
-					if part:IsA("BasePart") and not part.Anchored then
-						local v = part.AssemblyLinearVelocity
-						part.AssemblyLinearVelocity = Vector3.new(v.X * 0.6, bounce, v.Z * 0.6)
-					end
-				end
-			elseif not other.Anchored then -- a cut-off limb, a crate brick
-				local v = other.AssemblyLinearVelocity
-				other.AssemblyLinearVelocity = Vector3.new(v.X, bounce * 0.8, v.Z)
-			end
-		end)
-	end)
+-- The helipad (assets/helipad, put in the place by its install.luau): meshes over invisible solid parts. It does
+-- not break: its parts are a folder deeper than a structure's bricks, where blasts find nothing to knock out.
+local function helipad(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("Helipad") :: Model?
+	if not kit then
+		warn("no ServerStorage.Helipad: run assets/helipad/install.luau in Edit and save the place")
+		return
+	end
+	local pad = kit:Clone()
+	pad:PivotTo(at)
+	pad.Parent = folder
+	Map.pad = at * CFrame.new(0, 1.6 / 0.28, 0) -- the middle of its deck (helipad.py PLATE, in studs)
 end
 
 -- Ragdoll bowling: ten real pins at the far end of the lane. A board counts them down; they
@@ -1783,7 +1769,7 @@ local function districts(at: (string, number, number, number?) -> ())
 	sign("DOWNTOWN", Vector3.new(184, 132, 184), Color3.fromRGB(255, 220, 140))
 
 	-- S: the city park (its pond is in WATER), trees round it, a gazebo, benches, flower beds; the
-	-- Minotaur's hedge labyrinth beside the trampolines.
+	-- Minotaur's hedge labyrinth beside the helipad.
 	for _, t in { { -72, 176 }, { -40, 184 }, { -76, 214 }, { -24, 248 }, { 30, 180 }, { 60, 196 }, { 72, 244 }, { 26, 246 }, { -56, 248 }, { 44, 214 } } do
 		at(t[1] % 3 == 0 and "Pine" or "Tree", t[1], t[2])
 	end
@@ -1810,7 +1796,7 @@ local function districts(at: (string, number, number, number?) -> ())
 	sign("CITY PARK", Vector3.new(8, 28, 216), Color3.fromRGB(140, 235, 150))
 	-- the hedge labyrinth in front of the Minotaur's lair (Map.LAIRS: its pit x -83..-39, z 118..162, the gate
 	-- at z 111): in at the north, a serpentine with dead ends, out at the gate. Hedges 6 high, butted, never
-	-- overlapping (two faces in one place flicker); between the farm's silos (x < -90) and the trampolines.
+	-- overlapping (two faces in one place flicker); between the farm's silos (x < -90) and the helipad.
 	local hedge = Color3.fromRGB(44, 112, 52)
 	local maze = {}
 	for _, w in { -- { x0, x1, z0, z1 }
@@ -2312,7 +2298,7 @@ local function districts(at: (string, number, number, number?) -> ())
 		end)
 	end
 	ruin("TempleWest", -120, -60, -246, -216, { 16, 16, 9, 16, 4, 16 })
-	ruin("TempleEast", 34, 86, -246, -218, { 16, 6, 16, 11, 16 })
+	ruin("TempleEast", 54, 106, -246, -218, { 16, 6, 16, 11, 16 })
 	sign("RUINS", Vector3.new(-90, 32, -231), Color3.fromRGB(240, 220, 170))
 
 	-- NW, behind the rooftops: a water tower on four legs (shoot a leg out and it comes down) and cars.
@@ -2371,23 +2357,12 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		end
 	end
 	-- the grass round the arena out to the edge of the 512 baseplate: floor tiles like the arena's (into
-	-- `rim`), 16 studs and 2-stud columns where hit; 4 studs where they make up the bullseye north of the
-	-- launch ramp, its rings drawn in tile colours (a ring lying on the grass would hang over a crater)
-	local bull = Vector3.new(0, 0, -222)
-	local rings = { { 3, Color3.fromRGB(255, 220, 60), Enum.Material.Neon }, { 7, Color3.new(1, 1, 1) }, { 12, Color3.fromRGB(226, 70, 60) },
-		{ 17, Color3.new(1, 1, 1) }, { 22, Color3.fromRGB(226, 70, 60) } }
-	local function rimTile(x: number, z: number, size: number)
-		local position = Vector3.new(x + size / 2, -CUBE / 2, z + size / 2)
+	-- `rim`), 16 studs and 2-stud columns where hit
+	local function rimTile(x: number, z: number)
+		local position = Vector3.new(x + 8, -CUBE / 2, z + 8)
 		local color, material, lava = rimLook(position.X, position.Z)
-		local d = ((position - bull) * Vector3.new(1, 0, 1)).Magnitude
-		for _, ring in rings do
-			if size < 16 and d < ring[1] then
-				color, material = ring[2], ring[3] or Enum.Material.SmoothPlastic
-				break
-			end
-		end
-		local p = block(Vector3.new(size, CUBE, size), position, color, material, rim)
-		p:SetAttribute("Piece", size >= 16 and Vector3.new(TILE * 2, CUBE, TILE * 2) or column)
+		local p = block(Vector3.new(16, CUBE, 16), position, color, material, rim)
+		p:SetAttribute("Piece", Vector3.new(TILE * 2, CUBE, TILE * 2))
 		p:SetAttribute("Lava", lava) -- standing on it burns (lavaLoop); its pieces keep it
 		p.CastShadow = false
 	end
@@ -2399,15 +2374,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 			if wet(x + 8, z + 8) then
 				continue -- the lake and the pond: water down to the bedrock (districts fills it)
 			end
-			if ((Vector3.new(x + 8, 0, z + 8) - bull) * Vector3.new(1, 0, 1)).Magnitude < 34 then
-				for sx = 0, 12, 4 do
-					for sz = 0, 12, 4 do
-						rimTile(x + sx, z + sz, 4)
-					end
-				end
-			else
-				rimTile(x, z, 16)
-			end
+			rimTile(x, z)
 		end
 	end
 
@@ -2464,7 +2431,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	at("Steps", 46, 14) -- x 24..68, clear of the pillar and the east arch; top 16, 9 short of the scaffold's 26 deck
 
 	-- the landmarks on the rim: structures too (landmark), they break like the rest ------------------
-	-- N: launch ramp, 30 up over 70, its top facing the target further north. The plate is a structure of
+	-- N: launch ramp, 30 up over 70, its top facing the pools further north. The plate is a structure of
 	-- its own laid along its slope (origin on its underside), so its bricks line up with it.
 	local rise, run = 30, 70
 	local tilt = math.atan2(rise, run)
@@ -2477,7 +2444,6 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		end
 	end)
 	sign("LAUNCH RAMP", Vector3.new(0, 40, -150), Color3.fromRGB(255, 160, 90))
-	sign("BULLSEYE", Vector3.new(0, 14, -222), Color3.fromRGB(255, 120, 100))
 	-- E: parkour canyon, two walls 20 apart (replaces the old test wall), split in the middle (z -20..20)
 	landmark("Canyon", function(add)
 		for _, x in { 100, 124 } do
@@ -2526,13 +2492,9 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	-- the rest of the rim: lava fields, the lake, downtown, the park and the maze, the farm, the forest, ruins
 	districts(at)
 	lavaLoop(hurt)
-	-- S: trampoline field
-	for i, x in { -26, 0, 26 } do
-		for j, z in { 122, 152 } do
-			trampoline(`Trampoline{i}{j}`, Vector3.new(x, 0, z), 14, 115)
-		end
-	end
-	sign("TRAMPOLINES", Vector3.new(0, 26, 137), Color3.fromRGB(90, 230, 245))
+	-- S: the helipad, stairs toward the arena and west; clear of the Minotaur's dungeon
+	helipad(CFrame.new(8, 0, 137))
+	sign("HELIPAD", Vector3.new(8, 30, 137), Color3.fromRGB(255, 200, 30))
 	-- zone names inside the arena
 	sign("TOWN", Vector3.new(52, 22, -50), Color3.fromRGB(255, 150, 120))
 	sign("PARK", Vector3.new(-48, 22, -48), Color3.fromRGB(130, 230, 140))

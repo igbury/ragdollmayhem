@@ -18,7 +18,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local PoliceCar = require(script.Parent.PoliceCar)
+local SlowMo = require(script.Parent.SlowMo)
 local Sfx = require(ReplicatedStorage.Shared.Sfx)
+local SlowTime = require(ReplicatedStorage.Shared.SlowTime)
 
 local Tank = {}
 
@@ -236,6 +238,9 @@ local function wreck(car: Model, from: Vector3, _power: number)
 	for _, p in loose:GetDescendants() do
 		if p:IsA("BasePart") and p:CanSetNetworkOwnership() then
 			p:SetNetworkOwner(nil)
+			if p == p.AssemblyRootPart then
+				SlowMo.thrown(p)
+			end
 		end
 	end
 	Debris:AddItem(loose, parts.LOOSE_LIFE + 2)
@@ -293,7 +298,7 @@ local function fire(model: Model, t, player: Player)
 		shell.Parent = workspace
 		local age = 0
 		while age < SHELL_LIFE do
-			local dt = RunService.Heartbeat:Wait()
+			local dt = RunService.Heartbeat:Wait() * SlowTime.all()
 			age += dt
 			local step = velocity * dt
 			local hit = workspace:Raycast(position, step, params)
@@ -332,7 +337,8 @@ end)
 -- neither snap them round nor point the gun out of its range; the joints replicate), and a tank going
 -- along bowls over the dummies in front of it.
 RunService.Heartbeat:Connect(function(dt)
-	local now = os.clock()
+	local now, k = os.clock(), SlowTime.all()
+	dt *= k
 	for model, t in tanks do
 		if model:GetAttribute("Wrecked") or not t.yawM.Parent then
 			continue
@@ -346,11 +352,11 @@ RunService.Heartbeat:Connect(function(dt)
 		local chassis = model.PrimaryPart
 		local hum = t.seat.Occupant
 		if chassis and hum and now > t.rammed then
-			local v = chassis.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+			local v = chassis.AssemblyLinearVelocity / k * Vector3.new(1, 0, 1)
 			local look = chassis.CFrame.LookVector
 			local speed = v:Dot(look)
 			if math.abs(speed) > RAM_SPEED and Tank.ram then
-				t.rammed = now + 0.35
+				t.rammed = now + 0.35 / k
 				local dir = look * math.sign(speed)
 				Tank.ram(game:GetService("Players"):GetPlayerFromCharacter(hum.Parent), chassis.Position + dir * 9.5 - chassis.CFrame.UpVector, dir, math.abs(speed))
 			end

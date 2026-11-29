@@ -1254,6 +1254,7 @@ local Sandbox: any = { frozen = false, userFrozen = false, frozenParts = {}, fro
 -- TEAMS (Toolbox, SANDBOX + in shared/Shop): up to 4; a dummy in one goes after the nearest dummy of
 -- another (behave, nearestDummy), never a teammate, and does not lose its nerve. A coloured dot over
 -- its head shows which.
+Sandbox.time = require(script.SlowMo) -- slow motion: .scale of real time
 Sandbox.MAX_SPAWN = 5 -- dummies one SPAWN (Toolbox) puts down at most
 Sandbox.TEAM_COLORS = { Color3.fromRGB(232, 70, 56), Color3.fromRGB(40, 110, 220), Color3.fromRGB(90, 180, 60), Color3.fromRGB(252, 200, 50) }
 function Sandbox.setTeam(d, team: number?)
@@ -2719,7 +2720,7 @@ local function clearBlocks(player: Player)
 end
 Players.PlayerRemoving:Connect(clearBlocks)
 
-local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true } -- slam / kick / dive: the handler below
+local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true, slow = true } -- slam / kick / dive: the handler below
 actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, extra3)
 	if action == "opened" then -- a menu opened, for the Menus funnel (server/Funnels checks the name)
 		Progress.Funnels.menu(player, arg)
@@ -2789,7 +2790,15 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		return
 	end
 	local plus = not Shop.locked(player, "SandboxPlus") -- SANDBOX + (shared/Shop): every kind, higher caps
-	if action == "spawn" and PoliceCar.KINDS[extra] then
+	if action == "spawn" and PoliceCar.KINDS[extra] and PoliceCar.KINDS[extra].pad then -- aircraft: the helipad's middle only
+		if Progress.has(player, extra) then
+			local spot, why = PoliceCar.padSpot(player, extra)
+			if spot then
+				PoliceCar.spawn(spot, player, extra)
+			end
+			fxRemote:FireClient(player, "Notice", nil, why or `{PoliceCar.KINDS[extra].label} is waiting on the helipad.`)
+		end
+	elseif action == "spawn" and PoliceCar.KINDS[extra] then
 		if not (Progress.has(player, extra) and finite(arg) and (arg - head.Position).Magnitude < 200) then
 			return -- a ride not bought yet (Progression.PRICE), or out of reach
 		end
@@ -2840,6 +2849,8 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		if d and d.state ~= "Dead" then
 			Sandbox.setTeam(d, if extra == 0 then nil else extra)
 		end
+	elseif action == "slow" then
+		Sandbox.time.toggle(player)
 	elseif action == "freeze" and plus then
 		Sandbox.userFrozen = not Sandbox.userFrozen -- the Heartbeat applies it
 		workspace:SetAttribute("TimeFrozen", Sandbox.userFrozen)
@@ -3361,7 +3372,7 @@ local function tomato(p: BasePart, char: Model, owner: Player?)
 			splat(other)
 		end
 	end)
-	task.delay(5, splat)
+	Sandbox.time.clock.delay(5, splat)
 end
 
 -- thrown charges that go off on a fuse: [id] = { seconds, blast scale } (C4 and the landmine: Specials)
@@ -3395,6 +3406,7 @@ local function throw(weapon, char: Model, origin: Vector3, dir: Vector3)
 	p:SetNetworkOwner(nil)
 	p.AssemblyLinearVelocity = dir * weapon.speed + UP * 12
 	p.AssemblyAngularVelocity = Vector3.new(8, 0, 8)
+	Sandbox.time.thrown(p)
 	if weapon.id == "Tomato" then
 		local stem = Instance.new("Part") -- welded after the ball is in place, so it rides along
 		stem.Size = Vector3.new(0.3, 0.12, 0.3)
@@ -3421,7 +3433,7 @@ local function throw(weapon, char: Model, origin: Vector3, dir: Vector3)
 				Sfx.loop(p, Sfx.TNT_FUSE, 0.6, 90)
 			end
 		end
-		task.wait(fuse[1])
+		Sandbox.time.clock.wait(fuse[1])
 		local position = p.Position
 		p:Destroy()
 		explode(position, Sfx.GRENADE_BOOM, fuse[2])
@@ -3446,14 +3458,14 @@ local function throw(weapon, char: Model, origin: Vector3, dir: Vector3)
 			shatter()
 		end
 	end)
-	task.delay(4, shatter)
+	Sandbox.time.clock.delay(4, shatter)
 end
 
 -- A rocket: a warhead flown straight along the aim (stepped by hand and raycast each frame, so it
 -- never tunnels through a thin wall at speed), trailing fire and smoke, that blows up on the
 -- first thing it meets or at the end of its range.
-local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: boolean?)
-	Wanted.act(if npc then false else Players:GetPlayerFromCharacter(char), "Rocket")
+local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: boolean?, through: { Instance }?)
+	Wanted.act(if npc then false else Players:GetPlayerFromCharacter(char), weapon.id)
 	local p = Instance.new("Part")
 	p.Name = "Rocket"
 	p.Size = Vector3.new(0.7, 0.7, 2.4)
@@ -3475,14 +3487,14 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 	smoke.Parent = p
 	Sfx.loop(p, Sfx.ROCKET_FLIGHT_LOOP, 0.8, 250)
 	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { char, p }
+	params.FilterDescendantsInstances = { char, p, table.unpack(through or {}) }
 	local position = origin + dir * 3
 	p.CFrame = CFrame.lookAt(position, position + dir)
 	p.Parent = workspace
 	alarm(nil, origin, "shot", origin)
 	local travelled = 0
 	while travelled < weapon.range do
-		local dt = RunService.Heartbeat:Wait()
+		local dt = RunService.Heartbeat:Wait() * Sandbox.time.clock.all()
 		local step = dir * weapon.speed * dt
 		local result = workspace:Raycast(position, step, params)
 		if result then
@@ -3498,7 +3510,7 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 	-- Rocket jump: a player's rocket aimed down into the ground at their own feet is a small pop
 	-- (a fraction of the blast, crater and throw) that sends them up and on along where they face.
 	-- The client flings itself (it owns its physics): Hazard with `boost`.
-	local root = not npc and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local root = not npc and not through and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local shooter = root and Players:GetPlayerFromCharacter(char)
 	local under = root and root.Position - position
 	if shooter and under and dir.Y < -0.5 and under.Y > 0 and under.Magnitude < 8 and (under * Vector3.new(1, 0, 1)).Magnitude < 5 then
@@ -3525,6 +3537,11 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 			end
 		end
 	end
+end
+
+require(script.Chopper).rocket = function(char: Model, origin: Vector3, dir: Vector3, through: { Instance })
+	Sfx.play(Sfx.WEAPON.Rocket.fire, origin)
+	rocket({ id = "Chopper", range = 900, speed = 230 }, char, origin, dir, false, through)
 end
 
 -- How far the shooter's own idea of their head may sit from ours. Their body is theirs to move, so
@@ -4156,7 +4173,7 @@ local function strike(d, b, name: string, target, now: number)
 	if name ~= "jab" then -- the heavy ones step into it
 		root.AssemblyLinearVelocity += root.CFrame.LookVector * XZ * 12
 	end
-	task.delay(move.at, function()
+	task.delay(move.at / Sandbox.time.scale, function()
 		if b.swingToken ~= swingToken or d.target ~= target or d.state ~= "Awake"
 			or d.model:GetAttribute("Ragdolled") or not root.Parent then
 			return
@@ -4497,12 +4514,12 @@ function ZOMBIE.swing(d, b, target, now: number)
 		end
 	end
 	arms(ZOMBIE.raised)
-	task.delay(claw.at * 0.6, function()
+	task.delay(claw.at * 0.6 / Sandbox.time.scale, function()
 		if b.swingToken == token then
 			arms(ZOMBIE.slam)
 		end
 	end)
-	task.delay(claw.at, function()
+	task.delay(claw.at / Sandbox.time.scale, function()
 		if b.swingToken ~= token or d.target ~= target or d.state ~= "Awake" or d.model:GetAttribute("Ragdolled") or not root.Parent then
 			return
 		end
@@ -4513,7 +4530,7 @@ function ZOMBIE.swing(d, b, target, now: number)
 		end
 		ZOMBIE.land(d, target, other, (to * XZ).Magnitude > 0.1 and (to * XZ).Unit or root.CFrame.LookVector)
 	end)
-	task.delay(claw.at + 0.4, function()
+	task.delay((claw.at + 0.4) / Sandbox.time.scale, function()
 		if torso.Parent then
 			arms(ZOMBIE.rest)
 		end
@@ -5039,7 +5056,7 @@ function landImpact(d, part: BasePart, dir: Vector3, lost: number, skip: Player?
 end
 
 local function impacts(d, dt: number)
-	local landed = Impact.step(d.impactState, d.model, dt)
+	local landed = Impact.step(d.impactState, d.model, dt, Sandbox.time.scale)
 	if landed then
 		landImpact(d, landed.part, landed.dir, landed.lost)
 	end
@@ -5119,6 +5136,7 @@ end
 local nextSync = 0
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
+	dt *= Sandbox.time.scale
 	local stop = Sandbox.userFrozen or Sandbox.inMenu() -- TIME STOP
 	if stop ~= Sandbox.frozen then
 		Sandbox.setFrozen(stop)
@@ -5169,7 +5187,7 @@ RunService.Heartbeat:Connect(function(dt)
 		local ragdolled = d.model:GetAttribute("Ragdolled")
 		if d.looseOwner then -- let go: back to the server once it lies still (no snap), or after LOOSE_MAX
 			local since = now - d.looseSince
-			if since > LOOSE_MAX or (since > 0.5 and core.AssemblyLinearVelocity.Magnitude < 1.5) or not d.looseOwner.Parent then
+			if since > LOOSE_MAX or (since > 0.5 and core.AssemblyLinearVelocity.Magnitude < 1.5 * Sandbox.time.scale) or not d.looseOwner.Parent then
 				if d.throwFrom and d.looseOwner.Parent then -- landed: the longest throw (STATS)
 					local flown = (core.Position - d.throwFrom) * Vector3.new(1, 0, 1)
 					Progress.best(d.looseOwner, "StatThrow", math.floor(flown.Magnitude))
@@ -5230,7 +5248,7 @@ RunService.Heartbeat:Connect(function(dt)
 				if not gives and math.random() < 0.6 then
 					say(d, (d.limpJoints.left or d.limpJoints.right) and "I can't feel my arm." or pick(WAKE_LINES))
 				end
-				task.delay(rise + (gives and 0.2 + math.random() * 0.5 or 0), function()
+				task.delay((rise + (gives and 0.2 + math.random() * 0.5 or 0)) / Sandbox.time.scale, function()
 					if not d.model.Parent or d.state ~= "Awake" or d.model:GetAttribute("Ragdolled") then
 						return
 					end
@@ -5279,7 +5297,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if not d.zombie then
 			Body.gait(d, rising, dt)
 		end
-		d.humanoid.WalkSpeed = rising and 0 or d.speed
+		d.humanoid.WalkSpeed = if rising then 0 else d.speed * Sandbox.time.scale
 		for key, untilTime in d.limpJoints do
 			if now >= untilTime then
 				d.limpJoints[key] = nil
@@ -5332,6 +5350,10 @@ for _, spot in Factory.DUMMY_SPOTS do
 	spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 end
 Map.build(hazard)
+require(script.Pools).start({ -- the acid, lava and electric pools between the launch ramp and the ruins
+	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
+	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,
+})
 require(script.BikeRiders).start(spawnDummy, dummies) -- Downtown's cyclists: after the map, so their street is there to stand on
 -- What the Myth bosses (server/Monsters) do to the dummies: they hunt them, never the players.
 -- A table straight in the call: this script is at Luau's 200-locals limit.
@@ -5503,6 +5525,7 @@ require(script.Admin).start(remotes, {
 	disaster = require(script.Disasters).force,
 })
 ShopServer.start()
+Sandbox.time.start(dummies, gibFolder, Map.loose) -- Z
 -- the host's GRAVITY setting (server/World)
 require(script.World).start()
 -- the first-time tutorial on the arena (server/Tutorial)

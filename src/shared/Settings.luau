@@ -18,6 +18,8 @@ Settings.DEFAULTS = {
 	BoneScale = 1, -- how easily bones break
 	Gravity = 1, -- times the normal workspace gravity
 	DamageScale = 1, -- times the HP a blow takes
+	SlowAll = false, -- SLOW EVERYTHING: slow motion slows vehicles, monsters, grenades and rockets too (shared/SlowTime)
+	SlowPower = 0.7, -- SLOW MOTION (Z, server/SlowMo): the share of its speed time loses
 	Wardrobe = "", -- the Toolbox WARDROBE style (shared/Wardrobe)
 	PerfMode = "auto", -- performance mode (client/PerfMode): "auto" = on for phones and tablets, "on", "off"
 	TouchSimple = true, -- touch screens: EASY controls (aim assist, fewer moves) or PRO (client/TouchControls)
@@ -33,6 +35,7 @@ Settings.RANGE = {
 	BoneScale = { 0.5, 5 },
 	Gravity = { 0.5, 2 },
 	DamageScale = { 0.5, 10 },
+	SlowPower = { 0.2, 0.9 },
 	ShakeScale = { 0, 1 },
 }
 

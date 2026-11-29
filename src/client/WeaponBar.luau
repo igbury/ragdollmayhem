@@ -81,6 +81,7 @@ local ABOUT = {
 	Railgun = "Hold to charge: one beam through everything in line",
 	GrenadeLauncher = "Six lobbed grenades, then a reload",
 	Extinguisher = "Hold: foam puts out fires, they slip. Aim + click: bash",
+	Binoculars = "Right click: look and zoom. Click: spot a dummy through walls",
 	LeafBlower = "Hold: blow them off their feet. Aim down: hover",
 	Shield = "Throw it: it spins flat, glances off walls and always comes back to you",
 	WebShot = "Click: web them to the wall behind them",

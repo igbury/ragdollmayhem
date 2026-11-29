@@ -37,6 +37,7 @@ local WeaponRecoil = require(script:WaitForChild("WeaponRecoil"))
 local BoxingGloves = require(ReplicatedStorage.Shared:WaitForChild("BoxingGloves"))
 local Menu = require(script:WaitForChild("Menu"))
 require(script:WaitForChild("Music")) -- starts the background playlist
+require(script:WaitForChild("SlowMo")) -- Z: slow motion, its blue glow and ghosts
 require(script:WaitForChild("PerfMode")) -- fewer shadows, lights and particles on phones (runs itself)
 task.spawn(require, script:WaitForChild("KoStars")) -- stars over dummies out cold
 task.spawn(require, script:WaitForChild("AdminPanel")) -- owner and Studio only (server/Admin)
@@ -315,8 +316,8 @@ local ads = 0 -- eased 0..1
 -- Luau's 200 top-level locals.
 weaponVisual.scope = {
 	zoom = 0, -- 0 off, 1, 2
-	FOV = { 35, 52 }, -- how far each step cuts the field of view
-	SENS = 0.6, -- mouse sensitivity through the scope
+	-- what looks through it: how far each step cuts the field of view, and the mouse sensitivity
+	HAS = { Sniper = { 35, 52, sens = 0.6 }, Binoculars = { 50, 60, sens = 0.35 } }, -- (the binoculars': x4, x8)
 	fov = 0, -- eased toward the step's FOV
 }
 -- boxing block (right mouse / L2 with the gloves): sent to the server, which then blocks every
@@ -544,7 +545,7 @@ do
 end
 local controls = label({
 	Visible = false, -- H shows it (below); the weapons have their own bar now (WeaponBar)
-	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
+	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nZ  Slow motion (how slow: Toolbox, SETTINGS)\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
 	TextSize = 14,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextYAlignment = Enum.TextYAlignment.Bottom,
@@ -593,6 +594,7 @@ do
 	for i, chip in {
 		{ "V", "TOGGLE PERSPECTIVE", Enum.KeyCode.V, "VIEW" }, { "E", "GRAB", Enum.KeyCode.E, "GRAB" }, { "Q", "ARSENAL", Enum.KeyCode.Q, "🎒" },
 		{ "F", "DRAG", Enum.KeyCode.F }, { "TAB", "TOOLBOX", Enum.KeyCode.Tab }, { "CTRL", "FREE MOUSE", Enum.KeyCode.LeftControl },
+		{ "Z", "SLOW MOTION", Enum.KeyCode.Z },
 	} do
 		if i % 3 == 1 then
 			row = Instance.new("Frame")
@@ -669,6 +671,8 @@ do
 			return toolboxOpen
 		elseif code == Enum.KeyCode.Q then
 			return picker and not toolboxOpen -- the Arsenal (and the build wheel, also on Q)
+		elseif code == Enum.KeyCode.Z then
+			return workspace:GetAttribute("SlowMo") ~= nil
 		end
 		return mv.ctrlCursor == true -- Ctrl
 	end
@@ -1171,6 +1175,7 @@ local HOLD = {
 	Extinguisher = { grip = CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
 		body = CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
 		hand = Vector3.new(0.25, 0.3, 0), support = Vector3.new(0.25, -1.1, 0), scale = 0.7, both = true }, -- by its carrying lever, the tank across in front, its far end in the left hand
+	Binoculars = { grip = CFrame.new(-0.72, 0.28, -0.3), hand = Vector3.new(-0.12, 0, 0.1), support = Vector3.new(-0.72, -0.1, 0.3), scale = 1.8, both = true }, -- a barrel in each hand
 	Gravgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.1, -0.3, 0.2), support = Vector3.new(-0.54, 0.17, -0.29), scale = 0.75 }, -- support: the ribbed side grip (scaled), held two-handed always
 	-- held in the fist (thrown / placed)
 	Lasso = { grip = CFrame.new(0, 0, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.9 },
@@ -1559,7 +1564,7 @@ local function useWeapon(weapon, swing: Vector3?, detonate: boolean?) -- detonat
 	elseif weapon.id == "BoxingHeavy" then -- the lead hand straight out of the block
 		hands.left.t, hands.left.heavy = 0, true
 		nextHand = "right"
-	else
+	elseif weapon.kind ~= "scope" then
 		hands.right.t = 0 -- the punch motion doubles as the swing / throw
 		if weapon.id == "KnifeSlash" then
 			knifeT = 0
@@ -1872,6 +1877,11 @@ local function drop(velocity: Vector3)
 			end
 		end
 		loose = { body = body, impact = holding.impact, untilTime = os.clock() + 4 } -- server LOOSE_MAX
+		local slow = require(script.SlowMo)
+		slow.body = body
+		if slow.scale < 1 then
+			slow.speed(body, slow.scale) -- out of our hands it is in slow motion
+		end
 	end
 	holding = nil
 end
@@ -1898,7 +1908,7 @@ local function toggleGrab()
 	local result = aim(GRAB_RANGE)
 	if result and dummyOf(result.Instance) then
 		grabRemote:FireServer("grab", result.Instance)
-		loose = nil -- caught: whatever we were still simulating, the hold reports from here on
+		loose, require(script.SlowMo).body = nil, nil -- caught: whatever we were still simulating, the hold reports from here on
 		local head = player.Character and player.Character:FindFirstChild("Head")
 		local dist = head and (result.Position - head.Position).Magnitude or 5
 		holding = { part = result.Instance, dist = math.clamp(dist, 3, 8), since = os.clock(), impact = Impact.new() }
@@ -1939,7 +1949,7 @@ weaponVisual.gravToggle = function()
 	end
 	local part = body:FindFirstChild("UpperTorso") or result.Instance
 	grabRemote:FireServer("grab", part, "gravgun")
-	loose = nil
+	loose, require(script.SlowMo).body = nil, nil
 	holding = { part = part, dist = weaponVisual.grav.HOLD, since = os.clock(), impact = Impact.new(), grav = true }
 	Sfx.playLocal({ Sfx.HARPOON_REEL, 1.6, 0.7 }, part.Position)
 end
@@ -2006,7 +2016,7 @@ function toggleDrag(): boolean
 	local chest = body:FindFirstChild("UpperTorso") :: BasePart?
 	local part = if chest and (chest.Position - head.Position).Magnitude < GRAB_RANGE + DRAG_CHEST_REACH then chest else result.Instance
 	grabRemote:FireServer("grab", part, "drag")
-	loose = nil
+	loose, require(script.SlowMo).body = nil, nil
 	holding = { part = part, dist = 0, since = os.clock(), impact = Impact.new(), drag = true, rake = 0 }
 	return true
 end
@@ -2281,7 +2291,7 @@ mv.began = function(input, processed)
 			end
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.ButtonL2 then
-		if Weapons[weaponIndex].id == "Sniper" then
+		if weaponVisual.scope.HAS[Weapons[weaponIndex].id] then
 			weaponVisual.scope.zoom = (weaponVisual.scope.zoom + 1) % 3
 			aiming = weaponVisual.scope.zoom > 0
 		elseif Weapons[weaponIndex].id == "Gravgun" then
@@ -2369,7 +2379,7 @@ mv.ended = function(input)
 			holding.digHeld = false
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.ButtonL2 then
-		if Weapons[weaponIndex].id ~= "Sniper" then -- the scope stays up until clicked off
+		if not weaponVisual.scope.HAS[Weapons[weaponIndex].id] then -- the scope stays up until clicked off
 			aiming = false
 		end
 	end
@@ -3472,16 +3482,19 @@ RunService:BindToRenderStep("MoveCameraRestore", Enum.RenderPriority.Camera.Valu
 		mv.magnet(dt) -- easy touch controls: the view drifts onto a target near the crosshair (TouchControls)
 	end
 end)
+mv.flying = function(): boolean -- the helicopter's pilot: the mouse turns its sight (client/ChopperClient)
+	return require(script.ChopperClient).flying and not Menu.active
+end
 RunService:BindToRenderStep("MoveCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local free = mv.ctrlCursor or mv.freeCursor and not isFirstPerson() -- Ctrl anywhere, O in third person
 	if gui:GetAttribute("WeaponPickerOpen") or free then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	elseif thirdWeapon then -- after the camera scripts, which would set their own mouse behaviour
+	elseif thirdWeapon or mv.flying() then -- after the camera scripts, which would set their own mouse behaviour
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	elseif mouseLocked and not isFirstPerson() then -- weapon put away: free the mouse again
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
-	mouseLocked = thirdWeapon and not free
+	mouseLocked = (thirdWeapon or mv.flying()) and not free
 	local target = 0
 	if wall then
 		-- head away from the wall, as the third-person body leans (WallRun); +Z tips it left
@@ -3689,7 +3702,8 @@ RunService.RenderStepped:Connect(function(dt)
 		if arming then
 			loose.impact = Impact.new()
 		end
-		local landed = not arming and loose.body.Parent and os.clock() < loose.untilTime and Impact.step(loose.impact, loose.body, dt)
+		local slow = require(script.SlowMo).scale
+		local landed = not arming and loose.body.Parent and os.clock() < loose.untilTime and Impact.step(loose.impact, loose.body, dt * slow, slow)
 		-- kicked: what it flies into - a pillar, a wall, anything standing in its way, never the floor
 		-- it skids along - is a hit. Looked for just ahead of the chest each frame, so it is caught
 		-- going in: that spot breaks (server, at the point we saw: its copy of the body lags) and the
@@ -3700,7 +3714,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local torso = punting and now > (loose.puntNext or 0)
 			and loose.body:FindFirstChild("UpperTorso") :: BasePart?
 		local v = torso and torso.AssemblyLinearVelocity
-		if v and v.Magnitude > PUNT_MIN_SPEED then
+		if v and v.Magnitude > PUNT_MIN_SPEED * slow then
 			furrowParams.FilterDescendantsInstances = { loose.body, player.Character }
 			local ahead = workspace:Raycast(torso.Position, v * (dt + PUNT_LOOKAHEAD) + v.Unit * PUNT_NEAR, furrowParams)			if ahead and math.abs(ahead.Normal.Y) < PUNT_WALL and not dummyOf(ahead.Instance) then
 				landed = { part = torso, lost = Impact.SPEED + Impact.PER_POWER, dir = v.Unit, at = ahead.Position }
@@ -3717,6 +3731,7 @@ RunService.RenderStepped:Connect(function(dt)
 			grabRemote:FireServer("slam", landed.part, landed.lost, landed.dir, landed.at)
 		elseif not loose.body.Parent or os.clock() >= loose.untilTime then
 			loose = nil
+			require(script.SlowMo).body = nil
 		end
 	end
 
@@ -3728,7 +3743,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local dragView = (holding ~= nil and holding.drag == true) or os.clock() < puntUntil
 	local show = isFirstPerson() and not Menu.active and (not holding or dragView) and humanoid and humanoid.Health > 0 and not (char and char:GetAttribute("Ragdolled"))
 	local moving = humanoid and humanoid.MoveDirection.Magnitude > 0 and 1 or 0
-	UserInputService.MouseIconEnabled = gui:GetAttribute("WeaponPickerOpen") == true or mv.ctrlCursor or (not isFirstPerson() and (not thirdWeapon or mv.freeCursor == true))
+	UserInputService.MouseIconEnabled = gui:GetAttribute("WeaponPickerOpen") == true or mv.ctrlCursor or (not isFirstPerson() and (not (thirdWeapon or mv.flying()) or mv.freeCursor == true))
 	crosshair.Visible = isFirstPerson() or thirdWeapon
 
 	-- sprint
@@ -3750,21 +3765,6 @@ RunService.RenderStepped:Connect(function(dt)
 		updateLanding(humanoid, root, able)
 		mv.updateLow(humanoid, root, humanoid.FloorMaterial ~= Enum.Material.Air, able, dt)
 		mv.updateDive(humanoid, root)
-		-- trampolines (server/Map.luau): the pad names how hard it throws; we own our body, so we
-		-- do the bounce ourselves
-		if able then
-			bounceParams.FilterDescendantsInstances = { char }
-			local under = workspace:Raycast(root.Position, Vector3.new(0, -(humanoid.HipHeight + root.Size.Y / 2 + 1.5), 0), bounceParams)
-			local bounce = under and under.Instance:GetAttribute("Bounce")
-			local v = root.AssemblyLinearVelocity
-			if typeof(bounce) == "number" and v.Y < 10 then
-				root.AssemblyLinearVelocity = Vector3.new(v.X, bounce, v.Z)
-				mv.airJumpUsed = false -- a fresh double jump up there
-				if sounds.Jump then
-					sounds.Jump:Play()
-				end
-			end
-		end
 	end
 	if polished.sliding ~= mv.sliding then
 		polished.sliding = mv.sliding
@@ -3838,7 +3838,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Fx.cameraOffset = SHOULDER * (thirdWeapon and 0.5 + 0.5 * thirdAim or 0)
 	-- a gun fired from the hip comes up into the aim pose for a moment (weaponVisual.hipAimUntil, useWeapon)
 	weaponVisual.hipAim = thirdWeapon and out.kind == "gun" and os.clock() < (weaponVisual.hipAimUntil or 0)
-	local pose = thirdWeapon and out.id ~= "LaserVisor" and (aiming or weaponVisual.hipAim) and (out.kind == "gun" and "gun" or out.kind == "rocket" and "rocket"
+	local pose = thirdWeapon and out.id ~= "LaserVisor" and (aiming or weaponVisual.hipAim) and ((out.kind == "gun" or out.kind == "scope") and "gun" or out.kind == "rocket" and "rocket"
 		or (out.kind == "knife" or out.kind == "thrown") and "throw") or nil
 	-- our crowbar's claw went into a shoulder (Fx.hookAt): the body heaves on it, then yanks the arm off
 	if Fx.hookAt and Fx.hookAt ~= weaponVisual.hookSeen then
@@ -3924,27 +3924,33 @@ RunService.RenderStepped:Connect(function(dt)
 	sprint += ((sprinting and 1 or 0) - sprint) * math.min(dt * 8, 1)
 	-- aiming down the sights: zoom in, slow the mouse; the sniper looks through its scope instead
 	local held = Weapons[weaponIndex]
-	local sniper = held.id == "Sniper"
+	local lens = weaponVisual.scope.HAS[held.id]
 	local sc = weaponVisual.scope
-	if sniper then
+	if lens then
 		aiming = sc.zoom > 0
 	elseif sc.zoom > 0 then -- put the sniper away scoped: the scope goes down with it
 		sc.zoom, aiming = 0, false
 	end
-	local wantAds = aiming and show and not held.heavy and (held.kind == "gun" or held.kind == "rocket")
+	local wantAds = aiming and show and not held.heavy and (held.kind == "gun" or held.kind == "rocket" or held.kind == "scope")
 	ads += ((wantAds and 1 or 0) - ads) * math.min(dt * 14, 1)
-	sc.fov += ((sc.FOV[sc.zoom] or sc.fov) - sc.fov) * math.min(dt * 14, 1)
-	Fx.fovBoost = (14 * MOVE_FX * sprint + moveFov) * (1 - ads) - ads * (sniper and sc.fov or 22)
-	-- the scope turns at sc.SENS; other sights a little slower; a drawn swing line slower still
-	local adsSlow = 1 - ads * (sniper and 1 - sc.SENS or 0.35)
+	sc.fov += ((lens and lens[sc.zoom] or sc.fov) - sc.fov) * math.min(dt * 14, 1)
+	Fx.fovBoost = (14 * MOVE_FX * sprint + moveFov) * (1 - ads) - ads * (lens and sc.fov or 22)
+	-- the scope turns at its own sens; other sights a little slower; a drawn swing line slower still
+	local adsSlow = 1 - ads * (lens and 1 - lens.sens or 0.35)
 	if swingUi.cameraScale(adsSlow * (swingUi.slow and swingUi.CAMERA_SLOW or 1)) then
 		UserInputService.MouseDeltaSensitivity = 1
 	else
 		UserInputService.MouseDeltaSensitivity = adsSlow
 	end
 	crosshair.TextSize = 22 + math.min((held.hip or 0) * (1 - math.max(ads, thirdAim)) * 300, 50) -- a wide cross for a wide spread
-	local scoped = sniper and ads > 0.85
-	scope.Visible = scoped
+	local scoped = lens ~= nil and ads > 0.85
+	scope.Visible = scoped and held.id == "Sniper"
+	do -- the binoculars' own view
+		sc.view = sc.view or require(script.BinocularView).start(gui)
+		local looking = scoped and held.id == "Binoculars"
+		local hit = looking and aim(2000)
+		sc.view(looking, hit and (hit.Position - camera.CFrame.Position).Magnitude or nil, sc.zoom)
+	end
 	if scoped then
 		show = false
 		crosshair.Visible = false
@@ -4212,7 +4218,7 @@ RunService.RenderStepped:Connect(function(dt)
 		if side == "right" and hold then
 			-- The wrist bends so the hand is square to the view whatever the forearm is doing:
 			-- guns point at the crosshair, melee and throwables stand upright and tip forward to swing.
-			local tilt = (weapon.kind == "gun" or weapon.kind == "rocket" or weapon.kind == "bow") and 0 or -25 - 75 * ext
+			local tilt = (weapon.kind == "gun" or weapon.kind == "scope" or weapon.kind == "rocket" or weapon.kind == "bow") and 0 or -25 - 75 * ext
 			local yaw, roll = 0, 0
 			local swingRot = nil
 			if aimed then

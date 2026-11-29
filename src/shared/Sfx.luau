@@ -186,6 +186,7 @@ Sfx.WEAPON = {
 	GrenadeLauncher = { fire = { Sfx.ROCKET_JUMP_POP, 0.85 } },
 	Extinguisher = { fire = { Sfx.BOIL_BLAST or Sfx.DASH_WHOOSH, Sfx.BOIL_BLAST and 1.25 or 0.7, 0.7 } }, -- once every HUSH s
 	ExtinguisherBash = { hit = { Sfx.PAN_HIT, 0.75 }, swing = { Sfx.MELEE_SWING_HEAVY, 0.85 } },
+	Binoculars = { fire = { Sfx.DRY_FIRE_CLICK, 1.5, 0.6 } },
 	Shield = { fire = { Sfx.DASH_WHOOSH, 1.3, 0.8 } },
 	WebShot = { fire = { Sfx.LASSO_THROW or Sfx.DASH_WHOOSH, 1.5, 0.8 } },
 	GroundSlam = { fire = { Sfx.SLEDGEHAMMER_SLAM or Sfx.AXE_HIT, Sfx.SLEDGEHAMMER_SLAM and 0.8 or 0.6 } }, -- on landing

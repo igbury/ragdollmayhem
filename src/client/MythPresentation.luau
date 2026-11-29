@@ -5,6 +5,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Definitions = require(ReplicatedStorage.Shared.Mythology)
 local Rig = require(ReplicatedStorage.Shared.MythRig)
+local SlowTime = require(ReplicatedStorage.Shared.SlowTime)
 local Presentation = {}
 -- The optional boss event for a first-timer: NUDGE_AFTER s after their tutorial, if no boss is out yet,
 -- a banner and a marker over the nearest pedestal (gone once they are close, a boss is out, or NUDGE_FOR s).
@@ -162,7 +163,7 @@ function Presentation.start(gui, remotes, api)
 	end)
 	local nextHud = 0
 	RunService.PreSimulation:Connect(function()
-		local now = workspace:GetServerTimeNow()
+		local now = SlowTime.now()
 		for model, data in actors do
 			local state = model:GetAttribute("MonsterState")
 			if not model:GetAttribute("Ragdolled") then
@@ -215,7 +216,7 @@ function Presentation.start(gui, remotes, api)
 		ammo.Visible = weapon.kind == "bow"
 		if weapon.kind == "bow" and char then
 			local drawAt = char:GetAttribute("LocalBowDrawAt")
-			local power = drawAt and math.clamp((now - drawAt) / 1.1, 0, 1) or 0
+			local power = drawAt and math.clamp((workspace:GetServerTimeNow() - drawAt) / 1.1, 0, 1) or 0
 			ammo.Text, ammo.TextColor3 = math.floor(power * 100) .. "% DRAW\nHOLD / RELEASE", power >= 1 and Color3.fromRGB(255, 206, 76) or Color3.new(1, 1, 1)
 		end
 	end)

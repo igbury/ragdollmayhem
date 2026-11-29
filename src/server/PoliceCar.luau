@@ -29,6 +29,7 @@ local RunService = game:GetService("RunService")
 local CarVoxels = require(script.Parent.CarVoxels)
 local Map = require(script.Parent.Map)
 local Sfx = require(ReplicatedStorage.Shared.Sfx)
+local SlowTime = require(ReplicatedStorage.Shared.SlowTime)
 
 local PoliceCar = {}
 
@@ -335,7 +336,7 @@ table.insert(Map.blasted, blasted)
 -- hard as it hit: the wall and the car's own panels there break alike.
 local samples: { [Model]: { t: number, v: Vector3, cool: number } } = {}
 RunService.Heartbeat:Connect(function()
-	local now = os.clock()
+	local now = SlowTime.now()
 	for car, s in samples do
 		local chassis = car.PrimaryPart
 		if not chassis or not car.Parent or car:GetAttribute("Wrecked") then
@@ -345,7 +346,7 @@ RunService.Heartbeat:Connect(function()
 		if now - s.t < CRASH_WINDOW then
 			continue
 		end
-		local v = chassis.AssemblyLinearVelocity
+		local v = chassis.AssemblyLinearVelocity / SlowTime.all()
 		local lost = s.v.Magnitude - v.Magnitude
 		if lost > ((car:GetAttribute("CrashAt") :: number?) or CRASH) and now > s.cool and s.v.Magnitude > 1 then
 			s.cool = now + 0.6
@@ -552,7 +553,7 @@ function PoliceCar.spawn(cf: CFrame, owner: Player?, kind: string?): Model
 
 	CollectionService:AddTag(model, "Car")
 	model.Parent = workspace
-	samples[model] = { t = os.clock(), v = Vector3.zero, cool = 0 }
+	samples[model] = { t = SlowTime.now(), v = Vector3.zero, cool = 0 }
 	if owner then
 		local list = owned[owner] or {}
 		owned[owner] = list
@@ -583,6 +584,48 @@ function PoliceCar.fit(at: Vector3, look: Vector3, kind: string?): CFrame?
 		end
 	end
 	return nil
+end
+
+-- Aircraft (a kind with `pad`) come out only on the middle of the helipad, wherever on the arena `player` is:
+-- where, or nil and why not. A car left standing there empty makes way, if it is the player's own or nobody
+-- else is near it.
+function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string?)
+	local at = Map.pad
+	if not at or player:GetAttribute("Map") ~= "ARENA" then
+		return nil, "There is no helipad on this map. Go to the ARENA."
+	end
+	local size = SPECS[kind].fit
+	local params = OverlapParams.new()
+	params.RespectCanCollide = true
+	local inWay: { [Model]: boolean } = {}
+	for _, part in workspace:GetPartBoundsInBox(at * CFrame.new(0, 0.4 + size.Y / 2, 0), size, params) do
+		local car = part:FindFirstAncestorOfClass("Model")
+		while car and not CollectionService:HasTag(car, "Car") do
+			car = car:FindFirstAncestorOfClass("Model")
+		end
+		if not car then
+			return nil, "Something is in the way. Clear the middle of the helipad."
+		end
+		inWay[car] = true
+	end
+	for car in inWay do
+		for _, seat in car:GetDescendants() do
+			if (seat:IsA("Seat") or seat:IsA("VehicleSeat")) and seat.Occupant then
+				return nil, "Someone is sitting in a vehicle on the helipad."
+			end
+		end
+		if not table.find(owned[player] or {}, car) then
+			for _, other in Players:GetPlayers() do
+				if other ~= player and other:DistanceFromCharacter(car:GetPivot().Position) < 60 and other.Character then
+					return nil, "Another player's vehicle is on the helipad."
+				end
+			end
+		end
+	end
+	for car in inWay do
+		car:Destroy()
+	end
+	return at, nil
 end
 
 -- the shared pieces server/Tank.luau builds with

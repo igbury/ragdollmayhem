@@ -135,6 +135,7 @@ local fovKick = 0 -- degrees the view punches in on our blows (Fx.kick), springs
 -- The effects' own clock: real time, but crawling at HITSTOP_SCALE through a hitstop (Fx.hitstop).
 -- Only this client's drawing slows: physics, the server and the remotes never wait on it.
 local fxClock = 0
+Fx.slow = 1 -- the speed of time (client/SlowMo): the effects slow with the bodies, our viewmodel does not
 Fx.timeScale = 1 -- 1, or HITSTOP_SCALE during a hitstop (the client's viewmodel reads it too)
 local HITSTOP_SCALE = 0.05
 local stopStart, stopEnd = 0, 0
@@ -176,7 +177,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local now = os.clock()
 	local stopped = now >= stopStart and now < stopEnd
 	Fx.timeScale = if stopped then HITSTOP_SCALE else 1
-	fxClock += dt * Fx.timeScale
+	fxClock += dt * Fx.timeScale * Fx.slow
 	if stopped then -- the shake and the kick wait out the freeze where they are
 		shakeStart += dt
 		shakeEnd += dt
@@ -1232,10 +1233,16 @@ local HIT_STRENGTH = {
 	Katana = 1.5, KnifeSlash = 1, Spear = 1.4, Lightsaber = 1.6, Baton = 1.3,
 	Sniper = 2.4, Revolver = 1.2, Shotgun = 1.1, Harpoon = 1.4, Knife = 1.2,
 	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, BalloonGun = 0, LeafBlower = 0,
-	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
+	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, Binoculars = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
 	-- (the throwables' blasts shake on their own; the grapple's kick has its own)
 	Grenade = 0, Molotov = 0, TNT = 0, C4 = 0, Landmine = 0, Rocket = 0, Bandage = 0, Cast = 0, Balloon = 0, HealSyringe = 0,
 }
+
+function EVENTS.Spot(_, model: Model?, time: number)
+	if model and model.Parent then
+		require(script.Parent.BinocularView).mark(model, time)
+	end
+end
 
 function EVENTS.Shot(shooter: Model?, weaponId: string, from: Vector3, to: Vector3, landed: boolean, primary: boolean?,
 	swing: Vector3?, center: Vector3?)
@@ -2312,6 +2319,184 @@ function EVENTS.Boil(_, model: Model?)
 	EVENTS.Steam(nil, parts[rng:NextInteger(1, #parts)].Position - UP)
 end
 
+-- The pools (server/Pools, tagged HazardPool): acid bubbles swell and pop on it, embers and blobs jump off
+-- the lava, lightning jags over the electric one. Drawn near the camera only, pool space: the liquid's
+-- surface is POOL.Y up, POOL.X by POOL.Z from the middle to the walls.
+local POOL = { X = 5.1, Z = 2.6, Y = 1.95, SCALE = 1, REACH = 170, ALIVE = {}, SPLASH = {} }
+function POOL.spot(cf: CFrame): Vector3
+	local s = POOL.SCALE -- install.luau's, set by the loop below for the pool being drawn
+	return cf * (Vector3.new(rng:NextNumber(-POOL.X, POOL.X), POOL.Y, rng:NextNumber(-POOL.Z, POOL.Z)) * s)
+end
+-- The liquid itself: a sheet on a grid of bones (assets/pool game_liquid) that roll in circles, two waves
+-- crossing, so the surface heaves and what is drawn on it flows with it; the rim hangs on a bone that stays put.
+-- Up, along, speed, wave length (studs before SCALE): acid thick, lava heavy and slow, the electric one choppy.
+POOL.WAVE = { Acid = { 0.16, 0.50, 1.5, 5.5 }, Lava = { 0.13, 0.62, 0.75, 6.5 }, Electric = { 0.15, 0.34, 4.6, 3.2 } }
+POOL.STIR = setmetatable({}, { __mode = "k" }) -- [pool] = os.clock() of the last splash: it sloshes harder a while
+POOL.SEEN = setmetatable({}, { __mode = "k" }) -- [pool] = its bones: { bone, rest in the sheet's space, its axes there }
+function POOL.bones(pool: Model)
+	local sheet = pool:FindFirstChild("Liquid", true)
+	if not sheet then
+		return nil
+	end
+	local list = {}
+	for _, bone in sheet:GetDescendants() do
+		if bone:IsA("Bone") and bone.Name ~= "Root" then
+			local cf = sheet.CFrame:ToObjectSpace(bone.WorldCFrame)
+			table.insert(list, { bone, cf.Position, cf.Rotation:Inverse() })
+		end
+	end
+	if #list > 0 then -- (still streaming in: next frame)
+		POOL.SEEN[pool] = list
+	end
+	return list
+end
+function POOL.slosh(pool: Model, kind: string, now: number)
+	local wave, scale = POOL.WAVE[kind], pool:GetScale()
+	local stir = 1 + 1.4 * math.max(0, 1 - (now - (POOL.STIR[pool] or -9)) / 1.6)
+	local k = 2 * math.pi / (wave[4] * scale)
+	local up, along, t = wave[1] * scale * stir, wave[2] * scale, now * wave[3]
+	for _, b in POOL.SEEN[pool] or POOL.bones(pool) or {} do
+		local at = b[2] :: Vector3
+		local p, q = k * (at.X + at.Z * 0.6) - t, k * (at.Z * 1.1 - at.X * 0.5) - t * 1.27
+		local offset = Vector3.new(math.cos(p) * along * 0.7, (math.sin(p) + math.sin(q)) * up * 0.5, math.cos(q) * along * 0.7)
+		b[1].Transform = CFrame.new(b[3] * offset)
+	end
+end
+function POOL.bubble(at: Vector3, color: Color3, size: number)
+	local ink, ball = part(Enum.PartType.Ball, BLACK), part(Enum.PartType.Ball, color, Enum.Material.SmoothPlastic)
+	run(rng:NextNumber(0.5, 0.9), { ink, ball }, function(a)
+		local s = size * 1.7 * math.min(a * 1.6, 1) * (if a > 0.9 then 1.35 else 1)
+		ball.Size, ball.Position = Vector3.one * s, at + UP * (0.25 * a)
+		ink.Size, ink.Position = Vector3.new(s * 1.12, s * 1.12, s * 1.12), at + UP * (0.25 * a - 0.06 * s)
+		ball.Transparency = if a > 0.9 then 0.6 else 0.1
+		ink.Transparency = if a > 0.9 then 1 else 0.15
+	end)
+end
+-- a zigzag of `n` sticks from `a` to `b`, redrawn as it crackles
+function POOL.arc(a: Vector3, b: Vector3, n: number, reach: number)
+	local sticks = {}
+	for i = 1, n do
+		sticks[i] = part(Enum.PartType.Block, if i % 2 == 0 then WHITE else ZAP)
+	end
+	local drawn = -1
+	run(0.28, sticks, function(alpha)
+		local frame = math.floor(alpha * 4)
+		if frame == drawn then
+			return
+		end
+		drawn = frame
+		local last = a
+		for i, s in sticks do
+			local to = a:Lerp(b, i / n) + UP * math.sin(i / n * math.pi) * reach
+			if i < n then
+				to += rng:NextUnitVector() * reach * 0.5
+			end
+			stick(s, last, to, 0.22)
+			s.Transparency = if frame == 2 then 0.5 else 0
+			last = to
+		end
+	end)
+end
+function POOL.ALIVE.Acid(cf: CFrame)
+	POOL.bubble(POOL.spot(cf), if rng:NextNumber() < 0.5 then Color3.fromRGB(150, 230, 50) else Color3.fromRGB(200, 250, 90), rng:NextNumber(0.35, 0.9))
+	if rng:NextNumber() < 0.12 then
+		EVENTS.Steam(nil, POOL.spot(cf))
+	end
+end
+function POOL.ALIVE.Lava(cf: CFrame)
+	local at, ember = POOL.spot(cf), part(Enum.PartType.Block, if rng:NextNumber() < 0.5 then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(255, 110, 30))
+	local size, rise, drift = rng:NextNumber(0.12, 0.3), rng:NextNumber(1.5, 4), rng:NextUnitVector() * 0.8
+	run(rng:NextNumber(0.7, 1.2), { ember }, function(a)
+		ember.Size = Vector3.one * size * (1 - a)
+		ember.CFrame = CFrame.new(at + UP * rise * out(a) + drift * a) * CFrame.Angles(a * 5, a * 7, 0)
+	end)
+	if rng:NextNumber() < 0.25 then
+		POOL.bubble(POOL.spot(cf), Color3.fromRGB(255, 140, 30), rng:NextNumber(0.5, 1))
+	end
+end
+function POOL.ALIVE.Electric(cf: CFrame)
+	if rng:NextNumber() < 0.4 then
+		POOL.arc(POOL.spot(cf), POOL.spot(cf), 9, rng:NextNumber(1, 2.6))
+	end
+end
+function POOL.SPLASH.Acid(at: Vector3)
+	for _ = 1, few(6) do
+		POOL.bubble(at + Vector3.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5)), Color3.fromRGB(150, 230, 50), rng:NextNumber(0.5, 1.1))
+	end
+	EVENTS.Steam(nil, at)
+	Fx.text(at + UP * 3, "SSSSS!", Color3.fromRGB(150, 230, 50), 2.2)
+end
+function POOL.SPLASH.Lava(at: Vector3)
+	Fx.sparks(at, 12, 5, Color3.fromRGB(255, 150, 40), UP, 0.5)
+	Fx.text(at + UP * 3, "FWOOSH!", Color3.fromRGB(255, 140, 40), 2.2)
+end
+function POOL.SPLASH.Electric(at: Vector3)
+	Fx.sparks(at, 10, 4, ZAP, UP, 0.35)
+	for _ = 1, few(4) do
+		POOL.arc(at, at + Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-2, 2)), 5, 1.2)
+	end
+	Fx.text(at + UP * 3, "BZZZT!", ZAP, 2.2)
+end
+function EVENTS.PoolSplash(_, at: Vector3, kind: string)
+	for _, pool in game:GetService("CollectionService"):GetTagged("HazardPool") do
+		if pool:GetAttribute("Pool") == kind then
+			POOL.STIR[pool] = os.clock()
+		end
+	end
+	POOL.SPLASH[kind](at)
+end
+-- A body goes in the acid or burns up in the lava: it fades where it lies, off steam and bubbles.
+function EVENTS.Dissolve(_, model: Model?, kind: string, dur: number)
+	local looks = {}
+	for _, p in model and model:GetDescendants() or {} do
+		if p:IsA("BasePart") or p:IsA("Decal") then
+			table.insert(looks, p)
+		end
+	end
+	run(dur, {}, function(a)
+		for _, p in looks do
+			p.LocalTransparencyModifier = a
+		end
+	end)
+	for tick = 0, dur / 0.15 do
+		task.delay(tick * 0.15, function()
+			local parts = model and model.Parent and bodyParts(model) or {}
+			if #parts > 0 then
+				local at = parts[rng:NextInteger(1, #parts)].Position
+				if kind == "Acid" then
+					POOL.bubble(at, Color3.fromRGB(170, 240, 70), rng:NextNumber(0.4, 0.9))
+				else
+					Fx.sparks(at, 2, 2.5, Color3.fromRGB(255, 150, 40), UP, 0.4)
+				end
+				if tick % 3 == 0 then
+					EVENTS.Steam(nil, at)
+				end
+			end
+		end)
+	end
+end
+task.spawn(function()
+	while true do
+		task.wait(if PerfMode.active() then 0.3 else 0.14)
+		for _, pool in game:GetService("CollectionService"):GetTagged("HazardPool") do
+			local live = pool:IsDescendantOf(workspace) and POOL.ALIVE[pool:GetAttribute("Pool")]
+			local cf = pool:GetPivot()
+			POOL.SCALE = pool:GetScale()
+			if live and (cf.Position - camera.CFrame.Position).Magnitude < POOL.REACH then
+				live(cf)
+			end
+		end
+	end
+end)
+
+RunService.PreRender:Connect(function()
+	for _, pool in game:GetService("CollectionService"):GetTagged("HazardPool") do
+		if pool:IsDescendantOf(workspace) and (pool:GetPivot().Position - camera.CFrame.Position).Magnitude < POOL.REACH * 1.5 then
+			POOL.slosh(pool, pool:GetAttribute("Pool"), os.clock())
+		end
+	end
+end)
+
 -- Burning dummies (server/Specials.alight sets "Burning"): the flamethrower's flame cubes lick up
 -- off the body and a light flickers on it, for as long as it burns. Players with Flame On out burn the
 -- same way (`attribute` "Aflame", server/Specials flameSuit); parts hidden in first person (our own
@@ -3088,6 +3273,11 @@ function EVENTS.Splat(_, position: Vector3, dir: Vector3, other: BasePart?)
 			b.part.Transparency = 1 - grow + fade
 		end
 	end)
+end
+
+-- What the server has to tell this player alone.
+function EVENTS.Notice(_, text: string)
+	pcall(game.StarterGui.SetCore, game.StarterGui, "SendNotification", { Title = "HELIPAD", Text = text, Duration = 4 })
 end
 
 -- A tomato to your own face: red pulp all over the screen, sliding down and fading.

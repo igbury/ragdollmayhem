@@ -63,6 +63,7 @@ Progression.PRICE = {
 	Sniper = 5500,
 	Flamethrower = 5500,
 	Extinguisher = 800,
+	Binoculars = 500,
 	Railgun = 6000,
 	GrenadeLauncher = 6000,
 	Minigun = 6000,

@@ -1,7 +1,8 @@
 --!strict
 -- Flying the helicopter (server/Chopper). While the local player sits at its controls: the rotor spools up,
 -- then W/S fly forward and back, A/D turn, Space climbs, Left Shift goes down, with nothing held it hovers;
--- T gets out (Space does not). Gamepad: the stick, R2 / L2 up and down, B out; touch: UP, DOWN and EXIT buttons.
+-- T gets out (Space does not). The mouse turns the sight freely, whichever way the nose points, the left button
+-- (held) fires rockets at what it is on. Gamepad: the sticks, R2 / L2 up and down, A fires, B out; touch: buttons.
 -- The pilot owns its physics (server/PoliceCar hands it over): a LinearVelocity and an AlignOrientation on the
 -- chassis fly it. For every helicopter on every client: the rotors turn and are heard. Runs itself when required.
 
@@ -12,8 +13,13 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
+local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
+
+local VehicleBar = require(script.Parent:WaitForChild("VehicleBar"))
+local remote = ReplicatedStorage:WaitForChild("ChopperControl") :: RemoteEvent
 
 local player = Players.LocalPlayer
+local Chopper = { flying = false } -- client init holds the mouse in the middle meanwhile
 
 -- Calibration knobs: try them in play.
 local SPOOL = 1.6 -- seconds the rotor takes to full speed (server/Chopper SPIN_UP)
@@ -28,27 +34,51 @@ local AHEAD = 20 -- studs/s the wanted speed may run ahead of the real one (bloc
 local CEILING = 330 -- studs over the ground plane it climbs to
 local LAND_RAY = 5.6 -- studs under the cabin's middle that count as landed (the skids are 4.5 down)
 local CAMERA_DIST = 36
+local CAMERA_UP = 15 -- studs the view is raised by: the helicopter stays under the sight
+local AIM_RANGE = 800
+local RELOAD = 0.7 -- seconds between rockets (server/Chopper the same)
+local SIGHT = 64 -- pixels
+local GREEN = Color3.fromRGB(50, 230, 100)
 
 local session: (() -> ())? = nil -- stops the flight
 
-local function hud(getOut: () -> ()): (ScreenGui, Frame, { [string]: boolean })
+-- the sight: four corners and a cross, the same every way round (whole even pixels); it dims while the next
+-- rocket loads
+local function sight(gui: ScreenGui): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = "Sight"
+	frame.AnchorPoint, frame.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromOffset(SIGHT, SIGHT)
+	frame.BackgroundTransparency = 1
+	local function line(x: number, y: number, long: number)
+		for _, size in { UDim2.fromOffset(long, 2), UDim2.fromOffset(2, long) } do
+			local l = Instance.new("Frame")
+			l.AnchorPoint, l.Position, l.Size = Vector2.new(x, y), UDim2.fromScale(x, y), size
+			l.BackgroundColor3, l.BorderSizePixel = GREEN, 0
+			l.Parent = frame
+		end
+	end
+	for _, x in { 0, 1 } do
+		for _, y in { 0, 1 } do
+			line(x, y, SIGHT / 4)
+		end
+	end
+	line(0.5, 0.5, SIGHT / 4)
+	frame.Parent = gui
+	return frame
+end
+
+local function hud(getOut: () -> ()): (ScreenGui, (number) -> (), { [string]: boolean })
 	local held = {}
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.IgnoreGuiInset, gui.ResetOnSpawn = "ChopperHud", true, false
-	local back = Instance.new("Frame")
-	back.AnchorPoint, back.Position, back.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -110), UDim2.fromOffset(240, 16)
-	back.BackgroundColor3 = Color3.fromRGB(30, 30, 32)
-	Instance.new("UIStroke", back).Thickness = 3
-	local fill = Instance.new("Frame")
-	fill.BorderSizePixel, fill.Size = 0, UDim2.fromScale(1, 1)
-	fill.Parent = back
-	back.Parent = gui
+	local fill = VehicleBar.new(gui)
 	if UIS.TouchEnabled then
-		for i, b in { { "UP", "up" }, { "DOWN", "down" }, { "EXIT", "" } } do
+		for i, b in { { "UP", "up" }, { "DOWN", "down" }, { "EXIT", "" }, { "FIRE", "fire" } } do
 			local button = Instance.new("TextButton")
 			button.AnchorPoint, button.Size = Vector2.new(1, 1), UDim2.fromOffset(84, 84)
-			button.Position = UDim2.new(1, if i == 3 then -130 else -30, 1, if i == 1 then -130 else -30)
-			button.BackgroundColor3 = if i == 3 then Color3.fromRGB(220, 60, 40) else Color3.fromRGB(40, 110, 220)
+			button.Position = UDim2.new(1, if i >= 3 then -130 else -30, 1, if i == 1 or i == 4 then -130 else -30)
+			button.BackgroundColor3 = if i >= 3 then Color3.fromRGB(220, 60, 40) else Color3.fromRGB(40, 110, 220)
 			button.Font, button.Text, button.TextSize, button.TextColor3 = Enum.Font.FredokaOne, b[1], 24, Color3.new(1, 1, 1)
 			Instance.new("UICorner", button).CornerRadius = UDim.new(1, 0)
 			Instance.new("UIStroke", button).Thickness = 3
@@ -67,7 +97,7 @@ local function hud(getOut: () -> ()): (ScreenGui, Frame, { [string]: boolean })
 	else
 		local keys = Instance.new("TextLabel")
 		keys.BackgroundTransparency, keys.Font, keys.TextSize = 1, Enum.Font.FredokaOne, 20
-		keys.Text, keys.TextColor3 = "SPACE  UP     SHIFT  DOWN     T  GET OUT", Color3.new(1, 1, 1)
+		keys.Text, keys.TextColor3 = "SPACE  UP     SHIFT  DOWN     LMB  ROCKETS     T  GET OUT", Color3.new(1, 1, 1)
 		keys.AnchorPoint, keys.Position, keys.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(600, 24)
 		Instance.new("UIStroke", keys).Thickness = 2
 		keys.Parent = gui
@@ -92,6 +122,8 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		humanoid.Sit = false
 	end
 	local gui, fill, held = hud(getOut)
+	local cross = sight(gui)
+	local firedAt = -RELOAD
 	local ray = RaycastParams.new()
 	ray.FilterDescendantsInstances = { model, player.Character :: Model }
 	local since = os.clock()
@@ -99,15 +131,69 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local heading = math.atan2(-look.X, -look.Z)
 	local along, climb, turn = 0, 0, 0
 	local conns = {}
+	Chopper.flying = true
+	-- what the camera orbits: on the seat itself Roblox's vehicle camera would pull the sight back behind the tail
+	local camera = workspace.CurrentCamera
+	local focus = Instance.new("Part")
+	focus.Name = "ChopperCameraFocus"
+	focus.Anchored, focus.CanCollide, focus.CanQuery, focus.CanTouch, focus.Transparency = true, false, false, false, 1
+	focus.Size = Vector3.one * 0.2
+	focus.Parent = workspace
+	RunService:BindToRenderStep("ChopperFocus", Enum.RenderPriority.Camera.Value - 2, function()
+		focus.Position = chassis.Position
+	end)
+	local function subject() -- (not in a render step: the vehicle camera, still the current one there, asserts)
+		if camera.CameraSubject ~= focus and camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CameraSubject = focus
+		end
+	end
+	table.insert(conns, camera:GetPropertyChangedSignal("CameraSubject"):Connect(subject))
+	table.insert(conns, camera:GetPropertyChangedSignal("CameraType"):Connect(subject))
+	focus.Position = chassis.Position
+	subject()
+	local ahead = (look * Vector3.new(1, 0, 1)).Unit * CAMERA_DIST
+	camera.CFrame = CFrame.lookAt(chassis.Position - ahead + Vector3.new(0, 8, 0), chassis.Position) -- along the nose to begin with
+	-- After the camera (and client init's MoveCamera): raised, as far as nothing is in the way. A shift alone
+	-- does not turn the view, so the default camera does not build on it.
+	RunService:BindToRenderStep("ChopperSight", Enum.RenderPriority.Camera.Value + 2, function()
+		if camera.CameraType == Enum.CameraType.Scriptable then
+			return
+		end
+		local up = camera.CFrame.UpVector
+		local roof = workspace:Raycast(camera.CFrame.Position, up * (CAMERA_UP + 1), ray)
+		camera.CFrame += up * (if roof then math.max(roof.Distance - 1, 0) else CAMERA_UP)
+	end)
+	-- what the sight is on: from level with the helicopter on, so nothing behind it counts
+	local function target(): Vector3
+		local cf = camera.CFrame
+		local from = cf.Position + cf.LookVector * math.max((chassis.Position - cf.Position):Dot(cf.LookVector), 0)
+		local hit = workspace:Raycast(from, cf.LookVector * AIM_RANGE, ray)
+		return if hit then hit.Position else from + cf.LookVector * AIM_RANGE
+	end
 	table.insert(conns, UIS.InputBegan:Connect(function(input) -- (processed or not: a prompt may have taken the T)
 		if not UIS:GetFocusedTextBox() and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.ButtonB) and os.clock() - since > 0.5 then
 			getOut()
+		elseif input.KeyCode == Enum.KeyCode.ButtonA then
+			held.fire = true
 		end
 	end))
-	table.insert(conns, RunService.Heartbeat:Connect(function(dt)
-		local hp = math.clamp(((model:GetAttribute("Hp") :: number?) or 0) / 100, 0, 1)
-		fill.Size = UDim2.fromScale(hp, 1)
-		fill.BackgroundColor3 = Color3.fromRGB(230, 60, 50):Lerp(Color3.fromRGB(90, 220, 90), hp)
+	table.insert(conns, UIS.InputEnded:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.ButtonA then
+			held.fire = false
+		end
+	end))
+	table.insert(conns, RunService.Heartbeat:Connect(SlowTime.drive(model, function(dt)
+		fill(((model:GetAttribute("Hp") :: number?) or 0) / 100)
+		for _, l in cross:GetChildren() do
+			(l :: Frame).BackgroundTransparency = if os.clock() - firedAt < RELOAD then 0.35 else 0
+		end
+		-- (a click with the mouse let go is for a menu)
+		local trigger = held.fire
+			or (UIS.MouseBehavior == Enum.MouseBehavior.LockCenter and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1))
+		if trigger and os.clock() - firedAt >= RELOAD and not model:GetAttribute("Wrecked") then
+			firedAt = os.clock()
+			remote:FireServer(target())
+		end
 		local flying = seat.Parent ~= nil and not model:GetAttribute("Wrecked") and os.clock() - since > SPOOL
 		lift.Enabled, upright.Enabled = flying, flying
 		if not flying then
@@ -133,15 +219,21 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		if ground and climb < 0 then
 			climb = math.max(climb, -8) -- the last studs down gently
 		end
-		lift.MaxForce = chassis.AssemblyMass * workspace.Gravity * POWER
-		lift.VectorVelocity = dir * along + Vector3.yAxis * climb
+		local k = SlowTime.all()
+		lift.MaxForce = chassis.AssemblyMass * workspace.Gravity * POWER * k * k
+		lift.VectorVelocity = (dir * along + Vector3.yAxis * climb) * k
 		local lean = if landed then 0 else along / FORWARD
 		upright.CFrame = CFrame.Angles(0, heading, 0) * CFrame.Angles(-PITCH * lean, 0, turn / TURN * ROLL * math.min(math.abs(lean) + 0.25, 1))
-	end))
+	end)))
 	session = function()
 		for _, c in conns do
 			c:Disconnect()
 		end
+		RunService:UnbindFromRenderStep("ChopperFocus")
+		RunService:UnbindFromRenderStep("ChopperSight")
+		focus:Destroy()
+		camera.CameraSubject = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		Chopper.flying = false
 		lift.Enabled, upright.Enabled = false, false -- this client may still own it: it falls like on the server
 		gui:Destroy()
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
@@ -219,7 +311,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 			continue
 		end
-		r.angle += r.power * 22 * dt -- rad/s: slow enough that the five blades do not seem to stand still
+		r.angle += r.power * 22 * dt * SlowTime.all() -- rad/s: slow enough that the five blades do not seem to stand still
 		for _, w in r.spins do
 			local base = w:GetAttribute("Base") :: CFrame
 			local main = w.Parent and w.Parent.Name == "Heli_MainRotor"
@@ -231,4 +323,4 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
-return {}
+return Chopper

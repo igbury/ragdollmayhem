@@ -621,6 +621,7 @@ local function placeC4(weapon, player: Player, char: Model, origin: Vector3, dir
 	p.Parent = workspace
 	p:SetNetworkOwner(nil)
 	p.AssemblyLinearVelocity = dir * weapon.speed + UP * 10
+	require(script.Parent.SlowMo).thrown(p)
 	table.insert(list, p)
 	player:SetAttribute("C4Out", #list) -- clients put the detonator in the left hand
 	p.Destroying:Once(function() -- fizzled out, timed out or set off
@@ -1118,15 +1119,16 @@ local function lob(weapon, player: Player, char: Model, origin: Vector3, dir: Ve
 		local wall = workspace:Raycast(origin, dir * 2.5, params) -- something right at the muzzle
 		p.CFrame = CFrame.lookAlong(position, velocity)
 		p.Parent = workspace
-		local t0 = os.clock()
-		while not wall and os.clock() - t0 < 5 do
-			local dt = RunService.Heartbeat:Wait()
+		local t = 0
+		while not wall and t < 5 do
+			local dt = RunService.Heartbeat:Wait() * require(script.Parent.SlowMo).clock.all()
+			t += dt
 			local nextVelocity = velocity - UP * workspace.Gravity * dt
 			local step = (velocity + nextVelocity) / 2 * dt
 			wall = workspace:Raycast(position, step, params)
 			position += step
 			velocity = nextVelocity
-			p.CFrame = CFrame.lookAlong(position, velocity) * CFrame.Angles(0, 0, (os.clock() - t0) * 12)
+			p.CFrame = CFrame.lookAlong(position, velocity) * CFrame.Angles(0, 0, t * 12)
 		end
 		p:Destroy()
 		if wall then
@@ -1575,6 +1577,33 @@ local function shieldThrow(weapon, player: Player, char: Model, origin: Vector3,
 	char:SetAttribute("ShieldOut", nil)
 end
 
+-- The binoculars: the dummy the line passes closest to, its head or chest in plain sight, is marked for everyone
+-- (client/BinocularView mark). No cast along the line: across the map a dummy is a few pixels wide, and a bike
+-- or a post would swallow a fat one.
+local SPOT_OFF = 3 -- studs off the line
+local function spot(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local params = exclude(char)
+	local best, bestOff = nil, SPOT_OFF
+	for model in K.dummies do
+		for _, name in { "UpperTorso", "Head" } do
+			local part = model:FindFirstChild(name) :: BasePart?
+			local to = if part then part.Position - origin else Vector3.zero
+			local along = to:Dot(dir)
+			local off = (to - dir * along).Magnitude
+			if along > 0 and along < weapon.range and off < bestOff then
+				local seen = workspace:Raycast(origin, to, params)
+				if not seen or seen.Instance:IsDescendantOf(model) then
+					best, bestOff = model, off
+				end
+			end
+		end
+	end
+	if best then
+		K.fx:FireAllClients("Spot", char, best, weapon.spot)
+		play("UI_NOTIFICATION", origin)
+	end
+end
+
 local HANDLERS = {
 	FlameOn = flameOn,
 	FlameBeam = flameBeam,
@@ -1587,6 +1616,7 @@ local HANDLERS = {
 	Railgun = railgun,
 	GrenadeLauncher = lob,
 	Extinguisher = foam,
+	Binoculars = spot,
 	Flamethrower = flame,
 	Frostgun = frost,
 	Boilgun = boil,

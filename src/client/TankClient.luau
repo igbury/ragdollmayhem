@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
+local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
 local remote = ReplicatedStorage:WaitForChild("TankControl") :: RemoteEvent
 
 local player = Players.LocalPlayer
@@ -247,7 +248,8 @@ local function drive(model: Model, seat: VehicleSeat)
 			wantYaw = math.atan2(-l.X, -l.Z)
 			wantPitch = math.clamp(math.atan2(l.Y, math.sqrt(l.X * l.X + l.Z * l.Z)), math.rad(stat(model, "PitchMin")), math.rad(stat(model, "PitchMax")))
 			local turn = (wantYaw - yaw + math.pi) % (2 * math.pi) - math.pi
-			local yr, pr = math.rad(stat(model, "YawRate")) * dt, math.rad(stat(model, "PitchRate")) * dt
+			local k = SlowTime.all() * dt
+			local yr, pr = math.rad(stat(model, "YawRate")) * k, math.rad(stat(model, "PitchRate")) * k
 			yaw = (yaw + math.clamp(turn, -yr, yr)) % (2 * math.pi)
 			pitch += math.clamp(wantPitch - pitch, -pr, pr)
 			rig.yawM.C0 = (rig.yawM:GetAttribute("Base") :: CFrame) * CFrame.Angles(0, yaw, 0)
@@ -272,7 +274,7 @@ local function drive(model: Model, seat: VehicleSeat)
 	end)
 
 	-- the drive itself, on the machine that owns its physics (us)
-	table.insert(conns, RunService.Heartbeat:Connect(function(dt)
+	table.insert(conns, RunService.Heartbeat:Connect(SlowTime.drive(model, function(dt)
 		if not seat.Parent or model:GetAttribute("Wrecked") then
 			return
 		end
@@ -315,7 +317,7 @@ local function drive(model: Model, seat: VehicleSeat)
 			model:PivotTo(CFrame.lookAt(at, at + (if look.Magnitude > 0.1 then look else Vector3.zAxis)))
 			chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 		end
-	end))
+	end)))
 
 	session = {
 		stop = function()
@@ -408,8 +410,8 @@ remote.OnClientEvent:Connect(function(what, model: Model)
 	if session and model:GetAttribute("Driver") == player.Name then
 		shake = 0.45
 		local chassis = rig.chassis
-		chassis.AssemblyAngularVelocity += chassis.CFrame.RightVector * 1.6 -- nose up: rocks back
-		chassis.AssemblyLinearVelocity -= rig.gun.CFrame.LookVector * Vector3.new(4, 0, 4)
+		chassis.AssemblyAngularVelocity += chassis.CFrame.RightVector * 1.6 * SlowTime.all() -- nose up: rocks back
+		chassis.AssemblyLinearVelocity -= rig.gun.CFrame.LookVector * Vector3.new(4, 0, 4) * SlowTime.all()
 	end
 end)
 

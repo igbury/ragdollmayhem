@@ -47,6 +47,10 @@ local UPLOADED = {
 		mesh = 76753302653779, texture = 92290113214980,
 		lo = Vector3.new(-0.866, -1.85, -0.359), hi = Vector3.new(0.303, 0.296, 0.359),
 	},
+	Binoculars = {
+		mesh = 72798429279573, texture = 108458434290001,
+		lo = Vector3.new(-0.435, -0.162, -0.385), hi = Vector3.new(0.435, 0.162, 0.383),
+	},
 }
 local uploaded = {} -- [id] = the built part, kept for cloning | true (being built)
 local copies = setmetatable({}, { __mode = "k" }) -- [a part made from UPLOADED] = its id

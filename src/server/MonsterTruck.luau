@@ -3,7 +3,8 @@
 -- spawning, the T prompt, the seat, network ownership and the crash blast all come from there, and
 -- client/Driving drives it (all four sprung wheels pull, the front ones steer). It runs dummies over and
 -- goes through walls: at speed whatever is ahead of the bumper is smashed before it gets there (the
--- loop at the bottom). It does not break.
+-- loop at the bottom), and client/Driving keeps its speed through it. That takes "Stamina", which comes back
+-- by itself; at 0 it is "Stalled": it stops and breaks nothing until it is full again. It does not break.
 --
 -- Model space: the asset's own, ground at y 0, front toward -Z, 1 stud = 0.28 m.
 
@@ -14,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Map = require(script.Parent.Map)
 local PoliceCar = require(script.Parent.PoliceCar)
+local SlowMo = require(script.Parent.SlowMo)
 
 local MonsterTruck = {}
 
@@ -29,8 +31,27 @@ local REST_DROP = 1.5
 local MAX_SPEED, TORQUE = 70, 9000
 local RAM_SPEED = 14 -- studs/s from which it bowls things over
 local WALL_SPEED = 8 -- and knocks the wall ahead down
+local STAMINA = 100
+local PIECE_COST, BLAST_COST = 0.3, 10 -- stamina for a piece knocked out, and at most for one blow
+local REGEN, RECOVER = 10, 25 -- stamina a second: driving on, and stalled
+local TICK = 0.1 -- seconds between blows
+local AHEAD = 0.3 -- seconds of driving ahead of the bumper that it breaks
+local BLAST_RADIUS = 10.5 -- the truck's cross section (13.2 x 11) fits in it
 local REACH = 9.5 -- studs from its middle to the bumper
 local WHEELS = { Truck_Wheel_FL = true, Truck_Wheel_FR = true, Truck_Wheel_RL = true, Truck_Wheel_RR = true }
+
+-- as the cars' groups (PoliceCar), but it does not trip over the rubble it makes
+PoliceCar.parts.groups()
+for _, g in { "TruckBody", "TruckWheel" } do
+	workspace:RegisterCollisionGroup(g)
+	for _, with in { "TruckWheel", "CarWheel", "CarDriver", "Debris" } do
+		if workspace:IsCollisionGroupRegistered(with) then
+			workspace:CollisionGroupSetCollidable(g, with, false)
+		end
+	end
+end
+workspace:CollisionGroupSetCollidable("TruckWheel", "CarBody", false)
+workspace:CollisionGroupSetCollidable("TruckBody", "TruckWheel", false)
 
 MonsterTruck.ram = nil :: ((Player?, Vector3, Vector3, number) -> ())? -- set by init.server
 
@@ -54,16 +75,16 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 	assert(source, "monster truck asset not loaded")
 	local chassis = box("Chassis", CHASSIS.size, origin * CFrame.new(0, CHASSIS.y, 0), model)
 	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.3, 0.3)
-	chassis.CollisionGroup = "CarBody"
+	chassis.CollisionGroup = "TruckBody"
 	chassis.RootPriority = 10
 	model.PrimaryPart = chassis
 	local cabin = box("Cabin", CABIN.size, origin * CFrame.new(CABIN.at), model)
-	cabin.Massless, cabin.CollisionGroup = true, "CarBody"
+	cabin.Massless, cabin.CollisionGroup = true, "TruckBody"
 	weld(chassis, cabin)
 
 	local function dress(mesh: BasePart, to: BasePart)
 		mesh.CFrame = origin * mesh.CFrame
-		mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CollisionGroup, mesh.Massless = false, false, false, "CarBody", true
+		mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CollisionGroup, mesh.Massless = false, false, false, "TruckBody", true
 		if mesh.Name:match("^Truck_Lights") then
 			mesh.Material = Enum.Material.Neon
 		end
@@ -75,7 +96,7 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 	seat.Name = "DriveSeat"
 	seat.Size = Vector3.new(1.6, 0.4, 1.6)
 	seat.CFrame = origin * CFrame.new(0, 6.5, 0)
-	seat.Transparency, seat.Massless, seat.CanCollide, seat.CollisionGroup = 1, true, false, "CarBody"
+	seat.Transparency, seat.Massless, seat.CanCollide, seat.CollisionGroup = 1, true, false, "TruckBody"
 	seat.MaxSpeed, seat.Torque, seat.HeadsUpDisplay = MAX_SPEED, TORQUE, false
 	seat.Parent = model
 	weld(chassis, seat)
@@ -101,7 +122,7 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 		local wheel = box("Wheel" .. part.Name, Vector3.new(WIDTH, RADIUS * 2, RADIUS * 2), origin * CFrame.new(at), model)
 		wheel.Shape = Enum.PartType.Cylinder
 		wheel.CustomPhysicalProperties = PhysicalProperties.new(0.35, 1.5, 0.1, 100, 1)
-		wheel.CollisionGroup = "CarWheel"
+		wheel.CollisionGroup = "TruckWheel"
 		dress(mesh, wheel)
 		local axle = Instance.new("Attachment")
 		axle.Name = "Axle"
@@ -125,6 +146,7 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 	model:SetAttribute("GroundRay", 7)
 	model:SetAttribute("CameraDist", 36)
 	model:SetAttribute("CrashAt", 20)
+	model:SetAttribute("Stamina", STAMINA)
 	return chassis, seat, Vector3.new(-5.5, 4, 0), CFrame.new(-9, 3 - CHASSIS.y, 0)
 end
 
@@ -144,32 +166,63 @@ PoliceCar.KINDS.MonsterTruck = {
 } :: any
 
 -- Driven at speed: whatever is ahead of it goes flying, a wall there comes down.
+local around = OverlapParams.new()
 local rammed: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
-RunService.Heartbeat:Connect(function()
-	local now = os.clock()
+local stamina: { [Model]: number } = setmetatable({} :: any, { __mode = "k" }) -- the attribute is it in whole points
+local function setStamina(car: Model, to: number)
+	stamina[car] = math.clamp(to, 0, STAMINA)
+	car:SetAttribute("Stamina", math.floor(stamina[car]))
+	if to <= 0 then
+		car:SetAttribute("Stalled", true)
+	elseif to >= STAMINA then
+		car:SetAttribute("Stalled", nil)
+	end
+end
+RunService.Heartbeat:Connect(function(dt)
+	local now, k = os.clock(), SlowMo.clock.all()
+	dt *= k
 	for _, car in CollectionService:GetTagged("Car") do
 		local chassis = car.Name == "MonsterTruck" and car:IsDescendantOf(workspace) and (car :: Model).PrimaryPart
+		if chassis and (stamina[car :: Model] or STAMINA) < STAMINA then
+			setStamina(car :: Model, stamina[car :: Model] + (if car:GetAttribute("Stalled") then RECOVER else REGEN) * dt)
+		end
 		local driver = chassis and car:GetAttribute("Driver")
-		if not chassis or not driver or driver == "" or now < (rammed[car :: Model] or 0) then
+		if not chassis or not driver or driver == "" or car:GetAttribute("Stalled") or now < (rammed[car :: Model] or 0) then
 			continue
 		end
 		local look = chassis.CFrame.LookVector
-		local speed = chassis.AssemblyLinearVelocity:Dot(look)
-		if math.abs(speed) < WALL_SPEED then
+		local speed = chassis.AssemblyLinearVelocity:Dot(look) / k
+		local seat = car:FindFirstChild("DriveSeat") :: VehicleSeat?
+		local throttle = if seat then seat.ThrottleFloat else 0
+		if math.abs(speed) < WALL_SPEED and throttle == 0 then
 			continue
 		end
-		rammed[car :: Model] = now + 0.15
-		local dir = look * math.sign(speed)
-		local bumper = chassis.Position + dir * REACH
+		rammed[car :: Model] = now + TICK / k
+		-- held up (a wall, a bench under a wheel) it goes for what is in the way of the pedal
+		local dir = look * (if math.abs(speed) < WALL_SPEED then math.sign(throttle) else math.sign(speed))
 		if MonsterTruck.ram and math.abs(speed) > RAM_SPEED then
+			local bumper = chassis.Position + dir * REACH
 			MonsterTruck.ram(Players:FindFirstChild(driver :: string) :: Player?, bumper - chassis.CFrame.UpVector * 2, dir, math.abs(speed))
 		end
-		local params = RaycastParams.new()
-		params.FilterDescendantsInstances = { car, workspace:FindFirstChild("Dummies") or car }
-		local from = chassis.CFrame * CFrame.new(0, -0.1, 0) -- as wide as the truck, over kerbs and slopes
-		local wall = workspace:Blockcast(from, Vector3.new(13, 5.4, 1), dir * (REACH + math.abs(speed) * 0.35 + 1), params)
-		if wall and wall.Instance.Anchored and math.abs(wall.Normal.Y) < 0.5 then
-			Map.blast(wall.Position + dir * 3, 10, math.abs(speed), nil, true) -- structures only
+		-- the nearest standing thing in the room the truck is about to take up, broken on the truck's own line.
+		-- `AHEAD` seconds early: the driver's machine is that far ahead of ours, and has to see it go first
+		local length = REACH + 2 + math.abs(speed) * AHEAD
+		around.FilterDescendantsInstances = { car, workspace:FindFirstChild("Dummies") or car }
+		local room = CFrame.lookAlong(chassis.Position + dir * (length / 2), dir, chassis.CFrame.UpVector) * CFrame.new(0, 1.3, 0)
+		local nearest: number? = nil
+		for _, p in workspace:GetPartBoundsInBox(room, Vector3.new(13.4, 9.8, length), around) do
+			if p.Anchored and p.CanCollide then
+				local at, h = p.CFrame:PointToObjectSpace(chassis.Position), p.Size / 2
+				local near = p.CFrame:PointToWorldSpace(Vector3.new(math.clamp(at.X, -h.X, h.X), math.clamp(at.Y, -h.Y, h.Y), math.clamp(at.Z, -h.Z, h.Z)))
+				nearest = math.min(nearest or math.huge, (near - chassis.Position):Dot(dir))
+			end
+		end
+		if nearest then
+			local at = chassis.Position + dir * (math.max(nearest, 2) + 3) + chassis.CFrame.UpVector
+			local broken = Map.blast(at, BLAST_RADIUS, math.max(math.abs(speed), 30), nil, true) -- structures only
+			if broken > 0 then
+				setStamina(car :: Model, (stamina[car :: Model] or STAMINA) - math.min(broken * PIECE_COST, BLAST_COST))
+			end
 		end
 	end
 end)

@@ -4,6 +4,7 @@
 -- from there. client/ChopperClient flies it with the two movers on the chassis (off here: with no pilot it
 -- falls) and spins the rotors. Three passenger seats. The blades and the nose hurt what they meet, blades
 -- in a wall tear it and wear the machine out; hard landings, crashes and blasts take its "Hp", at 0 it blows up.
+-- The pilot fires rockets out of the two pods, wherever the sight points (ChopperControl: the point aimed at).
 --
 -- Model space: the asset's own, ground at y 0, front toward -Z, 1 stud = 0.28 m.
 
@@ -11,10 +12,12 @@ local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Map = require(script.Parent.Map)
 local PoliceCar = require(script.Parent.PoliceCar)
+local SlowMo = require(script.Parent.SlowMo)
 
 local Chopper = {}
 
@@ -29,6 +32,10 @@ local HUB = Vector3.new(0, 9.286, 0.179) -- helicopter.py HUB / TAIL: the rotors
 local TAIL_HUB = Vector3.new(-0.964, 6.179, 17.321)
 local PILOT = Vector3.new(-1.21, 2.5, -1.2)
 local PASSENGERS = { Vector3.new(1.21, 2.5, -1.2), Vector3.new(-1.07, 2.5, 1.5), Vector3.new(1.07, 2.5, 1.5) }
+local POD = Vector3.new(4.3, 3, -0.6) -- the right hand rocket pod's middle (the left one mirrors it)
+local POD_LENGTH = 5
+local RELOAD = 0.7 -- seconds between rockets (client/ChopperClient the same)
+local AIM_RANGE = 1200 -- studs: a point aimed at farther off than this is not the client's
 local HP = 100
 local SPIN_UP = 1.6 -- seconds from getting in until the blades bite (client/ChopperClient SPOOL)
 local TICK = 0.1
@@ -42,6 +49,28 @@ local BLAST_JOLT = 2 -- seconds after a blast that jolts are the blast's own: th
 
 Chopper.explode = nil :: ((Vector3, Player?) -> ())? -- these two set by init.server
 Chopper.hit = nil :: ((Player?, Vector3, number, number, Vector3) -> ())?
+Chopper.rocket = nil :: ((Model, Vector3, Vector3, { Instance }) -> ())? -- pilot, from, direction, what it passes through
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "ChopperControl"
+remote.Parent = ReplicatedStorage
+
+-- the two rocket pods, on stub wings
+local function pods(to: Model)
+	for side = -1, 1, 2 do
+		local function piece(size: Vector3, at: Vector3, color: Color3, shape: Enum.PartType?)
+			local p = Instance.new("Part")
+			p.Name, p.Size, p.Color, p.Material = "Pod", size, color, Enum.Material.Metal
+			p.Shape = shape or Enum.PartType.Block
+			p.Anchored, p.CanCollide, p.CanTouch = true, false, false
+			p.CFrame = CFrame.new(at * Vector3.new(side, 1, 1)) * (if shape then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity)
+			p.Parent = to
+		end
+		piece(Vector3.new(POD.X - 2, 0.3, 1.4), Vector3.new((POD.X + 2) / 2, POD.Y + 0.3, POD.Z), Color3.fromRGB(34, 36, 40))
+		piece(Vector3.new(POD_LENGTH, 1.3, 1.3), POD, Color3.fromRGB(66, 72, 78), Enum.PartType.Cylinder)
+		piece(Vector3.new(0.5, 1.05, 1.05), POD - Vector3.new(0, 0, POD_LENGTH / 2), Color3.fromRGB(150, 40, 34), Enum.PartType.Cylinder)
+	end
+end
 
 local template: Model? = nil
 local function kit(): Model?
@@ -52,6 +81,7 @@ local function kit(): Model?
 			template = body.Parent :: Model
 			local glass = (template :: Model):FindFirstChild("Heli_Glass") :: BasePart
 			glass.Transparency = 0.5
+			pods(template :: Model)
 		else
 			warn("helicopter asset", ASSET, res)
 		end
@@ -186,7 +216,7 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 end
 
 PoliceCar.KINDS.Chopper = {
-	label = "Helicopter", action = "Fly", fit = Vector3.new(27, 10.5, 38), build = build, eject = 45,
+	label = "Helicopter", action = "Fly", pad = true, fit = Vector3.new(27, 10.5, 38), build = build, eject = 45,
 	preview = function(): Model -- a still copy for the Arsenal card, origin on the ground
 		local source = kit()
 		local m = if source then source:Clone() else Instance.new("Model")
@@ -219,7 +249,7 @@ local function wreck(model: Model)
 		end
 	end
 	local chassis = model.PrimaryPart :: BasePart
-	local position, velocity = chassis.Position, chassis.AssemblyLinearVelocity
+	local position, velocity = chassis.Position, chassis.AssemblyLinearVelocity / SlowMo.clock.all()
 	task.defer(function()
 		local smoke = chassis:FindFirstChildOfClass("Smoke")
 		if smoke then
@@ -229,7 +259,7 @@ local function wreck(model: Model)
 			if p:IsA("JointInstance") or p:IsA("WeldConstraint") then
 				p:Destroy()
 			elseif p:IsA("BasePart") and not p:IsA("MeshPart") then
-				p.Anchored, p.CanCollide, p.CanQuery = true, false, false
+				p.Anchored, p.CanCollide, p.CanQuery, p.Transparency = true, false, false, 1
 			end
 		end
 		for _, p in model:GetChildren() do
@@ -241,6 +271,7 @@ local function wreck(model: Model)
 				end
 				p.AssemblyLinearVelocity = velocity * 0.3 + Vector3.new(math.random(-25, 25), math.random(25, 45), math.random(-25, 25))
 				p.AssemblyAngularVelocity = Vector3.new(math.random(-4, 4), math.random(-8, 8), math.random(-4, 4))
+				SlowMo.thrown(p)
 			end
 		end
 		Debris:AddItem(model, PoliceCar.parts.LOOSE_LIFE)
@@ -288,6 +319,38 @@ table.insert(Map.blasted, function(position: Vector3, radius: number, power: num
 	end)
 end)
 
+-- a rocket, from the pods in turn, at the point the pilot's sight is on
+local fired: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
+local pod: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
+remote.OnServerEvent:Connect(function(player, target)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.Health > 0 and hum.SeatPart
+	local model = seat and seat:IsA("VehicleSeat") and seat.Parent :: Model?
+	if not (char and model and model:GetAttribute("Chopper") and model.PrimaryPart) or model:GetAttribute("Wrecked") then
+		return
+	end
+	local now = os.clock()
+	if typeof(target) ~= "Vector3" or target ~= target or not Chopper.rocket or now - (fired[model] or 0) < RELOAD - 0.1 then
+		return
+	end
+	local side = -(pod[model] or -1)
+	local from = ((model.PrimaryPart :: BasePart).CFrame * CFrame.new(POD * Vector3.new(side, 1, 1) - CABIN.at)).Position
+	local to = target - from
+	if to.Magnitude < 1 or to.Magnitude > AIM_RANGE then
+		return
+	end
+	fired[model], pod[model] = now, side
+	local through: { Instance } = { model }
+	for _, s in model:GetChildren() do
+		local rider = (s:IsA("Seat") or s:IsA("VehicleSeat")) and s.Occupant and s.Occupant.Parent
+		if rider then
+			table.insert(through, rider)
+		end
+	end
+	Chopper.rocket(char, from, to.Unit, through)
+end)
+
 type Flight = { v: Vector3, pilot: string, since: number }
 local flights: { [Model]: Flight } = setmetatable({} :: any, { __mode = "k" })
 local walls = OverlapParams.new()
@@ -296,7 +359,7 @@ local nextAt = 0
 
 local function tick(model: Model, chassis: BasePart, now: number)
 	local f = flights[model]
-	local v = chassis.AssemblyLinearVelocity
+	local v = chassis.AssemblyLinearVelocity / SlowMo.clock.all()
 	local who = (model:GetAttribute("Driver") :: string?) or ""
 	if not f then
 		f = { v = v, pilot = "", since = now }
@@ -346,7 +409,7 @@ end
 RunService.Heartbeat:Connect(function()
 	local now = os.clock()
 	if now >= nextAt then
-		nextAt = now + TICK
+		nextAt = now + TICK / SlowMo.clock.all()
 		each(function(model, chassis)
 			tick(model, chassis, now)
 		end)

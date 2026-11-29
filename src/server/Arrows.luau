@@ -1,6 +1,7 @@
 -- Swept ballistic arrows. One scheduler; damage queries never depend on a cosmetic Touched event.
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
+local SlowMo = require(script.Parent.SlowMo)
 local Arrows = {}
 local flying = {}
 function Arrows.fire(origin, direction, speed, ownerCharacter, onHit)
@@ -15,7 +16,7 @@ end
 RunService.Heartbeat:Connect(function(delta)
 	for arrow, data in flying do
 		if not arrow.Parent then flying[arrow] = nil; continue end
-		local remaining = math.min(delta, 0.25)
+		local remaining = math.min(delta, 0.25) * SlowMo.scale
 		while remaining > 0 do
 			local dt = math.min(remaining, 1 / 30)
 			remaining -= dt
