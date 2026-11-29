@@ -1184,12 +1184,44 @@ function COMIC_SHOTS.Gravgun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distan
 	end
 end
 
+local RAIL = Color3.fromRGB(255, 30, 142)
+function COMIC_SHOTS.Railgun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distance: number)
+	local sheath, core = part(Enum.PartType.Block, RAIL), part(Enum.PartType.Block, WHITE)
+	run(0.45, { sheath, core }, function(a)
+		stick(sheath, muzzle, to, 1.1 * (1 - out(a)) + 0.03)
+		stick(core, muzzle, to, 0.4 * (1 - out(a)) + 0.02)
+		sheath.Transparency = 0.25 + 0.75 * a
+		core.Transparency = a
+	end)
+	local look = aimCf.LookVector
+	for i = 0, few(5) do -- rings left hanging along the beam
+		local at = muzzle + look * (2 + i * 7)
+		if (at - muzzle).Magnitude < distance then
+			Fx.ring(CFrame.lookAlong(at, look) * CFrame.Angles(math.pi / 2, 0, 0), 0.4, 2.6 - i * 0.2, 0.3 + i * 0.04, RAIL, { thick = 0.4, sides = 8 })
+		end
+	end
+	Fx.glint(muzzle, 4, RAIL, 0.1)
+	Fx.shake(muzzle, 0.7, 0.2)
+end
+
+function COMIC_SHOTS.GrenadeLauncher(muzzle: Vector3, _, aimCf: CFrame)
+	Fx.glint(muzzle, 2.4, FLAME[2], 0.07)
+	local puff = part(Enum.PartType.Ball, Color3.fromRGB(225, 222, 215), Enum.Material.SmoothPlastic)
+	run(0.4, { puff }, function(a)
+		puff.Size = Vector3.one * (0.4 + 1.6 * out(a))
+		puff.Position = muzzle + aimCf.LookVector * 1.5 * out(a) + UP * a
+		puff.Transparency = 0.3 + 0.7 * a
+	end)
+	Fx.shake(muzzle, 0.3, 0.12)
+end
+
 local MELEE = {}
 for _, w in require(ReplicatedStorage.Shared:WaitForChild("Weapons")) do
 	if w.kind == "melee" then
 		MELEE[w.id] = true
 	end
 	if w.slash then MELEE[w.slash.id] = true end
+	if w.heavy then MELEE[w.heavy.id] = true end
 end
 MELEE.Baton = true -- the cops' baton: a dummy weapon, not in Weapons
 
@@ -1199,7 +1231,9 @@ local HIT_STRENGTH = {
 	BoxingGloves = 1, BoxingHeavy = 2.4, Pan = 2.2, Sledgehammer = 2.6, Bat = 1.8, Axe = 1.8, Crowbar = 1.3,
 	Katana = 1.5, KnifeSlash = 1, Spear = 1.4, Lightsaber = 1.6, Baton = 1.3,
 	Sniper = 2.4, Revolver = 1.2, Shotgun = 1.1, Harpoon = 1.4, Knife = 1.2,
-	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, BalloonGun = 0, LeafBlower = 0, -- (the throwables' blasts shake on their own; the grapple's kick has its own)
+	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, BalloonGun = 0, LeafBlower = 0,
+	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
+	-- (the throwables' blasts shake on their own; the grapple's kick has its own)
 	Grenade = 0, Molotov = 0, TNT = 0, C4 = 0, Landmine = 0, Rocket = 0, Bandage = 0, Cast = 0, Balloon = 0, HealSyringe = 0,
 }
 
@@ -1377,6 +1411,94 @@ function EVENTS.Flame(shooter: Model?, from: Vector3, dir: Vector3, range: numbe
 	if rng:NextNumber() < 0.3 then
 		Fx.glint(muzzle, 1.2, FLAME[2], 0.06)
 	end
+end
+
+-- The railgun's charge (server/Specials spinning): a pink ball swelling at the muzzle for `dur` s, sparks
+-- drawn into it. Ours goes out when the trigger is let go (Fx.charging, init.client).
+function EVENTS.Charge(shooter: Model?, dur: number)
+	local ball, t0 = part(Enum.PartType.Ball, RAIL), os.clock()
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = RAIL, 10, 0
+	light.Parent = ball
+	local nextSpark = 0
+	run(dur, { ball }, function(a)
+		local hand = shooter and shooter:FindFirstChild("RightHand") :: BasePart?
+		local root = shooter and shooter:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local own = shooter == player.Character
+		local at = own and Fx.muzzle and Fx.muzzle("Railgun") or hand and root and hand.Position + root.CFrame.LookVector * 2.5
+		local on = at and shooter and shooter:GetAttribute("EquippedWeapon") == "Railgun" and (not own or Fx.charging or os.clock() - t0 < 0.15)
+		ball.Transparency = if on then 0.15 else 1
+		light.Brightness = if on then 4 * a else 0
+		if not on then
+			return
+		end
+		ball.Size = Vector3.one * (0.08 + 0.4 * a) * rng:NextNumber(0.85, 1.15)
+		ball.Position = at
+		if a > nextSpark then
+			nextSpark = a + 0.07
+			local spark = part(Enum.PartType.Block, if rng:NextNumber() < 0.3 then WHITE else RAIL)
+			local from = at + rng:NextUnitVector() * rng:NextNumber(0.8, 1.4)
+			run(0.16, { spark }, function(b)
+				stick(spark, from:Lerp(at, b), from:Lerp(at, math.min(b + 0.3, 1)), 0.05)
+			end)
+		end
+	end)
+end
+
+-- Where the railgun's beam goes through something.
+function EVENTS.RailHit(shooter: Model?, position: Vector3)
+	Fx.glint(position, 3, RAIL, 0.12)
+	Fx.sparks(position, 12, 6, RAIL, nil, 0.35)
+	Fx.burst(position, 0.4, 2.2, 0.25, WHITE, 0.3)
+	if shooter == player.Character then
+		Fx.ourHit(position, 2.2)
+	end
+end
+
+-- The fire extinguisher's foam (server/Specials foam, one per tick while it is held): swelling white balls
+-- from the nozzle out to `range`; where the jet lands it leaves a blob that melts away.
+local FOAM_NOZZLE = Vector3.new(-0.775, -1.582, 0) -- in the Extinguisher mesh
+local FOAM = { Color3.fromRGB(250, 252, 255), Color3.fromRGB(228, 238, 246) }
+function EVENTS.Foam(shooter: Model?, from: Vector3, dir: Vector3, range: number)
+	local cf = shooter == player.Character and Fx.weaponPoint and Fx.weaponPoint("Extinguisher", FOAM_NOZZLE)
+	local muzzle = if cf then cf.Position else from + dir * 2 - UP * 0.8
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { folder, camera, shooter or folder }
+	local wall = workspace:Raycast(from, dir * range, params)
+	local reach = if wall then wall.Distance else range
+	local aim = (from + dir * reach - muzzle).Unit
+	for _ = 1, few(6) do
+		local ball = part(Enum.PartType.Ball, FOAM[rng:NextInteger(1, 2)], Enum.Material.SmoothPlastic)
+		local way = (aim + rng:NextUnitVector() * 0.16).Unit
+		local far, size = reach * rng:NextNumber(0.75, 1), rng:NextNumber(1.4, 2.6)
+		run(rng:NextNumber(0.4, 0.6), { ball }, function(a)
+			ball.Size = Vector3.one * (0.25 + size * out(a))
+			ball.Position = muzzle + way * far * out(a) + UP * (a * 0.8 - a * a * 1.4)
+			ball.Transparency = 0.1 + 0.9 * a ^ 2
+		end)
+	end
+	if wall and rng:NextNumber() < 0.5 then
+		local blob = part(Enum.PartType.Ball, FOAM[1], Enum.Material.SmoothPlastic)
+		local along = rng:NextUnitVector() * 1.6
+		local at, size = wall.Position + along - wall.Normal * along:Dot(wall.Normal), rng:NextNumber(0.7, 1.5)
+		run(4, { blob }, function(a)
+			blob.Size = Vector3.one * size * math.min(a * 20, 1) * (1 - 0.6 * a)
+			blob.Position = at
+			blob.Transparency = 0.1 + 0.9 * a ^ 3
+		end)
+	end
+end
+
+-- Foam put out the burning pool at `position` (EVENTS.Fire): hiss and steam.
+Fx.pools = {} -- the burning pools: { position, out }
+function EVENTS.Douse(_, position: Vector3)
+	for _, pool in Fx.pools do
+		if (pool.position - position).Magnitude < 1 then
+			pool.out = true
+		end
+	end
+	Fx.dust(position, 6, 3, 2)
+	Fx.text(position + UP * 2.5, "PSSSH!", FOAM[2], 2)
 end
 
 -- The leaf blower's gust (server/Specials blow, one per tick while it is held): comic wind. Curling
@@ -2533,11 +2655,19 @@ function EVENTS.Fire(_, position: Vector3, radius: number, dur: number)
 	light.Range = radius * 2
 	light.Brightness = 3
 	light.Parent = glow
+	local pool = { position = position, out = false }
+	table.insert(Fx.pools, pool)
+	task.delay(dur, function()
+		table.remove(Fx.pools, table.find(Fx.pools, pool))
+	end)
 	run(dur, { glow }, function(a)
-		light.Brightness = 3 * (1 - a ^ 4) * rng:NextNumber(0.7, 1)
+		light.Brightness = if pool.out then 0 else 3 * (1 - a ^ 4) * rng:NextNumber(0.7, 1)
 	end)
 	for tick = 0, dur / 0.08 do
 		task.delay(tick * 0.08, function()
+			if pool.out then
+				return
+			end
 			local fade = 1 - (tick * 0.08 / dur) ^ 3 -- the pool burns down at the end
 			for i = 1, 3 do
 				local angle, reach = rng:NextNumber() * math.pi * 2, radius * math.sqrt(rng:NextNumber()) * fade

@@ -62,7 +62,8 @@ local function apply(car: Model, seat: VehicleSeat, throttle: number, steer: num
 				-- a target speed that rises with the pedal: the wheels pull up to it instead of spinning
 				d.AngularVelocity = DRIVE_SIGN * throttleNow * maxW
 				d.MotorMaxTorque = if throttle == 0 then IDLE_TORQUE else seat.Torque
-			elseif d:GetAttribute("Steer") then
+			end
+			if d:GetAttribute("Steer") then -- the monster truck's front wheels do both
 				local hub = d.Attachment0 :: Attachment
 				hub.CFrame = (hub:GetAttribute("BaseCFrame") :: CFrame) * CFrame.Angles(steerNow, 0, 0)
 			end
@@ -87,17 +88,19 @@ end
 local function onSeat(part: BasePart?)
 	stop()
 	local car = part and part:IsA("VehicleSeat") and part.Parent
-	if not (car and car:IsA("Model") and CollectionService:HasTag(car, "Car")) or car:GetAttribute("Tank") or car:GetAttribute("Bike") then -- the tank: client/TankClient; the bike: client/BikeClient
+	if not (car and car:IsA("Model") and CollectionService:HasTag(car, "Car")) or car:GetAttribute("Tank") or car:GetAttribute("Bike") or car:GetAttribute("Chopper") then -- client/TankClient, BikeClient, ChopperClient
 		return
 	end
 	local seat = part :: VehicleSeat
 	saved = { player.CameraMode, player.CameraMinZoomDistance, player.CameraMaxZoomDistance }
 	player.CameraMode = Enum.CameraMode.Classic
-	player.CameraMaxZoomDistance, player.CameraMinZoomDistance = CAMERA_DIST, CAMERA_DIST
+	local distance = (car:GetAttribute("CameraDist") :: number?) or CAMERA_DIST
+	player.CameraMaxZoomDistance, player.CameraMinZoomDistance = distance, distance
 	steerNow, throttleNow = 0, 0
 	local chassis = car:FindFirstChild("Chassis") :: BasePart
 	local ray = RaycastParams.new()
 	ray.FilterDescendantsInstances = { car, player.Character :: Model }
+	local groundRay = (car:GetAttribute("GroundRay") :: number?) or GROUND_RAY
 	local tipped = 0
 	local list = joints(car)
 	driving = RunService.Heartbeat:Connect(function(dt)
@@ -107,7 +110,7 @@ local function onSeat(part: BasePart?)
 		-- grip: on its wheels on the ground, the slide sideways dies out, speed presses it down and
 		-- the body stops rocking side to side (we own its physics, so we may push it)
 		local cf = chassis.CFrame
-		if cf.UpVector.Y > 0.7 and workspace:Raycast(chassis.Position, -cf.UpVector * GROUND_RAY, ray) then
+		if cf.UpVector.Y > 0.7 and workspace:Raycast(chassis.Position, -cf.UpVector * groundRay, ray) then
 			local v = chassis.AssemblyLinearVelocity
 			local side = cf.RightVector:Dot(v)
 			v -= cf.RightVector * side * math.min(1, GRIP * dt)
@@ -196,7 +199,7 @@ end
 RunService.Heartbeat:Connect(function()
 	local now = os.clock()
 	for _, car in CollectionService:GetTagged("Car") do
-		if not car:IsA("Model") or car:GetAttribute("Tank") or car:GetAttribute("Bike") then -- the tank sounds itself (client/TankClient); a bike has no engine
+		if not car:IsA("Model") or car:GetAttribute("Tank") or car:GetAttribute("Chopper") or (car:GetAttribute("Bike") and not car:GetAttribute("Engine")) then -- the tank and the helicopter sound themselves; a bike has no engine (the motorcycle has)
 			continue
 		end
 		local chassis = (car:FindFirstChild("Chassis") or car.PrimaryPart) :: BasePart?
@@ -212,7 +215,9 @@ RunService.Heartbeat:Connect(function()
 		local driven = (car:GetAttribute("Driver") or "") ~= ""
 		if driven ~= n.driven then
 			n.driven = driven
-			Sfx.playLocal({ Sfx.CAR_DOOR, 1, 0.7 }, chassis.Position)
+			if not car:GetAttribute("Bike") then
+				Sfx.playLocal({ Sfx.CAR_DOOR, 1, 0.7 }, chassis.Position)
+			end
 			if driven then
 				n.loops = { Sfx.loop(chassis, Sfx.CAR_ENGINE_IDLE_LOOP, 0, 150), Sfx.loop(chassis, Sfx.CAR_ENGINE_DRIVE_LOOP, 0, 150) }
 				if car:GetAttribute("Siren") then

@@ -1,3 +1,4 @@
+if not require(game:GetService("ReplicatedStorage"):WaitForChild("WhichBuild"))("Dev") then return end
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +29,7 @@ local GloveMeshes = require(script:WaitForChild("GloveMeshes"))
 local Inspect = require(script:WaitForChild("Inspect"))
 local WeaponSway = require(script:WaitForChild("WeaponSway"))
 require(script:WaitForChild("Driving")) -- the police car: runs itself (no local: this script is at the 200-local limit)
+require(script:WaitForChild("ChopperClient")) -- flying the helicopter; runs itself
 require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the gun; runs itself
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
 local WeaponBob = require(script:WaitForChild("WeaponBob"))
@@ -1134,6 +1136,7 @@ end
 -- scale: optional, shrinks the in-hand mesh only.
 -- support: guns only, the point of the mesh (its own space, origin = grip) the left hand holds
 --          while aiming: under the barrel / pump / front grip, or round the right hand on a pistol.
+-- both: held in both hands all the time (hand and support apply without aiming too).
 -- hand: where the right hand moves to for this weapon, relative to its fist position (camera space).
 local HOLD = {
 	Bow = { grip = CFrame.new(0, 0, -0.05), hand = Vector3.new(-0.35, 0.2, 0.15) },
@@ -1162,6 +1165,12 @@ local HOLD = {
 	Grapple = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, -0.1, -1.0), scale = 0.8 },
 	BalloonGun = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1), scale = 0.8 }, -- the 90s comic revolver (assets/weapons/revolver_90s), bigger than the Revolver
 	LeafBlower = { grip = CFrame.Angles(math.rad(18), 0, 0), body = CFrame.Angles(math.rad(90), 0, 0), hand = Vector3.new(-0.1, 0.05, -0.5), scale = 0.6 }, -- by its top handle (assets/weapons/leafblower_90s), one-handed, the nozzle tipped up at the crosshair; body: hung from the lowered hand, nozzle forward
+	-- the textured uploads (WeaponMeshes UPLOADED)
+	Railgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.1, 0, 0), support = Vector3.new(0, 0.1, -1.0), scale = 0.75, both = true },
+	GrenadeLauncher = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.15, 0.1, -0.1), support = Vector3.new(0, 0.1, -1.2), scale = 0.75, both = true },
+	Extinguisher = { grip = CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
+		body = CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
+		hand = Vector3.new(0.25, 0.3, 0), support = Vector3.new(0.25, -1.1, 0), scale = 0.7, both = true }, -- by its carrying lever, the tank across in front, its far end in the left hand
 	Gravgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.1, -0.3, 0.2), support = Vector3.new(-0.54, 0.17, -0.29), scale = 0.75 }, -- support: the ribbed side grip (scaled), held two-handed always
 	-- held in the fist (thrown / placed)
 	Lasso = { grip = CFrame.new(0, 0, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.9 },
@@ -1203,6 +1212,17 @@ do -- the minigun's barrels spin while the trigger is held, run up and wind down
 		local c = WeaponMeshes.pieceCentre("Minigun", "Barrels")
 		if c then -- round the barrels' own axis (mesh Z, through their centre)
 			WeaponMeshes.pose("Minigun", "Barrels", CFrame.new(c) * CFrame.Angles(0, 0, angle) * CFrame.new(-c))
+		end
+	end)
+	-- the grenade launcher's drum turns a chamber on with every shot (weaponVisual.drum, useWeapon)
+	local turned = 0
+	RunService.RenderStepped:Connect(function(dt)
+		Fx.charging = punching and Weapons[weaponIndex].id == "Railgun" -- our railgun's glow goes out when the trigger is let go
+		local to = (weaponVisual.drum or 0) * math.pi / 3
+		if math.abs(to - turned) > 0.001 then
+			turned += math.clamp(to - turned, -dt * 9, dt * 9)
+			local c = WeaponMeshes.pieceCentre("GrenadeLauncher", "Drum")
+			WeaponMeshes.pose("GrenadeLauncher", "Drum", CFrame.new(c) * CFrame.Angles(0, 0, turned) * CFrame.new(-c))
 		end
 	end)
 end
@@ -1367,6 +1387,20 @@ local function useWeapon(weapon, swing: Vector3?, detonate: boolean?) -- detonat
 	end
 	lastWeaponUse = now
 	weaponVisual.lastAction, weaponVisual.lastCooldown = weapon.id, weapon.cd
+	if weapon.mag then -- the drum: every shot turns it, the last one starts the reload (the server counts the same)
+		local shots = if now - (weaponVisual.magAt or 0) > weapon.reload - 0.2 then 1 else weaponVisual.magShots + 1
+		weaponVisual.magAt, weaponVisual.magShots = now, shots
+		weaponVisual.drum = (weaponVisual.drum or 0) + 1
+		if shots >= weapon.mag then
+			weaponVisual.magShots, weaponVisual.lastCooldown = 0, weapon.reload
+			task.delay(0.5, function() -- the drum spins round as it is filled
+				if Weapons[weaponIndex] == weapon and Sfx.RELOAD_RIFLE then
+					weaponVisual.drum += weapon.mag
+					Sfx.playLocal({ Sfx.RELOAD_RIFLE, 0.9, 0.8 }, head.Position)
+				end
+			end)
+		end
+	end
 	local result, ray = aim(300)
 	local target = result and result.Position or ray.Origin + ray.Direction * 300
 	local dir = (target - head.Position).Unit
@@ -1461,7 +1495,13 @@ local function useWeapon(weapon, swing: Vector3?, detonate: boolean?) -- detonat
 		end
 		weaponVisual.spinLast = now
 		if now - weaponVisual.spinSince < weapon.spinUp then
+			if weapon.single then -- shouldered while it charges
+				weaponVisual.hipAimUntil = now + 0.4
+			end
 			return
+		end
+		if weapon.single then
+			weaponVisual.spinLast = 0 -- one shot a charge
 		end
 	end
 	-- the comic set's own moves (WeaponAnims): the body's clip, the viewmodel's timer; a gun fired from
@@ -3051,6 +3091,7 @@ local function jumpPressed()
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	if not (root and humanoid) or humanoid.Health <= 0 or char:GetAttribute("Ragdolled") or mantle or slamming
+		or humanoid.SeatPart -- in a vehicle the root is welded to it: a jump would throw it (Space climbs in the helicopter)
 		or mv.simple() then -- easy touch controls: the plain jump only (no double jump, no ledge leap)
 		return
 	end
@@ -3890,7 +3931,7 @@ RunService.RenderStepped:Connect(function(dt)
 	elseif sc.zoom > 0 then -- put the sniper away scoped: the scope goes down with it
 		sc.zoom, aiming = 0, false
 	end
-	local wantAds = aiming and show and (held.kind == "gun" or held.kind == "rocket")
+	local wantAds = aiming and show and not held.heavy and (held.kind == "gun" or held.kind == "rocket")
 	ads += ((wantAds and 1 or 0) - ads) * math.min(dt * 14, 1)
 	sc.fov += ((sc.FOV[sc.zoom] or sc.fov) - sc.fov) * math.min(dt * 14, 1)
 	Fx.fovBoost = (14 * MOVE_FX * sprint + moveFov) * (1 - ads) - ads * (sniper and sc.fov or 22)
@@ -3908,7 +3949,7 @@ RunService.RenderStepped:Connect(function(dt)
 		show = false
 		crosshair.Visible = false
 	end
-	drawArc(aiming and (show or thirdWeapon) and held.kind == "thrown" and held)
+	drawArc(aiming and (show or thirdWeapon) and (held.kind == "thrown" or held.mag) and held)
 	Fx.fovBoost -= 10 * thirdAim
 	-- knife aim: 0 -> 1 plays the toss and catch by the blade, 1 -> 0 (letting go) plays it back
 	local wantKnife = aiming and show and held.kind == "knife"
@@ -4080,9 +4121,9 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		-- the gravity gun has no sights: it is always held in both hands, the left on its side grip
-		local twoHand = if weapon.id == "Gravgun" then 1 else ads
-		if side == "right" and hold and weapon.id == "Gravgun" then
-			move += hold.hand
+		local twoHand = if weapon.id == "Gravgun" or hold and hold.both then 1 else ads
+		if side == "right" and hold and (weapon.id == "Gravgun" or hold.both) then
+			move = (move + hold.hand):Lerp(hold.hand + (adsFix[weapon.id] or Vector3.zero) + Vector3.new(0, 0, -0.35), ads)
 		elseif side == "right" and hold and ads > 0 then -- aiming: the gun comes up to the crosshair (adsFix, below)
 			move = move:Lerp(hold.hand + (adsFix[weapon.id] or Vector3.zero) + Vector3.new(0, 0, -0.35), ads) -- held out, so both hands show
 		elseif side == "right" and hold and weapon.kind == "knife" and knifeT > 0 then -- the arm bends back once it's caught

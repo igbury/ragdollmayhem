@@ -47,6 +47,9 @@ return {
 	{ id = "Shotgun", name = "SHOTGUN", tag = "gun", short = "SHTG", kind = "gun", hurt = "bullet", cd = 0.95, range = 110, dmg = 1.3, push = 34, chip = 1.2, pellets = 8, spread = 0.09 },
 	{ id = "Rifle", name = "RIFLE", tag = "gun", short = "RFL", kind = "gun", hurt = "bullet", auto = true, cd = 0.09, range = 400, dmg = 1, push = 16, chip = 1 },
 	{ id = "Sniper", name = "HEAVY SNIPER", tag = "gun", short = "SNPR", kind = "gun", hurt = "bullet", cd = 1.6, range = 700, dmg = 21, push = 390, chip = 2.5, torsoKill = true }, -- the head bursts (dmg >= 4), the chest or stomach kills outright
+	-- railgun: the trigger held for `spinUp` charges it, then one beam goes through everything in line (dummies,
+	-- up to 4 walls, each with a hole of `chip` studs) and the charge starts over (server/Specials railgun)
+	{ id = "Railgun", name = "RAILGUN", tag = "gun", short = "RAIL", kind = "gun", auto = true, spinUp = 1.1, single = true, cd = 0.1, range = 500, dmg = 12, push = 200, chip = 3 },
 	{ id = "Taser", name = "TASER", tag = "gun", short = "TSR", kind = "gun", hurt = "blunt", cd = 1.2, range = 35, dmg = 1, push = 5 },
 	{ id = "Frostgun", name = "FROST GUN", tag = "gun", short = "FRST", kind = "gun", cd = 0.8, range = 120, dmg = 1 },
 	{ id = "Boilgun", name = "BOIL GUN", tag = "gun", short = "BOIL", kind = "gun", cd = 0.9, range = 30, dmg = 1, push = 35 },
@@ -64,6 +67,10 @@ return {
 	-- leaf blower: held, a wind cone out to `range` that topples dummies and blows them away at up to
 	-- `push` studs/s (server/Specials blow); aimed down, `thrust` studs/s a tick lifts you (client useWeapon)
 	{ id = "LeafBlower", name = "LEAF BLOWER", tag = "gun", short = "BLOW", kind = "gun", auto = true, cd = 0.1, range = 24, push = 60, thrust = 24 },
+	-- fire extinguisher: held, a cone of foam puts out fires (burning dummies and the floor), and a dummy that
+	-- stands in it slips and goes down (server/Specials foam); right mouse + click swings the tank itself
+	{ id = "Extinguisher", name = "FIRE EXTINGUISHER", tag = "gun", short = "FOAM", kind = "gun", auto = true, cd = 0.1, range = 20, push = 26,
+		heavy = { id = "ExtinguisherBash", equipId = "Extinguisher", cooldownGroup = "ExtinguisherBash", kind = "melee", hurt = "blunt", cd = 0.9, range = 9, dmg = 3, push = 100, chip = 1.5, knockdown = 2 } },
 	-- cosmic power: an ability, no weapon in hand: held, a beam of comic cosmic energy from the palm that
 	-- holds on the dummy under the crosshair (server/Specials cosmic, client Fx Cosmic)
 	{ id = "CosmicPower", name = "COSMIC POWER", tag = "power", short = "CSMC", kind = "gun", auto = true, cd = 0.1, range = 70, dmg = 0.5, push = 20 },
@@ -90,6 +97,9 @@ return {
 	{ id = "C4", name = "C4", tag = "thrown", short = "C4", kind = "thrown", cd = 0.6, speed = 45 },
 	{ id = "Landmine", name = "LANDMINE", tag = "thrown", short = "MINE", kind = "thrown", cd = 1.0 },
 	{ id = "Rocket", name = "ROCKET LAUNCHER", tag = "heavy", short = "RPG", kind = "rocket", cd = 2.2, range = 500, speed = 140 },
+	-- grenade launcher: lobs a grenade that goes off on the first thing it meets (a blast of `blast`); `mag`
+	-- shots, then `reload` s (the same count on the client and the server) (server/Specials lob)
+	{ id = "GrenadeLauncher", name = "GRENADE LAUNCHER", tag = "heavy", short = "GL", kind = "rocket", cd = 0.55, mag = 6, reload = 2.6, speed = 105, blast = 0.7 },
 	-- TOOLS
 	-- bandage: aim at the stump of a torn-off limb (within `range`) and click: it is dressed and stops
 	-- bleeding (server Body.playerBandage; client MedicAim shows which stump the click would take)

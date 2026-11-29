@@ -122,7 +122,8 @@ WeaponAnims.USE = {
 -- C4 with right click (the remote in the left hand): the detonator, not a throw
 WeaponAnims.USE_AIMED = { C4 = "Detonate_C4" }
 -- looping while the weapon is in hand (third person)
-WeaponAnims.HOLD = { Minigun = "Hold_Twohand", Flamethrower = "Hold_Twohand", Chainsaw = "Hold_Twohand" }
+WeaponAnims.HOLD = { Minigun = "Hold_Twohand", Flamethrower = "Hold_Twohand", Chainsaw = "Hold_Twohand",
+	Railgun = "Hold_Twohand", GrenadeLauncher = "Hold_Twohand" }
 
 function WeaponAnims.sequence(name: string): KeyframeSequence
 	local clip = CLIPS[name]

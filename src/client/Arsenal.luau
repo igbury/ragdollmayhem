@@ -38,7 +38,9 @@ local KINDS = {
 -- the bookmark a category's cards sit under, when not its own
 local TAB_OF = { ability = "premium", power = "premium" }
 -- RIDES: a card each; a click puts the vehicle down in front of you (server "spawn", server/Bike)
-local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" } }
+local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" },
+	{ id = "Moto", name = "Motorcycle" }, { id = "MonsterTruck", name = "Monster Truck", ahead = 17 },
+	{ id = "Chopper", name = "Helicopter", ahead = 22 } }
 -- the categories a game pass opens (shared/Shop key): their bookmark and their cards ask for the pass until it is owned
 local PASS_OF = { ability = "Anime", power = "Doomsday" }
 -- true when category `k` is locked: the pass purchase is prompted instead
@@ -50,7 +52,7 @@ local function promptPass(k: string): boolean
 end
 local TABS = { "melee", "gun", "thrown", "medical", "misc", "ride", "premium" } -- the bookmarks, top down
 -- weapons pulled out of their tag's bookmark into MISC
-local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true }
+local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true, Extinguisher = true }
 local function kindOf(w): string
 	local tag = w.tag
 	return if MISC[w.id] then "misc" elseif tag == "heavy" or tag == "thrown" then "thrown" elseif tag == "tool" then "medical" elseif KINDS[tag] then tag else "ability"
@@ -467,7 +469,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		table.insert(entries, { i = api.attackFrom + k, orb = a.color, w = { id = a.id, name = a.name, tag = "ability" } })
 	end
 	for _, r in RIDES do
-		table.insert(entries, { i = "ride:" .. r.id, ride = r.id, w = { id = r.id, name = r.name, tag = "ride" } })
+		table.insert(entries, { i = "ride:" .. r.id, ride = r.id, ahead = r.ahead, w = { id = r.id, name = r.name, tag = "ride" } })
 	end
 	for _, e in entries do
 		local i, w = e.i, e.w
@@ -549,7 +551,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 				if not root then return end
 				local params = RaycastParams.new()
 				params.FilterDescendantsInstances = { player.Character }
-				local ahead = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * 8
+				local ahead = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * (e.ahead or 8)
 				local hitGround = workspace:Raycast(ahead + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
 				ReplicatedStorage.Remotes.Action:FireServer("spawn", if hitGround then hitGround.Position else ahead - Vector3.new(0, 3, 0), e.ride)
 				setOpen(false)

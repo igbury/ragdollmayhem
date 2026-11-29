@@ -182,6 +182,10 @@ Sfx.WEAPON = {
 	BalloonGun = { fire = { Sfx.ROCKET_JUMP_POP, 1.6, 0.8 } },
 	Balloon = { fire = { Sfx.ROCKET_JUMP_POP, 2.4, 0.35 } },
 	LeafBlower = { fire = { Sfx.DASH_WHOOSH, 0.45, 0.9 } }, -- once every HUSH s
+	Railgun = { fire = { Sfx.SNIPER_SHOT, 1.5 } },
+	GrenadeLauncher = { fire = { Sfx.ROCKET_JUMP_POP, 0.85 } },
+	Extinguisher = { fire = { Sfx.BOIL_BLAST or Sfx.DASH_WHOOSH, Sfx.BOIL_BLAST and 1.25 or 0.7, 0.7 } }, -- once every HUSH s
+	ExtinguisherBash = { hit = { Sfx.PAN_HIT, 0.75 }, swing = { Sfx.MELEE_SWING_HEAVY, 0.85 } },
 	Shield = { fire = { Sfx.DASH_WHOOSH, 1.3, 0.8 } },
 	WebShot = { fire = { Sfx.LASSO_THROW or Sfx.DASH_WHOOSH, 1.5, 0.8 } },
 	GroundSlam = { fire = { Sfx.SLEDGEHAMMER_SLAM or Sfx.AXE_HIT, Sfx.SLEDGEHAMMER_SLAM and 0.8 or 0.6 } }, -- on landing
@@ -205,7 +209,7 @@ Sfx.WEAPON = {
 	ZombieSyringe = { fire = { Sfx.SYRINGE_JAB } },
 }
 -- s between fire sounds of the fast auto weapons (server/Specials.hushed, client useWeapon)
-Sfx.HUSH = { Flamethrower = 0.45, Chainsaw = 0.5, LeafBlower = 0.3, CosmicPower = 0.35, FlameBeam = 0.45 }
+Sfx.HUSH = { Flamethrower = 0.45, Chainsaw = 0.5, LeafBlower = 0.3, CosmicPower = 0.35, FlameBeam = 0.45, Extinguisher = 0.4 }
 Sfx.SHATTER = { Sfx.GLASS_BOTTLE_SHATTER, 1, 0.8 } -- a molotov bottle breaking
 Sfx.THUD = { Sfx.BODY_THUD, 1, 1 } -- a body hitting the ground or a wall hard (impacts)
 -- a bullet's impact on what is not a body, by material (anything else: concrete)

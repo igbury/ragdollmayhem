@@ -29,6 +29,28 @@ local VARIANTS = {
 	ExplosiveSyringe = { data = "Syringe", tint = { Liquid = Color3.fromRGB(40, 40, 40) } },
 	ZombieSyringe = { data = "Syringe", tint = { Liquid = Color3.fromRGB(90, 255, 60) } },
 }
+-- Textured weapons uploaded as meshes (assets/weapons/export_textured.py): they cost no EditableMesh.
+-- lo, hi: the mesh's box round its origin (the grip), which is also the part's CFrame. pieces: parts
+-- carried along (no texture: neon in `glow`), `at` their rest centre, moved by pose().
+local UPLOADED = {
+	Railgun = {
+		mesh = 80180966818959, texture = 98600310581954,
+		lo = Vector3.new(-0.193, -0.268, -2.589), hi = Vector3.new(0.193, 0.964, 1.804),
+		pieces = { Core = { mesh = 136931411125307, glow = Color3.fromRGB(255, 30, 142), at = Vector3.zero } },
+	},
+	GrenadeLauncher = {
+		mesh = 83231353962072, texture = 133691906450402,
+		lo = Vector3.new(-0.392, -0.232, -2.089), hi = Vector3.new(0.392, 1.164, 1.089),
+		pieces = { Drum = { mesh = 83951934685776, texture = 133691906450402, at = Vector3.new(0, 0.482, -0.946) } },
+	},
+	Extinguisher = {
+		mesh = 76753302653779, texture = 92290113214980,
+		lo = Vector3.new(-0.866, -1.85, -0.359), hi = Vector3.new(0.303, 0.296, 0.359),
+	},
+}
+local uploaded = {} -- [id] = the built part, kept for cloning | true (being built)
+local copies = setmetatable({}, { __mode = "k" }) -- [a part made from UPLOADED] = its id
+
 local function dataOf(id: string): ModuleScript?
 	local variant = VARIANTS[id]
 	return script:FindFirstChild(if variant then variant.data else id) :: ModuleScript?
@@ -117,6 +139,9 @@ end
 -- own space; a part from create() has its CFrame at that origin, not at the box centre.
 local boxes = {}
 function WeaponMeshes.bounds(id: string): (Vector3?, Vector3?)
+	if UPLOADED[id] then
+		return UPLOADED[id].lo, UPLOADED[id].hi
+	end
 	local data = dataOf(id)
 	if not data then
 		return nil, nil
@@ -128,11 +153,78 @@ end
 -- [id] = { part, mesh, users } | true (being built); nil again after a failure, so a later call retries (the 8-mesh budget may have freed up)
 local live = {}
 
+-- The UPLOADED weapon as a new part, its pieces welded to it (they follow its size and transparency). Yields.
+local function copyUploaded(id: string): MeshPart?
+	while uploaded[id] == true do
+		task.wait()
+	end
+	local spec = UPLOADED[id]
+	if not uploaded[id] then
+		uploaded[id] = true
+		local ok, result = pcall(function()
+			local function build(piece, name: string): MeshPart
+				local part = AssetService:CreateMeshPartAsync(Content.fromAssetId(piece.mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+				part.Name = name
+				part.Material = if piece.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				part.Color = piece.glow or Color3.new(1, 1, 1)
+				if piece.texture then
+					part.TextureContent = Content.fromAssetId(piece.texture)
+				end
+				part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+				return part
+			end
+			local body = build(spec, id)
+			for name, piece in spec.pieces or {} do
+				local part = build(piece, name)
+				part.Massless = true
+				part.CFrame = CFrame.new(piece.at)
+				local weld = Instance.new("Weld")
+				weld.Part0, weld.Part1, weld.C0 = body, part, CFrame.new(piece.at)
+				weld.Parent = part
+				part.Parent = body
+				part.Anchored = false
+			end
+			return body
+		end)
+		uploaded[id] = if ok then result else nil
+		if not ok then
+			warn(`WeaponMeshes: {id} failed to load: {result}`)
+			return nil
+		end
+	end
+	local body = uploaded[id]:Clone()
+	copies[body] = id
+	local full = body.Size.X
+	body:GetPropertyChangedSignal("Size"):Connect(function()
+		local scale = body.Size.X / full
+		for _, part in body:GetChildren() do
+			local weld = part:IsA("MeshPart") and part:FindFirstChildOfClass("Weld")
+			if weld then
+				part.Size = uploaded[id][part.Name].Size * scale
+				weld.C0 = CFrame.new(spec.pieces[part.Name].at * scale)
+			end
+		end
+	end)
+	for _, property in { "Transparency", "LocalTransparencyModifier" } do
+		body:GetPropertyChangedSignal(property):Connect(function()
+			for _, part in body:GetChildren() do
+				if part:IsA("MeshPart") then
+					(part :: any)[property] = (body :: any)[property]
+				end
+			end
+		end)
+	end
+	return body
+end
+
 -- Returns a new anchored, non-colliding MeshPart for the weapon, or nil if this client can't
 -- build one (callers keep their block fallback). The part's origin is the modelled origin (the
 -- grip), not the bounding-box centre. Destroy it when done. Yields. `module`: a data module kept
 -- elsewhere (client/DisasterMeshes), for a model that is not a weapon (no icon); default: script[id].
 function WeaponMeshes.create(id: string, module: ModuleScript?): MeshPart?
+	if UPLOADED[id] then
+		return copyUploaded(id)
+	end
 	local data = module or dataOf(id)
 	if not data then
 		return nil
@@ -183,6 +275,10 @@ end
 
 -- The centre of a moving piece (mesh space), if the weapon's live mesh has one by that name.
 function WeaponMeshes.pieceCentre(id: string, name: string): Vector3?
+	if UPLOADED[id] then
+		local piece = UPLOADED[id].pieces and UPLOADED[id].pieces[name]
+		return piece and piece.at
+	end
 	local entry = live[id]
 	local piece = type(entry) == "table" and entry.pieces[name]
 	return piece and piece.centre or nil
@@ -191,6 +287,17 @@ end
 -- Moves a piece of the weapon's live mesh (every part made from it) to off * rest, mesh space;
 -- CFrame.identity puts it back. Cheap to call every frame: an unchanged pose writes nothing.
 function WeaponMeshes.pose(id: string, name: string, off: CFrame)
+	if UPLOADED[id] then
+		for body, made in copies do
+			local part = made == id and body:FindFirstChild(name)
+			local weld = part and part:FindFirstChildOfClass("Weld")
+			if weld then
+				local rest = off * CFrame.new(UPLOADED[id].pieces[name].at)
+				weld.C0 = rest.Rotation + rest.Position * (part.Size.X / uploaded[id][name].Size.X)
+			end
+		end
+		return
+	end
 	local entry = live[id]
 	local piece = type(entry) == "table" and entry.pieces[name]
 	if not piece or (piece.off and piece.off:FuzzyEq(off, 1e-4)) then
@@ -230,6 +337,21 @@ end
 -- A MeshPart for a ViewportFrame, placed so the weapon's bounding-box centre is at the origin,
 -- plus that box's size; the rest of the atlas sits SPACING studs and more above / below it. Yields.
 function WeaponMeshes.icon(id: string): (MeshPart?, Vector3?)
+	if UPLOADED[id] then
+		local body = copyUploaded(id)
+		if not body then
+			return nil
+		end
+		local lo, hi = UPLOADED[id].lo, UPLOADED[id].hi
+		body.CFrame = CFrame.new(-(lo + hi) / 2)
+		for name, piece in UPLOADED[id].pieces or {} do -- no physics in a ViewportFrame to carry them
+			local part = body:FindFirstChild(name) :: MeshPart
+			part:ClearAllChildren()
+			part.Anchored = true
+			part.CFrame = body.CFrame * CFrame.new(piece.at)
+		end
+		return body, hi - lo
+	end
 	while atlas == true do
 		task.wait()
 	end

@@ -33,6 +33,7 @@
 --    bubbles come off it, and boiled dry it dies.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Settings = require(ReplicatedStorage.Shared.Settings)
@@ -76,6 +77,8 @@ local mines = {} -- [Player] = { BasePart }
 local spin = {} -- [Player] = { since, last }: the minigun's spin-up
 local nextPatch = {} -- [Player] = when the flamethrower may light the floor again
 local lastSound = {} -- [Player] = { [weapon id] = os.clock() } (HUSH)
+
+Specials.fires = {} -- burning patches on the floor (Specials.patch)
 
 function Specials.init(deps)
 	K = deps
@@ -316,10 +319,9 @@ local function flame(weapon, player: Player, char: Model, origin: Vector3, dir: 
 		nextPatch[player] = os.clock() + 0.8
 		task.spawn(function() -- the floor it licks burns for a few seconds (no holes: not a molotov)
 			K.fx:FireAllClients("Fire", nil, ray.Position, 4, 3)
-			for _ = 1, 6 do
+			Specials.patch(ray.Position, 5, 6, function()
 				K.smash(ray.Position, 5, 3, Vector3.zero, 0, "fire")
-				task.wait(0.5)
-			end
+			end)
 		end)
 	end
 end
@@ -893,7 +895,7 @@ local function tieBalloon(d, limb: BasePart, at: Vector3)
 	balloon.Parent = balloonFolder
 	table.insert(L.balloons, { part = balloon, force = force, a0 = a0, born = os.clock() })
 	if not liftLoop then
-		liftLoop = game:GetService("RunService").Heartbeat:Connect(liftStep)
+		liftLoop = RunService.Heartbeat:Connect(liftStep)
 	end
 end
 
@@ -1054,6 +1056,151 @@ local function blow(weapon, player: Player, char: Model, origin: Vector3, dir: V
 			end
 		end
 	end
+end
+
+-- Railgun: the server lets a shot through once the charge is up (Specials.spinning, weapon.single: the charge
+-- starts over after it). The beam goes through every dummy and monster in line and RAIL_WALLS walls, each
+-- with a hole blown in it.
+local RAIL_WALLS, RAIL_BODIES = 4, 8
+local function railgun(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	spin[player] = nil
+	local skip = { char }
+	local from, left, walls, bodies = origin, weapon.range, 0, 0
+	local landed = false
+	while left > 0 and bodies < RAIL_BODIES do
+		local result = workspace:Spherecast(from, 0.35, dir * left, exclude(table.unpack(skip)))
+		if not result then
+			break
+		end
+		landed = true
+		local gone = math.max((result.Position - from):Dot(dir), 0)
+		local d = K.dummyOf(result.Instance)
+		if d then
+			bodies += 1
+			table.insert(skip, d.model)
+			K.hit(d, result.Instance, dir, weapon.dmg, weapon.push, "bullet", result.Position, origin)
+		elseif K.Monsters.damage(result.Instance, weapon.dmg * 10, dir, player) then
+			bodies += 1
+			table.insert(skip, result.Instance:FindFirstAncestorOfClass("Model") or result.Instance)
+		else
+			table.insert(skip, result.Instance)
+			K.Map.blast(result.Position, weapon.chip, 60)
+			walls += 1
+			if walls > RAIL_WALLS then
+				left = gone -- stopped here
+				break
+			end
+		end
+		K.fx:FireAllClients("RailHit", char, result.Position)
+		from += dir * gone
+		left -= gone
+	end
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, from + dir * math.max(left, 0), landed, true)
+end
+
+-- Grenade launcher: the server flies the grenade (the client's throw arc is the same path) until it meets
+-- something, then it goes off there.
+local function lob(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, origin + dir * 8, false, true)
+	task.spawn(function()
+		local p = Instance.new("Part")
+		p.Name = "LauncherGrenade"
+		p.Size = Vector3.new(0.45, 0.45, 0.9)
+		p.Color = Color3.fromRGB(70, 92, 52)
+		p.Material = Enum.Material.Metal
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		local smoke = Instance.new("Smoke")
+		smoke.Size, smoke.RiseVelocity, smoke.Opacity = 0.6, 0.5, 0.25
+		smoke.Color = Color3.fromRGB(210, 206, 200)
+		smoke.Parent = p
+		local params = exclude(char)
+		local position, velocity = origin + dir * 2.5, dir * weapon.speed + UP * 12
+		local wall = workspace:Raycast(origin, dir * 2.5, params) -- something right at the muzzle
+		p.CFrame = CFrame.lookAlong(position, velocity)
+		p.Parent = workspace
+		local t0 = os.clock()
+		while not wall and os.clock() - t0 < 5 do
+			local dt = RunService.Heartbeat:Wait()
+			local nextVelocity = velocity - UP * workspace.Gravity * dt
+			local step = (velocity + nextVelocity) / 2 * dt
+			wall = workspace:Raycast(position, step, params)
+			position += step
+			velocity = nextVelocity
+			p.CFrame = CFrame.lookAlong(position, velocity) * CFrame.Angles(0, 0, (os.clock() - t0) * 12)
+		end
+		p:Destroy()
+		if wall then
+			position = wall.Position + wall.Normal * 0.3
+		end
+		require(script.Parent.Wanted).act(player, weapon.id) -- whatever this does is the shooter's
+		K.explode(position, K.Sfx.GRENADE_BOOM, weapon.blast)
+	end)
+end
+
+-- Fire extinguisher: one call per cd while the trigger is held. Dummies in the cone stop burning, are
+-- pushed back, and after FOAM_SLIP s of it slip and go down; fires on the floor there go out (Specials.patch).
+local FOAM_SLIP = 0.6
+local foamed = setmetatable({}, { __mode = "k" }) -- [dummy] = { since, last }
+local FOAM_LINES = { "My eyes!", "I can't see!", "It's everywhere!", "Cold! COLD!" }
+local function foam(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local now = os.clock()
+	local params = exclude(char)
+	K.fx:FireAllClients("Foam", char, origin, dir, weapon.range)
+	for model, d in K.dummies do
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		local to = torso and torso.Position - origin
+		if to and to.Magnitude < weapon.range and to.Unit:Dot(dir) > FLAME_CONE then
+			local seen = workspace:Raycast(origin, to, params)
+			if not seen or seen.Instance:IsDescendantOf(model) then
+				if d.burningUntil then
+					d.burningUntil = now -- its burn loop ends at the next tick
+					model:SetAttribute("Burning", nil)
+				end
+				local f = foamed[d]
+				if not f or now - f.last > 0.4 then
+					f = { since = now, last = now }
+					foamed[d] = f
+					if d.state == "Awake" then
+						K.say(d, FOAM_LINES[math.random(#FOAM_LINES)], "shout")
+					end
+				end
+				f.last = now
+				local flat = dir * Vector3.new(1, 0, 1)
+				if now - f.since < FOAM_SLIP then
+					torso.AssemblyLinearVelocity += flat * weapon.push * 0.12
+				else
+					takeOver(d)
+					if d.state ~= "Dead" then
+						K.knockDown(d, 1.8, "Knocked down")
+					end
+					setVelocity(d, flat * weapon.push * (1 - 0.5 * to.Magnitude / weapon.range), 2)
+					d.punt = { by = player, untilTime = now + 1 }
+				end
+			end
+		end
+	end
+	local wall = workspace:Raycast(origin, dir * weapon.range, params)
+	local tip = if wall then wall.Position else origin + dir * weapon.range
+	for _, fire in Specials.fires do
+		if not fire.out and (fire.position - tip).Magnitude < fire.radius + 3 then
+			fire.out = true
+			K.fx:FireAllClients("Douse", nil, fire.position)
+		end
+	end
+end
+
+-- A burning patch on the floor: `tick` runs every 0.5 s, `times` times, unless foam puts it out. Yields.
+function Specials.patch(position: Vector3, radius: number, times: number, tick: () -> ())
+	local fire = { position = position, radius = radius, out = false }
+	table.insert(Specials.fires, fire)
+	for _ = 1, times do
+		if fire.out then
+			break
+		end
+		tick()
+		task.wait(0.5)
+	end
+	table.remove(Specials.fires, table.find(Specials.fires, fire))
 end
 
 -- Cosmic Power (an ability, bare hands): held, a beam from the right palm to the dummy under the
@@ -1437,6 +1584,9 @@ local HANDLERS = {
 	GroundSlam = groundSlam,
 	CosmicPower = cosmic,
 	LeafBlower = blow,
+	Railgun = railgun,
+	GrenadeLauncher = lob,
+	Extinguisher = foam,
 	Flamethrower = flame,
 	Frostgun = frost,
 	Boilgun = boil,
@@ -1465,7 +1615,10 @@ function Specials.spinning(weapon, player: Player): boolean
 		spin[player] = s
 		local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
 		if head then
-			play("MINIGUN_SPIN_UP", head.Position)
+			play("MINIGUN_SPIN_UP", head.Position, weapon.single and 1.7 or 1)
+			if weapon.single then
+				K.fx:FireAllClients("Charge", player.Character, weapon.spinUp)
+			end
 		end
 	end
 	s.last = now

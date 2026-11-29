@@ -1,3 +1,4 @@
+if not require(game:GetService("ReplicatedStorage"):WaitForChild("WhichBuild"))("Dev") then return end
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,6 +28,8 @@ local Tutorial = require(script.Tutorial)
 local Outfits = require(script.Outfits)
 local PoliceCar = require(script.PoliceCar)
 require(script.Tank) -- adds the tank to PoliceCar.KINDS (its hooks are set below, by explode)
+require(script.MonsterTruck) -- the monster truck, also on (its ram is set below)
+require(script.Chopper) -- the helicopter, also on (its hooks are set below)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
 
 local PUNCH_RANGE = 11
@@ -2793,7 +2796,13 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		-- one drivable car where the aim is, nose away from the player (server/PoliceCar)
 		local flat = (arg - head.Position) * Vector3.new(1, 0, 1)
 		local look = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
-		local spot = PoliceCar.fit(arg + Vector3.new(0, 1, 0), look, extra) -- no room (a wall, someone): no car
+		local spot: CFrame? = nil
+		for _, far in { 1, 1.7 } do
+			for _, turn in { 0, 45, -45, 90, -90, 135, -135, 180 } do -- no room there (a wall, someone): round the player
+				local round = CFrame.Angles(0, math.rad(turn), 0)
+				spot = spot or PoliceCar.fit(arg - flat + round * flat * far + Vector3.new(0, 1, 0), round * look, extra)
+			end
+		end
 		if spot then
 			PoliceCar.spawn(spot, player, extra)
 		end
@@ -3257,6 +3266,22 @@ do -- the tank (server/Tank): its shells blow up like a big rocket, it bowls dum
 			smash(position, 5.5, speed * 0.6, dir * speed * 1.6 + UP * 30, 15)
 		end)
 	end
+	require(script.MonsterTruck).ram = function(player: Player?, position: Vector3, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "MonsterTruck")
+			smash(position, 6.5, speed * 0.7, dir * speed * 1.3 + UP * 30, 15)
+		end)
+	end
+	require(script.Chopper).explode = function(position: Vector3, player: Player?)
+		Wanted.act(player, "Chopper")
+		explode(position, Sfx.RPG_BOOM, 1.2)
+	end
+	require(script.Chopper).hit = function(player: Player?, position: Vector3, radius: number, damage: number, push: Vector3)
+		task.spawn(function()
+			Wanted.act(player, "Chopper") -- the blades and the nose: on the pilot
+			smash(position, radius, damage, push, 10)
+		end)
+	end
 	function PoliceCar.fling(player: Player, velocity: Vector3)
 		if not Progress.Settings.get(player, "PlayerHarm") then
 			return -- PLAYER DAMAGE off: a wreck sets you down, it does not throw you
@@ -3274,10 +3299,10 @@ local function ignite(position: Vector3, power: number?) -- `power`: times the b
 	Sfx.loop(crackle, Sfx.FIRE_BURNING_LOOP, 0.7, 120)
 	Debris:AddItem(crackle, 5.2)
 	Map.blast(position, 2.5, 30)
-	for _ = 1, 10 do
+	require(script.Specials).patch(position, 8, 10, function()
 		smash(position, 8, 6 * (power or 1), Vector3.zero, 0, "fire")
-		task.wait(0.5)
-	end
+	end)
+	crackle:Destroy()
 end
 
 -- A tomato: harmless, humiliating. It bursts on the first thing it meets, everyone sees the red
@@ -3635,6 +3660,14 @@ weaponRemote.OnServerEvent:Connect(function(player, id, dir, from, aimed, swing)
 		bowCharge = math.clamp((now - drawAt) / 1.1, 0, 1)
 	end
 	ready[cooldownId] = now + weapon.cd - 0.03
+	if weapon.mag then -- a full drum fired: the reload (the client keeps the same count, useWeapon)
+		local shots = if now - (ready[id .. "At"] or 0) > weapon.reload - 0.2 then 1 else (ready[id .. "Shots"] or 0) + 1
+		ready[id .. "At"], ready[id .. "Shots"] = now, shots
+		if shots >= weapon.mag then
+			ready[cooldownId] = now + weapon.reload - 0.1
+			ready[id .. "Shots"] = 0
+		end
+	end
 	if id == "BoxingGloves" then
 		local state = boxingState[player]
 		local side = state.nextHand

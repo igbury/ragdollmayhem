@@ -50,6 +50,7 @@ local SPECS = {
 	Tank = { label = "Tank", wheel = "Tank_Wheel", fit = Vector3.new(11.5, 8, 21) }, -- built by server/Tank.luau
 	Bike = { label = "Bike", fit = Vector3.new(2.6, 4, 7.2) }, -- built by server/Bike.luau
 	Scooter = { label = "Scooter", fit = Vector3.new(2.4, 4.6, 4.8) }, -- server/Bike.luau too
+	Moto = { label = "Motorcycle", fit = Vector3.new(3, 4, 8) }, -- server/Bike.luau too (MonsterTruck, Chopper: modules of those names)
 }
 PoliceCar.KINDS = SPECS
 
@@ -545,6 +546,9 @@ function PoliceCar.spawn(cf: CFrame, owner: Player?, kind: string?): Model
 	model:SetAttribute("Driver", "")
 	local chassis, seat, door, exit = (spec.build or carBody)(model, spec, cf)
 	seatUp(model, chassis, seat, cf, spec.label, door, exit, spec.eject)
+	if spec.action then -- the prompt says "Fly", not "Drive"
+		((chassis:FindFirstChild("Door") :: Instance):FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt).ActionText = spec.action
+	end
 
 	CollectionService:AddTag(model, "Car")
 	model.Parent = workspace
@@ -582,7 +586,7 @@ function PoliceCar.fit(at: Vector3, look: Vector3, kind: string?): CFrame?
 end
 
 -- the shared pieces server/Tank.luau builds with
-PoliceCar.parts = { box = box, weld = weld, dress = dress, addPanels = addPanels, groups = groups, LOOSE_LIFE = LOOSE_LIFE }
+PoliceCar.parts = { box = box, weld = weld, dress = dress, addPanels = addPanels, driverGroup = driverGroup, groups = groups, LOOSE_LIFE = LOOSE_LIFE }
 PoliceCar.fling = nil :: ((Player, Vector3) -> ())? -- set by init.server: throws a player (they own their physics)
 
 -- Toolbox WORLD's clear: every car goes.

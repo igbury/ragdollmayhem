@@ -62,6 +62,9 @@ Progression.PRICE = {
 	Boilgun = 5000,
 	Sniper = 5500,
 	Flamethrower = 5500,
+	Extinguisher = 800,
+	Railgun = 6000,
+	GrenadeLauncher = 6000,
 	Minigun = 6000,
 	Rocket = 6000,
 	-- the serum syringes (server/Serums): utility toys, priced like the balloons; the zombie and the bomb
@@ -78,6 +81,9 @@ Progression.PRICE = {
 	-- the rides (client/Arsenal RIDES, server/Bike): bought like a weapon, then spawned from their card
 	Scooter = 500,
 	Bike = 900,
+	Moto = 2500,
+	MonsterTruck = 6000,
+	Chopper = 6000,
 }
 Progression.GROUP = { Frostgun = true } -- only for joining the group
 -- [weapon id] = kills (the Kills attribute, saved): the MEDIC tools that were free unlock by kill count, not cash
