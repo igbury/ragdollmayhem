@@ -3482,8 +3482,8 @@ RunService:BindToRenderStep("MoveCameraRestore", Enum.RenderPriority.Camera.Valu
 		mv.magnet(dt) -- easy touch controls: the view drifts onto a target near the crosshair (TouchControls)
 	end
 end)
-mv.flying = function(): boolean -- the helicopter's pilot: the mouse turns its sight (client/ChopperClient)
-	return require(script.ChopperClient).flying and not Menu.active
+mv.flying = function(): boolean -- the helicopter's pilot, the tank's driver: the mouse turns the sight (client/VehicleSight)
+	return (require(script.ChopperClient).flying or require(script.TankClient).driving) and not Menu.active
 end
 RunService:BindToRenderStep("MoveCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local free = mv.ctrlCursor or mv.freeCursor and not isFirstPerson() -- Ctrl anywhere, O in third person

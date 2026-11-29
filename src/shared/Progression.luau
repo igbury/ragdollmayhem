@@ -85,6 +85,7 @@ Progression.PRICE = {
 	Moto = 2500,
 	MonsterTruck = 6000,
 	Chopper = 6000,
+	Tank = 8000,
 }
 Progression.GROUP = { Frostgun = true } -- only for joining the group
 -- [weapon id] = kills (the Kills attribute, saved): the MEDIC tools that were free unlock by kill count, not cash

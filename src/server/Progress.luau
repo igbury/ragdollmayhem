@@ -66,6 +66,13 @@ local loaded = {} -- [player] = true once their saved counters are in (no save b
 local dirty = {} -- [player] = true: changed since the last save
 local receipts = {} -- [player] = the last cash-pack receipt ids paid (Progress.grantCash), saved
 
+-- The dev build saves apart ("Dev_"): live's load drops what live does not sell, and its next save would
+-- lose it for good. The first dev visit starts from the public save (load).
+local DEV = ReplicatedStorage.WhichBuild:GetAttribute("Build") == "Dev"
+local function key(player: Player): string
+	return (if DEV then "Dev_" else "") .. player.UserId
+end
+
 local function snapshot(player: Player)
 	local data = {}
 	for counter, attribute in Progression.ATTRIBUTE do
@@ -106,7 +113,7 @@ local function save(player: Player)
 	end
 	dirty[player] = nil
 	local data = snapshot(player)
-	local done, err = pcall(store.SetAsync, store, tostring(player.UserId), data)
+	local done, err = pcall(store.SetAsync, store, key(player), data)
 	if not done then
 		dirty[player] = true -- try again next round
 		warn("Progress: save failed for", player.Name, err)
@@ -166,7 +173,10 @@ local function load(player: Player)
 		watchDaily(player)
 		return
 	end
-	local done, data = pcall(store.GetAsync, store, tostring(player.UserId))
+	local done, data = pcall(store.GetAsync, store, key(player))
+	if done and data == nil and DEV then
+		done, data = pcall(store.GetAsync, store, tostring(player.UserId))
+	end
 	if not done then
 		warn("Progress: load failed for", player.Name, data) -- not marked loaded: this session never saves over it
 		player:SetAttribute("Tutorial", true)

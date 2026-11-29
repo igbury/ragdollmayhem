@@ -40,7 +40,7 @@ local TAB_OF = { ability = "premium", power = "premium" }
 -- RIDES: a card each; a click puts the vehicle down in front of you (server "spawn", server/Bike)
 local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" },
 	{ id = "Moto", name = "Motorcycle" }, { id = "MonsterTruck", name = "Monster Truck", ahead = 17 },
-	{ id = "Chopper", name = "Helicopter", ahead = 22 } }
+	{ id = "Chopper", name = "Helicopter", ahead = 22 }, { id = "Tank", name = "Tank", ahead = 24 } }
 -- the categories a game pass opens (shared/Shop key): their bookmark and their cards ask for the pass until it is owned
 local PASS_OF = { ability = "Anime", power = "Doomsday" }
 -- true when category `k` is locked: the pass purchase is prompted instead

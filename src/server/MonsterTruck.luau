@@ -54,6 +54,7 @@ workspace:CollisionGroupSetCollidable("TruckWheel", "CarBody", false)
 workspace:CollisionGroupSetCollidable("TruckBody", "TruckWheel", false)
 
 MonsterTruck.ram = nil :: ((Player?, Vector3, Vector3, number) -> ())? -- set by init.server
+MonsterTruck.ploughing = false
 
 local template: Model? = nil
 local function kit(): Model?
@@ -167,6 +168,33 @@ PoliceCar.KINDS.MonsterTruck = {
 
 -- Driven at speed: whatever is ahead of it goes flying, a wall there comes down.
 local around = OverlapParams.new()
+-- `car`, going `dir` at `speed`, breaks the nearest standing thing in the room it is about to take up (13.4 x 9.8,
+-- `lift` over its chassis), on its own line; how much broke. `reach`: from its middle, or `middle`, to the bumper.
+-- `AHEAD` seconds early: the driver's machine is that far ahead of ours, and has to see it go first
+function MonsterTruck.plough(car: Model, dir: Vector3, speed: number, reach: number, lift: number, middle: Vector3?): number
+	local chassis = car.PrimaryPart :: BasePart
+	local start = middle or chassis.Position
+	local length = reach + 2 + speed * AHEAD
+	around.FilterDescendantsInstances = { car, workspace:FindFirstChild("Dummies") or car }
+	local room = CFrame.lookAlong(start + dir * (length / 2), dir, chassis.CFrame.UpVector) * CFrame.new(0, lift, 0)
+	local nearest: number? = nil
+	for _, p in workspace:GetPartBoundsInBox(room, Vector3.new(13.4, 9.8, length), around) do
+		if p.Anchored and p.CanCollide then
+			local at, h = p.CFrame:PointToObjectSpace(start), p.Size / 2
+			local near = p.CFrame:PointToWorldSpace(Vector3.new(math.clamp(at.X, -h.X, h.X), math.clamp(at.Y, -h.Y, h.Y), math.clamp(at.Z, -h.Z, h.Z)))
+			nearest = math.min(nearest or math.huge, (near - start):Dot(dir))
+		end
+	end
+	if not nearest then
+		return 0
+	end
+	local at = start + dir * (math.max(nearest, 2) + 3) + chassis.CFrame.UpVector
+	MonsterTruck.ploughing = true -- (server/Tank: these do not hurt a tank)
+	local broken = Map.blast(at, BLAST_RADIUS, math.max(speed, 30), nil, true) -- structures only
+	MonsterTruck.ploughing = false
+	return broken
+end
+
 local rammed: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
 local stamina: { [Model]: number } = setmetatable({} :: any, { __mode = "k" }) -- the attribute is it in whole points
 local function setStamina(car: Model, to: number)
@@ -204,25 +232,9 @@ RunService.Heartbeat:Connect(function(dt)
 			local bumper = chassis.Position + dir * REACH
 			MonsterTruck.ram(Players:FindFirstChild(driver :: string) :: Player?, bumper - chassis.CFrame.UpVector * 2, dir, math.abs(speed))
 		end
-		-- the nearest standing thing in the room the truck is about to take up, broken on the truck's own line.
-		-- `AHEAD` seconds early: the driver's machine is that far ahead of ours, and has to see it go first
-		local length = REACH + 2 + math.abs(speed) * AHEAD
-		around.FilterDescendantsInstances = { car, workspace:FindFirstChild("Dummies") or car }
-		local room = CFrame.lookAlong(chassis.Position + dir * (length / 2), dir, chassis.CFrame.UpVector) * CFrame.new(0, 1.3, 0)
-		local nearest: number? = nil
-		for _, p in workspace:GetPartBoundsInBox(room, Vector3.new(13.4, 9.8, length), around) do
-			if p.Anchored and p.CanCollide then
-				local at, h = p.CFrame:PointToObjectSpace(chassis.Position), p.Size / 2
-				local near = p.CFrame:PointToWorldSpace(Vector3.new(math.clamp(at.X, -h.X, h.X), math.clamp(at.Y, -h.Y, h.Y), math.clamp(at.Z, -h.Z, h.Z)))
-				nearest = math.min(nearest or math.huge, (near - chassis.Position):Dot(dir))
-			end
-		end
-		if nearest then
-			local at = chassis.Position + dir * (math.max(nearest, 2) + 3) + chassis.CFrame.UpVector
-			local broken = Map.blast(at, BLAST_RADIUS, math.max(math.abs(speed), 30), nil, true) -- structures only
-			if broken > 0 then
-				setStamina(car :: Model, (stamina[car :: Model] or STAMINA) - math.min(broken * PIECE_COST, BLAST_COST))
-			end
+		local broken = MonsterTruck.plough(car :: Model, dir, math.abs(speed), REACH, 1.3)
+		if broken > 0 then
+			setStamina(car :: Model, (stamina[car :: Model] or STAMINA) - math.min(broken * PIECE_COST, BLAST_COST))
 		end
 	end
 end)

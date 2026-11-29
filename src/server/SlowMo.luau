@@ -9,6 +9,9 @@
 -- gravity and joint friction times k^2. Every collision and joint then plays out the same, only slower.
 -- What a script adds to a body in between (blows, blasts, throws) is seen as the change in velocity
 -- from the end of one physics step to the start of the next, and is slowed as it goes in.
+-- What the world adds in real time (a player walking into it, the solver pushing overlapping limbs apart)
+-- is slowed just after the step (tame). A dummy on its feet is the humanoid's: it walks slowly, but falls,
+-- jumps and moves its limbs in real time, and enters slow motion as it goes limp.
 -- A body a player holds moves with their hand at full speed; one they let go of is simulated by their
 -- client, which slows the throw itself (client/SlowMo).
 local CollectionService = game:GetService("CollectionService")
@@ -26,10 +29,12 @@ local TIMERS = { "wakeAt", "risingUntil", "nextWander", "nextTalk", "nextTwitch"
 	"nextSwing", "nextReact", "scaredUntil", "goalUntil", "steerAt", "sideUntil", "drawAt", "nextCope", "nextBeg", "nextMoan", "nextHelpLook" }
 local BRAIN_TIMERS = { "swingAt", "busyUntil", "nextJump", "pathAt", "pathUntil", "nextTaunt", "nextDodge" }
 local JERK = 0.3 -- studs/s a script has to change a part's speed by to count (resting bodies are left asleep)
+local PUSH = 12 -- studs/s the world can add to a limp body at most: under what hurts it (Impact.SPEED), however deep they overlapped
+local REACH = 10 -- studs: how near a faster body has to be to have hit this one
 
 type Body = {
 	parts: { BasePart }, last: { [BasePart]: Vector3 }, spin: { [BasePart]: Vector3 },
-	inside: boolean, limp: boolean?, light: boolean?, tracks: { [AnimationTrack]: { number } },
+	inside: boolean, cap: number, limp: boolean?, light: boolean?, tracks: { [AnimationTrack]: { number } },
 }
 local dummies: { [Model]: any } = {}
 local gibs: Instance
@@ -51,19 +56,26 @@ local function newForce(part: BasePart): VectorForce
 	return force
 end
 
--- gravity on this part's assembly, down to k^2 of it. `dt`: a force made this step only pulls from the next
--- one on, so a part of ours gets this step's share as speed (or the first frame eats a slow body's throw).
-local function lift(part: BasePart, dt: number?)
+-- Gravity on this part's assembly, down to k^2 of it. Again before every step: at a slow k the pull left is
+-- a hundredth of gravity, so a mass that changed (a cast welds two parts into one, gear drops, a serum)
+-- or a force left on a part that is no longer an assembly's root would send the body into the sky.
+-- (A force made in PreSimulation pulls from that very step: measured, nothing to make up for.)
+local function lift(part: BasePart)
+	if part.Anchored then
+		return -- its mass reads as infinite
+	end
 	local force = forces[part]
+	if part.AssemblyRootPart ~= part then
+		if force then
+			force.Force = Vector3.zero
+		end
+		return
+	end
 	if not force then
 		force = newForce(part)
 		forces[part] = force
 	end
-	local up = Vector3.yAxis * workspace.Gravity * (1 - SlowMo.scale ^ 2)
-	force.Force = up * part.AssemblyMass
-	if dt then
-		part.AssemblyLinearVelocity += up * dt
-	end
+	force.Force = Vector3.yAxis * workspace.Gravity * (1 - SlowMo.scale ^ 2) * part.AssemblyMass
 end
 
 local function slacken(c: any)
@@ -89,7 +101,7 @@ local function bodyOf(model: Model): Body
 	if found then
 		return found
 	end
-	local b: Body = { parts = {}, last = {}, spin = {}, inside = false, tracks = {} }
+	local b: Body = { parts = {}, last = {}, spin = {}, inside = false, cap = 0, tracks = {} }
 	for _, p in model:GetChildren() do
 		if p:IsA("BasePart") then
 			table.insert(b.parts, p)
@@ -99,8 +111,28 @@ local function bodyOf(model: Model): Body
 	return b
 end
 
+-- how fast the fastest point of a part can be going
+local function tipSpeed(p: BasePart): number
+	return p.AssemblyLinearVelocity.Magnitude + p.AssemblyAngularVelocity.Magnitude * p.Size.Magnitude * 0.5
+end
+
+-- the speed of time this body is at, and its speeds as the last step left them (impacts): a blow a script
+-- has landed since is not slowed yet, and would read as 1 / k of itself
+function SlowMo.of(model: Model): (number, { [BasePart]: Vector3 }?)
+	local b = bodies[model]
+	if b and b.inside then
+		return SlowMo.scale, b.last
+	end
+	return 1, nil
+end
+
+-- ours to slow: not in a player's hand or on their client, not anchored by TIME STOP, not on a bike
+local function free(d: any): boolean
+	return not (d.heldBy or d.looseOwner or d.frozen or d.riding)
+end
+
 -- a limp body gets its gravity and joints once it moves: one lying still needs none of it
-local function lighten(model: Model, d: any, b: Body, dt: number)
+local function lighten(model: Model, d: any, b: Body)
 	local limp = model:GetAttribute("Ragdolled") == true
 	if limp ~= b.limp then
 		b.limp = limp
@@ -110,87 +142,147 @@ local function lighten(model: Model, d: any, b: Body, dt: number)
 			end
 		end
 	end
-	if not limp or b.light then
+	if not limp then
 		return
 	end
-	local torso = model:FindFirstChild("UpperTorso") :: BasePart?
-	if d.heldBy or d.looseOwner or (torso and torso.AssemblyLinearVelocity.Magnitude > JERK) then
-		b.light = true
-		for _, p in b.parts do
-			if p.Parent == model and p.AssemblyRootPart == p then
-				lift(p, if d.heldBy or d.looseOwner or p.Anchored then nil else dt)
-			end
+	if not b.light then
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		if not (d.heldBy or d.looseOwner or (torso and torso.AssemblyLinearVelocity.Magnitude > JERK)) then
+			return
 		end
+		b.light = true
 		for _, c in model:GetDescendants() do
 			if c:IsA("Constraint") then
 				slacken(c)
 			end
 		end
 	end
+	for _, p in b.parts do
+		if p.Parent == model then
+			lift(p)
+		end
+	end
 end
 
-local function enter(p: Instance, dt: number) -- a limb or a piece of rubble
+local function enter(p: Instance) -- a limb or a piece of rubble
 	if p:IsA("BasePart") and not loose[p] and p.AssemblyRootPart == p and not p.Anchored
 		and p.AssemblyLinearVelocity.Magnitude > 1 and ours(p) then
 		loose[p] = true
 		spedBy(p, SlowMo.scale)
-		lift(p, dt)
+		for _, q in p:GetConnectedParts(true) do -- cut off in one piece: one force for all of it
+			if q ~= p and forces[q] then
+				forces[q].Force = Vector3.zero
+			end
+		end
+		lift(p)
+		forces[p].Enabled = true
 	end
 end
 
-local function before(dt: number) -- just before each physics step
+local function before() -- just before each physics step
 	local k = SlowMo.scale
 	for model, d in dummies do
 		local b = bodyOf(model)
-		if d.heldBy or d.frozen or d.riding then
+		local limp = model:GetAttribute("Ragdolled") == true
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not free(d) then
+			b.inside = d.looseOwner ~= nil and limp -- its thrower's client slowed it already
+		elseif not limp then -- on its feet: only a shove a script gives it is slowed
+			local was = root and not b.inside and b.last[root]
+			if root and was and (root.AssemblyLinearVelocity - was).Magnitude > JERK then
+				root.AssemblyLinearVelocity = was + (root.AssemblyLinearVelocity - was) * k
+			end
 			b.inside = false
-			lighten(model, d, b, dt)
-			continue
-		elseif d.looseOwner then
-			b.inside = true -- its thrower's client slowed it already
-			lighten(model, d, b, dt)
-			continue
-		end
-		for _, p in b.parts do
-			if p.Parent ~= model or p.AssemblyRootPart ~= p or p.Anchored then
-				continue
+		else
+			-- gone limp: what it walked at was slow already, the rest (its fall, its limbs, the blow) was not
+			local walk = (root and not b.inside and b.last[root] or Vector3.zero) * Vector3.new(1, 0, 1)
+			walk = if walk.Magnitude > 0.01 then walk.Unit * math.min(walk.Magnitude, d.humanoid.WalkSpeed) else Vector3.zero
+			local top, changed = 0, not b.inside
+			for _, p in b.parts do
+				if p.Parent ~= model or p.AssemblyRootPart ~= p or p.Anchored then
+					continue
+				end
+				local was, v, w = b.last[p], p.AssemblyLinearVelocity, p.AssemblyAngularVelocity
+				if not b.inside then
+					if v.Magnitude > JERK then
+						p.AssemblyLinearVelocity = walk + (v - walk) * k
+						p.AssemblyAngularVelocity = w * k
+					end
+				elseif was then
+					if (v - was).Magnitude > JERK then
+						p.AssemblyLinearVelocity = was + (v - was) * k
+						changed = true
+					end
+					local spun = b.spin[p]
+					if (w - spun).Magnitude > JERK then
+						p.AssemblyAngularVelocity = spun + (w - spun) * k
+						changed = true
+					end
+				else
+					changed = true -- back from the client that simulated it
+				end
+				top = math.max(top, tipSpeed(p))
 			end
-			local was, v, w = b.last[p], p.AssemblyLinearVelocity, p.AssemblyAngularVelocity
-			if not b.inside then
-				if v.Magnitude > JERK then
-					spedBy(p, k)
-				end
-			elseif was then
-				if (v - was).Magnitude > JERK then
-					p.AssemblyLinearVelocity = was + (v - was) * k
-				end
-				local spun = b.spin[p]
-				if (w - spun).Magnitude > JERK then
-					p.AssemblyAngularVelocity = spun + (w - spun) * k
-				end
+			if changed then
+				b.cap = math.max(b.cap, top)
 			end
+			b.inside = true
 		end
-		b.inside = true
-		lighten(model, d, b, dt)
+		lighten(model, d, b)
 	end
 	for _, p in rubble do
-		enter(p, dt)
+		enter(p)
 	end
 	for _, gib in gibs:GetChildren() do
 		for _, p in gib:GetChildren() do
-			enter(p, dt)
+			enter(p)
 		end
 	end
 end
 
-local function after() -- just after it: what the next change is measured from
+-- The fastest a body could have come out of this step (`cap`): what it was going at, a step of slow
+-- gravity and whatever slow body hit it. Faster than that, something in real time pushed it: that part of
+-- its speed goes in at k, and only a slow gravity's worth of it a step adds up.
+local function tame(b: Body, model: Model, dt: number)
+	local k = SlowMo.scale
+	local cap, top, asked = b.cap + workspace.Gravity * k ^ 2 * dt, 0, false
+	for _, p in b.parts do
+		if p.Parent ~= model or p.AssemblyRootPart ~= p or p.Anchored then
+			continue
+		end
+		local tip = tipSpeed(p)
+		if tip > cap + JERK and not asked then
+			asked = true
+			for other, o in bodies do
+				local torso = o ~= b and o.inside and o.cap > cap and other:FindFirstChild("UpperTorso") :: BasePart?
+				if torso and (torso.Position - p.Position).Magnitude < REACH then
+					cap = o.cap
+				end
+			end
+		end
+		if tip > cap + JERK then
+			spedBy(p, (cap + math.min(tip - cap, PUSH) * k) / tip)
+		end
+		top = math.max(top, math.min(tip, cap))
+	end
+	b.cap = top
+end
+
+local function after(dt: number) -- just after it: what the next change is measured from
 	for model, b in bodies do
 		local d = dummies[model]
 		if not d then
 			bodies[model] = nil
-		elseif not b.inside or d.heldBy or d.looseOwner or d.frozen or d.riding then
+		elseif not free(d) then
 			table.clear(b.last)
+		elseif not b.inside then
+			table.clear(b.last)
+			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				b.last[root] = root.AssemblyLinearVelocity
+			end
 		else
+			tame(b, model, dt)
 			for _, p in b.parts do
 				b.last[p], b.spin[p] = p.AssemblyLinearVelocity, p.AssemblyAngularVelocity
 			end
@@ -339,9 +431,11 @@ local function set(scale: number)
 	end
 	for model, b in bodies do
 		local d = dummies[model]
-		if d and b.inside and not (d.heldBy or d.looseOwner or d.frozen or d.riding) then
+		if d and b.inside and free(d) then
+			b.cap *= scale / was
 			for _, p in b.parts do
-				if p.Parent == model and p.AssemblyRootPart == p and not p.Anchored and p.AssemblyLinearVelocity.Magnitude > 0.05 then
+				-- as fast as counts on the way in: what a resting body trembles at is no speed to multiply
+				if p.Parent == model and p.AssemblyRootPart == p and not p.Anchored and p.AssemblyLinearVelocity.Magnitude > JERK then
 					spedBy(p, scale / was)
 					b.last[p], b.spin[p] = p.AssemblyLinearVelocity, p.AssemblyAngularVelocity
 				end
@@ -358,7 +452,7 @@ local function set(scale: number)
 		slacken(c) -- back to all of it at 1
 	end
 	if scale < 1 then
-		for p in forces do
+		for p in loose do
 			if p.Parent then
 				lift(p)
 			end

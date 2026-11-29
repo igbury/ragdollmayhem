@@ -2,6 +2,7 @@
 -- cubes (pillars, trees, walls, towers, arches, crates, rocks); a hit knocks out only the bricks it reaches.
 -- Broken floor cubes are hidden (not destroyed) and come back after REGEN seconds. Everything above the
 -- bedrock breaks: the grass rim round the arena is floor tiles too, and the landmarks on it are structures.
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local PhysicsService = game:GetService("PhysicsService")
 local TweenService = game:GetService("TweenService")
@@ -606,6 +607,25 @@ local function arenaSkin(kind: string, piece: string, fallback: string, paint: C
 end
 Map.arenaSkin = arenaSkin
 
+-- The room a whole structure takes ("Room", "RoomSize"), and waiting until no vehicle stands in it: one coming back
+-- round a parked tank threw it on the roof.
+local function roomOf(model: Model, origin: CFrame, pieces: { BasePart })
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, p in pieces do
+		local at = origin:PointToObjectSpace(p.Position)
+		lo, hi = lo:Min(at - p.Size / 2), hi:Max(at + p.Size / 2)
+	end
+	model:SetAttribute("Room", origin * CFrame.new((lo + hi) / 2))
+	model:SetAttribute("RoomSize", (hi - lo - Vector3.one):Max(Vector3.one)) -- what only touches it does not count
+end
+local cars = OverlapParams.new()
+cars.FilterType = Enum.RaycastFilterType.Include
+local function vehicleIn(model: Model): boolean
+	cars.FilterDescendantsInstances = CollectionService:GetTagged("Car")
+	local at = model:GetAttribute("Room") :: CFrame?
+	return at ~= nil and #workspace:GetPartBoundsInBox(at, model:GetAttribute("RoomSize") :: Vector3, cars) > 0
+end
+
 local function buildSkin(kind: string, origin: CFrame, skin, kit: Instance, Voxels)
 	local model = Instance.new("Model")
 	model.Name = kind
@@ -634,6 +654,13 @@ local function buildSkin(kind: string, origin: CFrame, skin, kit: Instance, Voxe
 	model:SetAttribute("Origin", origin)
 	model:SetAttribute("Total", total)
 	model:SetAttribute("Skinned", true)
+	local boxes = {}
+	for _, p in model:GetChildren() do
+		if p.Name == "SkinBox" then
+			table.insert(boxes, p)
+		end
+	end
+	roomOf(model, origin, boxes)
 	model.Parent = folder
 end
 
@@ -726,6 +753,7 @@ local function buildStructure(kind: string, origin: CFrame, layered: boolean?, k
 	model:SetAttribute("Origin", origin)
 	model:SetAttribute("Total", bulk(bricks))
 	link(bricks, origin)
+	roomOf(model, origin, bricks)
 	model.Parent = folder
 	if not layered then
 		for _, cube in bricks do
@@ -824,6 +852,9 @@ local function damaged(model: Model)
 		end
 	end
 	later(REGEN, function()
+		while vehicleIn(model) do
+			task.wait(1)
+		end
 		model:Destroy()
 		if model:GetAttribute("Origin") then
 			buildStructure(model.Name, model:GetAttribute("Origin"), true)
@@ -897,7 +928,7 @@ local function idleCheck(model: Model, stamp: number)
 	if lastHit[model] ~= stamp or model.Parent ~= folder or not model:GetAttribute("Origin") then
 		return -- hit again since, or fell down whole (it rebuilds on its own)
 	end
-	if model:GetAttribute("Rebuilding") or Map.holds > 0 then -- a disaster on: mend after it
+	if model:GetAttribute("Rebuilding") or Map.holds > 0 or vehicleIn(model) then -- a disaster on: mend after it
 		task.delay(1, idleCheck, model, stamp)
 		return
 	end

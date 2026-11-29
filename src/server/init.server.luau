@@ -27,7 +27,7 @@ local ShopServer = require(script.Shop)
 local Tutorial = require(script.Tutorial)
 local Outfits = require(script.Outfits)
 local PoliceCar = require(script.PoliceCar)
-require(script.Tank) -- adds the tank to PoliceCar.KINDS (its hooks are set below, by explode)
+require(script.Tank) -- the tank, also on (its hooks are set below, by explode)
 require(script.MonsterTruck) -- the monster truck, also on (its ram is set below)
 require(script.Chopper) -- the helicopter, also on (its hooks are set below)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
@@ -128,9 +128,9 @@ moveRemote.OnServerEvent:Connect(function(player, kind, name)
 end)
 
 local CITY_ENABLED = false -- City Square is in development: not built, not in the menu. Flip to test it.
-local VEHICLES_ENABLED = false -- the police car, sport car and tank: off for now (no Toolbox entry, no preview, no spawn). Flip with client/Toolbox CHARACTERS
+local VEHICLES_ENABLED = false -- the police car and the sport car: off for now (no Toolbox entry, no preview, no spawn). Flip with client/Toolbox CHARACTERS
 if not VEHICLES_ENABLED then
-	PoliceCar.KINDS.PoliceCar, PoliceCar.KINDS.SportCar, PoliceCar.KINDS.Tank = nil, nil, nil
+	PoliceCar.KINDS.PoliceCar, PoliceCar.KINDS.SportCar = nil, nil
 end
 local PORT_ENABLED = true -- the Port (Port.luau) is new: false hides it again (and leave it out of client/Menu.luau MAPS)
 local SPAWNS = { ARENA = CFrame.new(0, 5, 0), FACTORY = Factory.SPAWN, ["CITY SQUARE"] = CITY_ENABLED and City.SPAWN or nil, PORT = PORT_ENABLED and Port.SPAWN or nil }
@@ -3265,7 +3265,7 @@ local function explode(position: Vector3, sound: string, scale: number?, power: 
 	smash(position, 13 * s, 45 * s * (power or 1), Vector3.zero, 80 * math.sqrt(s), "blast")
 end
 
-do -- the tank (server/Tank): its shells blow up like a big rocket, it bowls dummies over, a wreck throws its driver
+do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket, it bowls dummies over
 	local Tank = require(script.Tank)
 	Tank.explode = explode
 	function Tank.act(player: Player?)
@@ -3274,7 +3274,7 @@ do -- the tank (server/Tank): its shells blow up like a big rocket, it bowls dum
 	function Tank.ram(player: Player?, position: Vector3, dir: Vector3, speed: number)
 		task.spawn(function()
 			Wanted.act(player, "Tank") -- whatever this does to a dummy is on the driver
-			smash(position, 5.5, speed * 0.6, dir * speed * 1.6 + UP * 30, 15)
+			smash(position, 7, speed * 0.8, dir * speed * 1.4 + UP * 30, 15)
 		end)
 	end
 	require(script.MonsterTruck).ram = function(player: Player?, position: Vector3, dir: Vector3, speed: number)
@@ -5056,7 +5056,8 @@ function landImpact(d, part: BasePart, dir: Vector3, lost: number, skip: Player?
 end
 
 local function impacts(d, dt: number)
-	local landed = Impact.step(d.impactState, d.model, dt, Sandbox.time.scale)
+	local k, speeds = Sandbox.time.of(d.model) -- (`dt` comes in slow time)
+	local landed = Impact.step(d.impactState, d.model, dt / Sandbox.time.scale * k, k, speeds)
 	if landed then
 		landImpact(d, landed.part, landed.dir, landed.lost)
 	end

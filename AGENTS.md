@@ -37,7 +37,7 @@ For gameplay changes, also use `roblox-playtesting`. For changes to effects or r
 
 ## Public build and dev build
 
-- All work goes into `src/`. It runs only in Studio. Players get `live/`, a frozen copy of the code (`src/WhichBuild.luau` picks; the place holds both). Publishing the place releases nothing from `src/`.
+- All work goes into `src/`. It runs only in Studio and, after a publish, for nxmv3 (`TESTER` in `src/WhichBuild.luau`): joining the public game sends them alone to a reserved server that runs `src/`. Everyone else gets `live/`, a frozen copy of the code (`src/WhichBuild.luau` picks; the place holds both). Publishing the place releases nothing from `src/` to them. Code there must therefore work outside Studio too (uploaded clips in `AnimIds`). Its saves are separate (`Dev_` keys, `server/Progress`). Check: `python tools/test_whichbuild.py`.
 - Never edit `live/` by hand. `python tools/promote.py` (or `promote.py <commit>`) copies `src/` there. Run it only when the user asks to release the changes to the public; a commit, push or publish request is not that.
 - Before a publish: `python tools/promote.py --check`.
 - A new `*.server.luau` / `*.client.luau` entry script needs the same guard line as the two `init` scripts. Server and client code reach `Shared` through `ReplicatedStorage.Shared` or `ReplicatedStorage:WaitForChild("Shared")`, the forms promote rewrites.
