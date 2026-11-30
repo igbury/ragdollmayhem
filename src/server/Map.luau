@@ -383,6 +383,27 @@ local function pair(a: BasePart, b: BasePart, d: Vector3)
 	end
 end
 
+-- A brick that is gone has to be taken out by hand: weak keys do not help, as each brick is also in its
+-- neighbours' lists, and Luau never collects such a ring (every brick ever broken stayed in memory).
+local function unlink(brick: BasePart)
+	for _, n in neighbours[brick] or {} do
+		local list = neighbours[n]
+		local i = list and table.find(list, brick)
+		if i then
+			table.remove(list, i)
+		end
+	end
+	neighbours[brick] = nil
+end
+
+-- The whole structure goes.
+local function discard(model: Model)
+	for _, b in model:GetChildren() do
+		neighbours[b] = nil -- they only touch each other
+	end
+	model:Destroy()
+end
+
 local function link(bricks: { BasePart }, origin: CFrame)
 	local at, cellSize = {}, 0
 	for i, b in bricks do
@@ -558,6 +579,7 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 					end
 				end
 			end
+			unlink(whole)
 			whole:Destroy()
 		end
 	end
@@ -825,6 +847,7 @@ Map.broken = 0 -- bricks knocked out since the server started (server/Disasters 
 local function knock(cube: BasePart, from: Vector3, power: number)
 	Map.broken += 1
 	local offset = cube.Position - from
+	unlink(cube)
 	cube.Parent = workspace -- out of the structure (and out of later blasts)
 	cube.CollisionGroup = "Debris"
 	cube.Anchored = false
@@ -855,7 +878,7 @@ local function damaged(model: Model)
 		while vehicleIn(model) do
 			task.wait(1)
 		end
-		model:Destroy()
+		discard(model)
 		if model:GetAttribute("Origin") then
 			buildStructure(model.Name, model:GetAttribute("Origin"), true)
 		end
@@ -919,7 +942,7 @@ local function repair(model: Model)
 		end
 	end
 	buildStructure(model.Name, origin, true, keep)
-	model:Destroy() -- same frame as the new one appears: the bricks that stayed never blink
+	discard(model) -- same frame as the new one appears: the bricks that stayed never blink
 end
 
 -- Each hit restarts the structure's clock; IDLE_REPAIR after the last one it mends itself.

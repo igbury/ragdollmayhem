@@ -58,6 +58,7 @@ local DISARM_LINES = { "Hey! That was mine!", "My weapon!", "Ow, my hand!", "Giv
 local BURN = 6 -- s a dummy burns once alight; every new flame on it starts the count again
 local BURN_TICK, BURN_DAMAGE = 0.5, 2.5
 local SPREAD_REACH, SPREAD_CHANCE = 4.5, 0.3 -- a burning body catches a neighbour this close, per tick
+local BURNT_OUT = 20 -- s after it burned that a neighbour cannot set it alight again (else a crowd keeps itself burning)
 local BOIL_TICKS, BOIL_TICK = 10, 0.3 -- one blast boils for 3 s
 local BOIL_BLOOD = 8 -- blood (of 100) boiled off per tick: one blast leaves it pale, two boil it dry
 local BOIL_DEAD = 10 -- blood left at which it dies of it
@@ -156,7 +157,8 @@ function Specials.alight(d)
 			if t then
 				for model, other in K.dummies do
 					local ot = other ~= d and model:FindFirstChild("UpperTorso") :: BasePart?
-					if ot and not (other.burningUntil and other.burningUntil > os.clock())
+					if ot and other.state ~= "Dead" and not (other.burningUntil and other.burningUntil > os.clock())
+						and os.clock() >= (other.burntOut or 0)
 						and (ot.Position - t.Position).Magnitude < SPREAD_REACH and math.random() < SPREAD_CHANCE then
 						Specials.alight(other)
 					end
@@ -164,6 +166,7 @@ function Specials.alight(d)
 			end
 		end
 		d.burningUntil = nil
+		d.burntOut = os.clock() + BURNT_OUT
 		if crackle then
 			crackle:Destroy()
 		end

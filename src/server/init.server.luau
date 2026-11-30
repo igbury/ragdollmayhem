@@ -1133,8 +1133,19 @@ local PhysicsService = game:GetService("PhysicsService")
 PhysicsService:RegisterCollisionGroup("Players")
 PhysicsService:RegisterCollisionGroup("Held")
 PhysicsService:CollisionGroupSetCollidable("Held", "Players", false)
+-- A pile of bodies that all touch never goes to sleep, and the physics of it slowed the whole game: the
+-- dead ("Corpse") lie through each other. "Default" for a dead dummy means this group.
+PhysicsService:RegisterCollisionGroup("Corpse")
+PhysicsService:CollisionGroupSetCollidable("Corpse", "Corpse", false)
+if PhysicsService:IsCollisionGroupRegistered("CarDriver") then -- a driver meets no body, dead or alive (PoliceCar)
+	PhysicsService:CollisionGroupSetCollidable("CarDriver", "Corpse", false)
+end
 local UNHELD_AFTER = 0.6
 local function setGroup(model: Instance, group: string)
+	local d = dummies[model]
+	if group == "Default" and d and d.state == "Dead" then
+		group = "Corpse"
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CollisionGroup = group
@@ -1246,6 +1257,7 @@ local function revive(d)
 	end
 	Ragdoll.set(d.model, false)
 	setState(d, "Awake")
+	setGroup(d.model, "Default") -- no corpse any more
 	syncAttributes(d)
 end
 
@@ -1362,7 +1374,7 @@ local BLAME_FOR = 300 -- seconds a player answers for a death they set going (sh
 -- killed it (else the nearest player), where they are not looking. The bodies stay where they fell;
 -- only past MAX_BODIES do the oldest go (bodies do not count toward MAX_DUMMIES, the living, see
 -- trimDummies). The tutorial's dummies are its own business (server/Tutorial). `run` is below, by trimDummies.
-local RESPAWN: any = { MAX_BODIES = 45, BEHIND = { 30, 22, 14 } }
+local RESPAWN: any = { MAX_BODIES = 20, BEHIND = { 30, 22, 14 } }
 
 -- Who did what is happening to `d` now: whoever's action this thread is running (Wanted.act: their
 -- attack, their rocket, their grenade's fuse, their molotov's fire, their arrow; false for a soldier's
@@ -1400,6 +1412,9 @@ local function kill(d, cause: string)
 	d.cause = cause
 	d.deadSynced = false -- one last HUD update (the Heartbeat), then it rests
 	knockDown(d, math.huge, "Dead")
+	if not d.dragging and not d.gravgun then -- (let go of, it gets there by itself: release)
+		setGroup(d.model, "Default")
+	end
 end
 
 -- Poses -------------------------------------------------------------------------
