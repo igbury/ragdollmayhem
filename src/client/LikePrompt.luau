@@ -151,6 +151,7 @@ local function check(played: number, have: number)
 			task.delay(1, function() -- after the buy's own pop, and never over the tutorial's lines
 				while player:GetAttribute("Tutorial") ~= false do
 					player:GetAttributeChangedSignal("Tutorial"):Wait()
+					task.wait(5) -- its closing line (client/TutorialHud) has the card's spot for 4 s
 				end
 				ask.run()
 			end)
