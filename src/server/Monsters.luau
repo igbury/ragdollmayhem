@@ -490,7 +490,7 @@ end
 -- No dummy left: a random spot on the arena ground, never in another boss's pit.
 local function wanderGoal(d)
 	for _ = 1, 6 do
-		local spot = Vector3.new(math.random(-240, 240), 0, math.random(-240, 240))
+		local spot = Vector3.new(math.random(-400, 240), 0, math.random(-240, 240))
 		local y = groundAt(spot + Vector3.yAxis * 30, 0)
 		local pit = false
 		for kind, frame in LAIRS do

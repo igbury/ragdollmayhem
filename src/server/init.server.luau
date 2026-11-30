@@ -29,6 +29,7 @@ local Outfits = require(script.Outfits)
 local PoliceCar = require(script.PoliceCar)
 require(script.Tank) -- the tank, also on (its hooks are set below, by explode)
 require(script.MonsterTruck) -- the monster truck, also on (its ram is set below)
+require(script.RedCoupe) -- the sports car, also on (its ram is set below)
 require(script.Chopper) -- the helicopter, also on (its hooks are set below)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
 
@@ -2790,15 +2791,16 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		return
 	end
 	local plus = not Shop.locked(player, "SandboxPlus") -- SANDBOX + (shared/Shop): every kind, higher caps
-	if action == "spawn" and PoliceCar.KINDS[extra] and PoliceCar.KINDS[extra].pad then -- aircraft: the helipad's middle only
+	local ride = PoliceCar.KINDS[extra]
+	if action == "spawn" and ride and ride.pad and (ride.padOnly or player:GetAttribute("Map") == "ARENA") then -- at its place on the map
 		if Progress.has(player, extra) then
-			local spot, why = PoliceCar.padSpot(player, extra)
+			local spot, note = PoliceCar.padSpot(player, extra)
 			if spot then
 				PoliceCar.spawn(spot, player, extra)
 			end
-			fxRemote:FireClient(player, "Notice", nil, why or `{PoliceCar.KINDS[extra].label} is waiting on the helipad.`)
+			fxRemote:FireClient(player, "Notice", nil, note)
 		end
-	elseif action == "spawn" and PoliceCar.KINDS[extra] then
+	elseif action == "spawn" and ride then
 		if not (Progress.has(player, extra) and finite(arg) and (arg - head.Position).Magnitude < 200) then
 			return -- a ride not bought yet (Progression.PRICE), or out of reach
 		end
@@ -3281,6 +3283,12 @@ do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket
 		task.spawn(function()
 			Wanted.act(player, "MonsterTruck")
 			smash(position, 6.5, speed * 0.7, dir * speed * 1.3 + UP * 30, 15)
+		end)
+	end
+	require(script.RedCoupe).ram = function(player: Player?, position: Vector3, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "RedCoupe")
+			smash(position, 5, speed * 0.6, dir * speed * 1.2 + UP * 35, 12)
 		end)
 	end
 	require(script.Chopper).explode = function(position: Vector3, player: Player?)

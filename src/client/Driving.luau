@@ -2,13 +2,14 @@
 -- Driving the cars (server/PoliceCar). While the local player sits in a DriveSeat: W/S (or the stick,
 -- or touch) drive the rear wheels, A/D turn the front ones, the camera sits behind the car, Space gets
 -- out. The monster truck (a car with "Stamina", server/MonsterTruck) keeps its speed through what it smashes,
--- and stands still while it is "Stalled". Every car with a siren and a driver flashes its light bar. Runs itself when required.
+-- and stands still while it is "Stalled". A "Smooth" car (server/RedCoupe) moves as client/SmoothDrive says. Every car with a siren and a driver flashes its light bar. Runs itself when required.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Sfx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sfx"))
 local SlowTime = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SlowTime"))
+local SmoothDrive = require(script.Parent:WaitForChild("SmoothDrive"))
 local VehicleBar = require(script.Parent:WaitForChild("VehicleBar"))
 
 local player = Players.LocalPlayer
@@ -81,6 +82,7 @@ end
 local driving: RBXScriptConnection? = nil
 local saved: { any }? = nil
 local gui: ScreenGui? = nil
+local park: (() -> ())? = nil
 
 -- the truck's stamina, as the helicopter's Hp
 local function staminaHud(): (number, boolean) -> ()
@@ -110,6 +112,10 @@ local function stop()
 		player.CameraMode, player.CameraMinZoomDistance, player.CameraMaxZoomDistance = table.unpack(saved)
 		saved = nil
 	end
+	if park then
+		park()
+		park = nil
+	end
 	if gui then
 		gui:Destroy()
 		gui = nil
@@ -134,6 +140,10 @@ local function onSeat(part: BasePart?)
 	local groundRay = (car:GetAttribute("GroundRay") :: number?) or GROUND_RAY
 	local tipped = 0
 	local list = joints(car)
+	local glide: ((number, boolean) -> ())? = nil
+	if car:GetAttribute("Smooth") then
+		glide, park = SmoothDrive.start(car, seat, chassis, list)
+	end
 	local show = if car:GetAttribute("Stamina") then staminaHud() else nil
 	local pace, stuck = 0, 0 -- the truck: the speed it keeps (along its nose, signed), how long it has been held up
 	local function keepPace(throttle: number, dt: number)
@@ -157,7 +167,7 @@ local function onSeat(part: BasePart?)
 	driving = RunService.Heartbeat:Connect(SlowTime.drive(car, function(dt)
 		local stalled = car:GetAttribute("Stalled") == true
 		local throttle = if stalled then 0 else seat.ThrottleFloat
-		if seat.Parent then
+		if seat.Parent and not glide then
 			apply(car, seat, throttle, seat.SteerFloat, dt, list)
 		end
 		if show then
@@ -171,7 +181,10 @@ local function onSeat(part: BasePart?)
 		-- grip: on its wheels on the ground, the slide sideways dies out, speed presses it down and
 		-- the body stops rocking side to side (we own its physics, so we may push it)
 		local cf = chassis.CFrame
-		if cf.UpVector.Y > 0.7 and workspace:Raycast(chassis.Position, -cf.UpVector * groundRay, ray) then
+		local grounded = cf.UpVector.Y > 0.7 and workspace:Raycast(chassis.Position, -cf.UpVector * groundRay, ray) ~= nil
+		if glide then
+			glide(dt, grounded)
+		elseif grounded then
 			local v = chassis.AssemblyLinearVelocity
 			local side = cf.RightVector:Dot(v)
 			v -= cf.RightVector * side * math.min(1, GRIP * dt)

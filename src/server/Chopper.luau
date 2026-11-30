@@ -216,7 +216,7 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 end
 
 PoliceCar.KINDS.Chopper = {
-	label = "Helicopter", action = "Fly", pad = true, fit = Vector3.new(27, 10.5, 38), build = build, eject = 45,
+	label = "Helicopter", action = "Fly", pad = "helipad", padOnly = true, fit = Vector3.new(27, 10.5, 38), build = build, eject = 45,
 	preview = function(): Model -- a still copy for the Arsenal card, origin on the ground
 		local source = kit()
 		local m = if source then source:Clone() else Instance.new("Model")

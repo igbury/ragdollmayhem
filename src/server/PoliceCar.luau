@@ -570,46 +570,63 @@ function PoliceCar.fit(at: Vector3, look: Vector3, kind: string?): CFrame?
 	return nil
 end
 
--- Aircraft (a kind with `pad`) come out only on the middle of the helipad, wherever on the arena `player` is:
--- where, or nil and why not. A car left standing there empty makes way, if it is the player's own or nobody
--- else is near it.
-function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string?)
-	local at = Map.pad
-	if not at or player:GetAttribute("Map") ~= "ARENA" then
-		return nil, "There is no helipad on this map. Go to the ARENA."
+-- A kind with `pad` comes out on the arena only at that place of Map.pads (the helicopter on the helipad, the tank
+-- in the hangar), wherever `player` is: on its first free spot. With none free, a car left standing there empty makes
+-- way, if it is the player's own or nobody else is near it. Where, or nil, and what to tell the player.
+local WHERE = { helipad = "on the helipad", hangar = "in the military hangar" }
+function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string)
+	local spec = SPECS[kind]
+	local where, spots = WHERE[spec.pad], Map.pads[spec.pad]
+	if not spots or player:GetAttribute("Map") ~= "ARENA" then
+		return nil, `There is no {spec.pad} on this map. Go to the ARENA.`
 	end
-	local size = SPECS[kind].fit
 	local params = OverlapParams.new()
 	params.RespectCanCollide = true
-	local inWay: { [Model]: boolean } = {}
-	for _, part in workspace:GetPartBoundsInBox(at * CFrame.new(0, 0.4 + size.Y / 2, 0), size, params) do
-		local car = part:FindFirstAncestorOfClass("Model")
-		while car and not CollectionService:HasTag(car, "Car") do
-			car = car:FindFirstAncestorOfClass("Model")
-		end
-		if not car then
-			return nil, "Something is in the way. Clear the middle of the helipad."
-		end
-		inWay[car] = true
-	end
-	for car in inWay do
-		for _, seat in car:GetDescendants() do
-			if (seat:IsA("Seat") or seat:IsA("VehicleSeat")) and seat.Occupant then
-				return nil, "Someone is sitting in a vehicle on the helipad."
+	local function inWay(at: CFrame): ({ [Model]: boolean }, string?)
+		local cars: { [Model]: boolean } = {}
+		for _, part in workspace:GetPartBoundsInBox(at * CFrame.new(0, 0.4 + spec.fit.Y / 2, 0), spec.fit, params) do
+			local car = part:FindFirstAncestorOfClass("Model")
+			while car and not CollectionService:HasTag(car, "Car") do
+				car = car:FindFirstAncestorOfClass("Model")
 			end
+			if not car then
+				return cars, `Something is in the way. Make room {where}.`
+			end
+			cars[car] = true
 		end
-		if not table.find(owned[player] or {}, car) then
-			for _, other in Players:GetPlayers() do
-				if other ~= player and other:DistanceFromCharacter(car:GetPivot().Position) < 60 and other.Character then
-					return nil, "Another player's vehicle is on the helipad."
+		for car in cars do
+			for _, seat in car:GetDescendants() do
+				if (seat:IsA("Seat") or seat:IsA("VehicleSeat")) and seat.Occupant then
+					return cars, `Someone is sitting in a vehicle {where}.`
+				end
+			end
+			if not table.find(owned[player] or {}, car) then
+				for _, other in Players:GetPlayers() do
+					if other ~= player and other:DistanceFromCharacter(car:GetPivot().Position) < 60 and other.Character then
+						return cars, `Another player's vehicle is {where}.`
+					end
 				end
 			end
 		end
+		return cars, nil
 	end
-	for car in inWay do
+	local best: CFrame?, why: string? = nil, nil
+	for _, at in spots do
+		local cars, no = inWay(at)
+		if not no and not next(cars) then
+			best = at
+			break
+		end
+		best = best or (if no then nil else at)
+		why = why or no
+	end
+	if not best then
+		return nil, why :: string
+	end
+	for car in inWay(best) do
 		car:Destroy()
 	end
-	return at, nil
+	return best, `{spec.label} is waiting {where}.`
 end
 
 -- the shared pieces the other vehicles build with

@@ -83,6 +83,7 @@ Progression.PRICE = {
 	Scooter = 500,
 	Bike = 900,
 	Moto = 2500,
+	RedCoupe = 4000,
 	MonsterTruck = 6000,
 	Chopper = 6000,
 	Tank = 8000,

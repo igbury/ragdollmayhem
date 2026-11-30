@@ -22,7 +22,7 @@ local Tutorial = {}
 
 local COUNT = 1 -- dummies put out (in the cage)
 local KILLS = 1 -- of them to kill (they earn the pistol)
-local ARENA_REACH = 260 -- a dummy this close to the arena's centre belongs to it (the other maps are far off)
+local ARENA_REACH = 440 -- a dummy this close to the arena's centre belongs to it (the other maps are far off)
 
 local hooks -- set by Tutorial.start
 local running = {} -- [player] = { dummies = { Model }, cleared = boolean, cage = Folder }

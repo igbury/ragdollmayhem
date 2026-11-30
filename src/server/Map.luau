@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Sfx = require(game:GetService("ReplicatedStorage").Shared.Sfx)
 
 local Map = {}
+Map.pads = {} :: { [string]: { CFrame } } -- where vehicles come out on the arena (server/PoliceCar.padSpot)
 
 local CUBE = 4 -- layout unit and floor depth
 -- Both are only what a hit splits a block into (shatter): the map itself is whole CUBE blocks. ponytail: built
@@ -387,8 +388,7 @@ local function link(bricks: { BasePart }, origin: CFrame)
 	for i, b in bricks do
 		at[i] = origin:PointToObjectSpace(b.Position)
 		neighbours[b] = {}
-		-- "Fixed": held up whatever it touches (a ledge bolted to the drop tower's column)
-		grounded[b] = at[i].Y - b.Size.Y / 2 < 0.1 or b:GetAttribute("Fixed") or nil
+		grounded[b] = at[i].Y - b.Size.Y / 2 < 0.1 or nil
 		cellSize = math.max(cellSize, b.Size.X, b.Size.Y, b.Size.Z)
 	end
 	local cells, cellOf = {}, {}
@@ -546,7 +546,7 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 			local around = neighbours[whole] or {}
 			for _, p in stay do
 				neighbours[p] = {}
-				grounded[p] = origin:PointToObjectSpace(p.Position).Y - p.Size.Y / 2 < 0.1 or p:GetAttribute("Fixed") or nil
+				grounded[p] = origin:PointToObjectSpace(p.Position).Y - p.Size.Y / 2 < 0.1 or nil
 			end
 			for i, p in stay do
 				for j = i + 1, #stay do
@@ -1112,7 +1112,8 @@ end
 -- The destructible arena (2*HALF square, x east, -z north) is split into themed zones round a
 -- stone plaza: a statue to the north, a little town (NE), a park (NW), a ragdoll bowling lane
 -- (SW) and a building site (SE), joined by cobbled paths. Outside it, on the grass rim, the
--- landmarks: a launch ramp with the pools to land in (N), a parkour canyon (E), a drop tower (W),
+-- landmarks: a launch ramp with the pools to land in (N), a parkour canyon (E), a military base (W,
+-- past the forest, on the WEST extension),
 -- a helipad (S) and rooftops (NW). All of it breaks; only the bedrock under it does not. Plan: the "Ragdoll Mayhem — nowa mapa" design.
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
@@ -1374,6 +1375,7 @@ Map.CRATER = VOLCANO + Vector3.new(2, 26, -2) -- the top of its lava crater (the
 local WATER = { { 144, 240, -64, 64 }, { -64, -32, 208, 240 } } -- the lake (E) and the park's pond (S)
 -- the lake's island (Talos's lair) and the causeway out to it from the west shore
 local DRY = { { 160, 240, -32, 32 }, { 144, 160, -16, 16 } }
+local WEST = { -432, -256, -144, 144 } -- past the rim's west edge: the military base (server/MilitaryBase)
 local function within(x: number, z: number, r): boolean
 	return x > r[1] and x < r[2] and z > r[3] and z < r[4]
 end
@@ -1396,6 +1398,12 @@ local function rimLook(x: number, z: number): (Color3, Enum.Material, boolean?)
 		return BASALT, Enum.Material.Basalt
 	elseif volcano < 64 then
 		return ASH, Enum.Material.Ground
+	end
+	if x < -80 and x > -304 and math.abs(z) < 16 then -- the road from the arena through the forest to the hangar
+		return Color3.fromRGB(104, 92, 72), Enum.Material.Asphalt -- warm: greys go navy in this light
+	end
+	if within(x, z, { -416, -256, -128, 128 }) then -- the base's yard
+		return Color3.fromRGB(176, 154, 116), Enum.Material.Pavement
 	end
 	if within(x, z, DRY[2]) then -- the causeway to the island
 		return PATH, Enum.Material.Cobblestone
@@ -1504,7 +1512,27 @@ local function helipad(at: CFrame)
 	local pad = kit:Clone()
 	pad:PivotTo(at)
 	pad.Parent = folder
-	Map.pad = at * CFrame.new(0, 1.6 / 0.28, 0) -- the middle of its deck (helipad.py PLATE, in studs)
+	Map.pads.helipad = { at * CFrame.new(0, 1.6 / 0.28, 0) } -- the middle of its deck (helipad.py PLATE, in studs)
+end
+
+-- The military hangar (assets/hangar, put in the place by its install.luau): like the helipad, it does not break.
+-- 86 wide, 93 deep, its gate 75 x 23 toward -Z of `at`. Off the ground by a hair: its floor would flicker in the grass.
+local function hangar(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("MilitaryHangar") :: Model?
+	if not kit then
+		warn("no ServerStorage.MilitaryHangar: run assets/hangar/install.luau in Edit and save the place")
+		return
+	end
+	local house = kit:Clone()
+	house:PivotTo(at + Vector3.yAxis * 0.1)
+	house.Parent = folder
+	local bays = {} -- six, nose toward the gate, the middle of the back row first: a body on the floor takes up only one
+	for _, z in { 12, -22 } do
+		for _, x in { 0, 22, -22 } do
+			table.insert(bays, house:GetPivot() * CFrame.new(x, 0, z))
+		end
+	end
+	Map.pads.hangar = bays
 end
 
 -- Ragdoll bowling: ten real pins at the far end of the lane. A board counts them down; they
@@ -2275,11 +2303,15 @@ local function districts(at: (string, number, number, number?) -> ())
 			if rng:NextNumber() < 0.3 or (x > -240 and x < -196 and z > 22 and z < 66) then
 				continue -- a clearing, and the cabin's
 			end
-			at(rng:NextNumber() < 0.5 and "Pine" or "Tree", x, z)
+			local kind = rng:NextNumber() < 0.5 and "Pine" or "Tree"
+			if math.abs(z) < 24 or (gx == -244 and math.abs(z) < 74) then
+				continue -- the road to the military base, the sandbags at its gate
+			end
+			at(kind, x, z)
 		end
 	end
-	for _, t in { { -110, -60 }, { -118, 50 }, { -100, 72 } } do -- a few between the arena and the drop tower
-		at("Tree", t[1], t[2])
+	for i, t in { { -110, -64 }, { -118, 62 }, { -100, 72 }, { -160, -34 }, { -146, 38 }, { -132, -44 }, { -164, 56 }, { -120, 32 }, { -148, -62 }, { -106, -36 } } do
+		at(if i % 3 == 0 then "Pine" else "Tree", t[1], t[2]) -- thinning out toward the arena, either side of the road
 	end
 	landmark("Cabin", function(add)
 		local logs = Color3.fromRGB(110, 72, 46)
@@ -2408,6 +2440,19 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 			rimTile(x, z)
 		end
 	end
+	for x = WEST[1], WEST[2] - 16, 16 do
+		for z = WEST[3], WEST[4] - 16, 16 do
+			rimTile(x, z)
+		end
+	end
+	if bedrock then -- under it too; a folder deeper than what blasts break, as the hangar
+		local under = Instance.new("Folder")
+		under.Name = "WestBedrock"
+		local height = bedrock.Size.Y
+		block(Vector3.new(WEST[2] - WEST[1], height, WEST[4] - WEST[3]), Vector3.new((WEST[1] + WEST[2]) / 2, -CUBE - height / 2, 0),
+			bedrock.Color, bedrock.Material, under)
+		under.Parent = folder
+	end
 
 	local function at(kind: string, x: number, z: number, turns: number?)
 		buildStructure(kind, CFrame.new(x, 0, z) * CFrame.Angles(0, (turns or 0) * math.pi / 2, 0))
@@ -2487,20 +2532,9 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		end
 	end)
 	sign("PARKOUR CANYON", Vector3.new(112, 54, -48), Color3.fromRGB(140, 170, 255))
-	-- W: drop tower, ledges spiralling up to a platform 80 up. The ledges stand clear of the column, so
-	-- they are "Fixed": shot to bits, but never dropped for touching nothing.
-	local tower = Vector3.new(-150, 0, 0)
-	landmark("DropTower", function(add)
-		add(CFrame.new(tower + Vector3.yAxis * 40), Vector3.new(12, 80, 12), Color3.fromRGB(122, 127, 140), Enum.Material.Concrete)
-		for i = 1, 15 do
-			local angle = i * math.pi / 4
-			local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 12
-			local ledge = add(CFrame.new(tower + offset + Vector3.yAxis * (i * 5)), Vector3.new(6, 1.2, 6), i % 2 == 0 and Color3.fromRGB(255, 200, 60) or Color3.fromRGB(230, 120, 50), Enum.Material.Metal)
-			ledge:SetAttribute("Fixed", true)
-		end
-		add(CFrame.new(tower + Vector3.yAxis * 81), Vector3.new(16, 2, 16), Color3.fromRGB(60, 62, 72), Enum.Material.DiamondPlate)
-	end)
-	sign("DROP TOWER", tower + Vector3.yAxis * 92, Color3.fromRGB(255, 200, 80))
+	-- W, past the forest: the military hangar in its base, its gate toward the arena (x -300), its back at x -392
+	hangar(CFrame.new(-346, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+	sign("MILITARY HANGAR", Vector3.new(-300, 46, 0), Color3.fromRGB(170, 200, 110))
 	-- NW: rooftops, west of the Myth Yard pits (they reach x = -134). Roofs stepping up westward 6 at
 	-- a time (a jump and a mantle each, 8 apart); two long blocks with a 10-stud alley between them to
 	-- run wall to wall; a tower behind them, 50 up, climbed by balconies 6 apart, to jump off.
@@ -2522,6 +2556,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	sign("ROOFTOPS", Vector3.new(-192, 62, -150), Color3.fromRGB(255, 170, 120))
 	-- the rest of the rim: lava fields, the lake, downtown, the park and the maze, the farm, the forest, ruins
 	districts(at)
+	require(script.Parent.MilitaryBase)({ landmark = landmark, at = at, car = car } :: any)
 	lavaLoop(hurt)
 	-- S: the helipad, stairs toward the arena and west; clear of the Minotaur's dungeon
 	helipad(CFrame.new(8, 0, 137))

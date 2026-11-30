@@ -198,7 +198,7 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 end
 
 PoliceCar.KINDS.Tank = {
-	label = "Tank", reach = 17.5, fit = Vector3.new(13.2, 9, 28), build = build, eject = 90,
+	label = "Tank", pad = "hangar", reach = 17.5, fit = Vector3.new(13.2, 9, 28), build = build, eject = 90,
 	preview = function(): Model -- a still copy for the Arsenal card, origin on the ground
 		local source = ServerStorage:FindFirstChild("K2PL")
 		local m = if source then source:Clone() else Instance.new("Model")
