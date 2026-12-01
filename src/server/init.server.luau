@@ -31,6 +31,7 @@ require(script.MonsterTruck) -- the monster truck, also on (its ram is set below
 require(script.RedCoupe) -- the sports car, also on (its ram is set below)
 require(script.MegaDozer) -- the mega dozer, also on (its ram is set below)
 require(script.Chopper) -- the helicopter, also on (its hooks are set below)
+require(script.AttackHeli) -- the attack helicopter, also on (its shells are below, by the rockets)
 require(script.UFO) -- the UFO, also on (it is given the dummies below, with the pools)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
 
@@ -2768,6 +2769,13 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 	local travelled = 0
 	while travelled < weapon.range do
 		local dt = RunService.Heartbeat:Wait() * Sandbox.time.clock.all()
+		if weapon.seek and weapon.seek.Parent then -- a guided one comes round to what it is locked on
+			local to = weapon.seek.Position - position
+			if to.Magnitude < 4 then
+				break
+			end
+			dir = dir:Lerp(to.Unit, math.min(weapon.turn * dt, 1)).Unit
+		end
 		local step = dir * weapon.speed * dt
 		local result = workspace:Raycast(position, step, params)
 		if result then
@@ -2812,9 +2820,22 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 	end
 end
 
-require(script.Chopper).rocket = function(char: Model, origin: Vector3, dir: Vector3, through: { Instance })
+require(script.Chopper).rocket = function(char: Model, origin: Vector3, dir: Vector3, through: { Instance }, seek: BasePart?)
 	Sfx.play(Sfx.WEAPON.Rocket.fire, origin)
-	rocket({ id = "Chopper", range = 900, speed = 230 }, char, origin, dir, false, through)
+	rocket({ id = "Chopper", range = 900, speed = 230, seek = seek, turn = 7 }, char, origin, dir, false, through)
+end
+-- the attack helicopter's chin gun: a shell that bursts where it lands, small; it breaks walls, not the floor
+require(script.AttackHeli).shell = function(player: Player, from: Vector3, dir: Vector3, through: { Instance }): Vector3
+	Wanted.act(player, "Chopper")
+	local range = require(ReplicatedStorage.Shared.AttackHeli).SHELL_RANGE
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = through
+	local result = workspace:Spherecast(from, BULLET_RADIUS, dir * range, params)
+	if result then
+		Map.blast(result.Position, 2, 40, nil, true)
+		smash(result.Position, 4, 14, dir * 30, 25, "blast")
+	end
+	return if result then result.Position else from + dir * range
 end
 
 -- How far the shooter's own idea of their head may sit from ours. Their body is theirs to move, so

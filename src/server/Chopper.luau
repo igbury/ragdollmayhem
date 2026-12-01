@@ -5,6 +5,7 @@
 -- falls) and spins the rotors. Three passenger seats. The blades and the nose hurt what they meet, blades
 -- in a wall tear it and wear the machine out; hard landings, crashes and blasts take its "Hp", at 0 it blows up.
 -- The pilot fires rockets out of the two pods, wherever the sight points (ChopperControl: the point aimed at).
+-- The other helicopter a player flies, the attack helicopter, is made here too (Chopper.kind): server/AttackHeli.
 --
 -- Model space: the asset's own, ground at y 0, front toward -Z, 1 stud = 0.28 m.
 
@@ -23,15 +24,26 @@ local Chopper = {}
 
 local box, weld = PoliceCar.parts.box, PoliceCar.parts.weld
 
+-- what a helicopter is made of, per kind (the model's name); the origin is the ground under it, front toward -Z
+export type Spec = {
+	source: () -> Model?, -- its meshes; those called Heli_MainRotor and Heli_TailRotor turn
+	chassis: { size: Vector3, at: Vector3 }, -- the cabin: the only part with mass
+	solid: { { any } }, -- what else collides: name, size, middle, shape, friction ("Boom" takes blasts like the cabin)
+	hub: Vector3, tailHub: Vector3, -- the rotors' pivots
+	blades: number, -- studs from the hub to the tips
+	pilot: Vector3, passengers: { Vector3 }, -- the seats
+	door: Vector3, -- the pilot's prompt
+	out: number, -- studs to the side they get out
+	ram: { number }, -- what its nose bowls over: studs ahead of the cabin's middle, radius
+	armor: number, -- share of a blast that gets through
+	join: ((BasePart, BasePart, CFrame) -> boolean)?, -- holds a mesh in its own way (chassis, mesh, origin): true, it did
+}
+local specs: { [string]: Spec } = {}
+
 -- Calibration knobs.
 local ASSET = 106060470269067
 local CABIN = { size = Vector3.new(5.6, 4.8, 9), at = Vector3.new(0, 4.5, -0.9) }
-local TAIL = { size = Vector3.new(0.9, 1.4, 15), at = Vector3.new(0, 6, 11) }
-local SKIDS = { size = Vector3.new(0.5, 0.5, 9), x = 3.3, y = 0.25, z = -0.4 }
-local HUB = Vector3.new(0, 9.286, 0.179) -- helicopter.py HUB / TAIL: the rotors' pivots
-local TAIL_HUB = Vector3.new(-0.964, 6.179, 17.321)
-local PILOT = Vector3.new(-1.21, 2.5, -1.2)
-local PASSENGERS = { Vector3.new(1.21, 2.5, -1.2), Vector3.new(-1.07, 2.5, 1.5), Vector3.new(1.07, 2.5, 1.5) }
+local SKID = Vector3.new(0.5, 0.5, 9)
 local POD = Vector3.new(4.3, 3, -0.6) -- the right hand rocket pod's middle (the left one mirrors it)
 local POD_LENGTH = 5
 local RELOAD = 0.7 -- seconds between rockets (client/ChopperClient the same)
@@ -39,7 +51,6 @@ local AIM_RANGE = 1200 -- studs: a point aimed at farther off than this is not t
 local HP = 100
 local SPIN_UP = 1.6 -- seconds from getting in until the blades bite (client/ChopperClient SPOOL)
 local TICK = 0.1
-local BLADES = 13.4 -- studs from the hub to the tips
 local BLADE_BITE = 2.6 -- studs above and below the disc that they still catch a torso
 local WALL_WEAR = 2.5 -- Hp a tick with the blades in a wall
 local RAM_SPEED = 18 -- studs/s from which the nose bowls things over
@@ -49,7 +60,8 @@ local BLAST_JOLT = 2 -- seconds after a blast that jolts are the blast's own: th
 
 Chopper.explode = nil :: ((Vector3, Player?) -> ())? -- these two set by init.server
 Chopper.hit = nil :: ((Player?, Vector3, number, number, Vector3) -> ())?
-Chopper.rocket = nil :: ((Model, Vector3, Vector3, { Instance }) -> ())? -- pilot, from, direction, what it passes through
+-- pilot, from, direction, what it passes through, what it homes on
+Chopper.rocket = nil :: ((Model, Vector3, Vector3, { Instance }, BasePart?) -> ())?
 
 local remote = Instance.new("RemoteEvent")
 remote.Name = "ChopperControl"
@@ -116,22 +128,33 @@ local function passenger(model: Model, chassis: BasePart, at: CFrame, exit: CFra
 	return seat
 end
 
-local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSeat, Vector3, CFrame)
-	local source = kit()
-	assert(source, "helicopter asset not loaded")
-	local chassis = box("Chassis", CABIN.size, origin * CFrame.new(CABIN.at), model)
+-- A joint at `pivot` that clients move by its C0 ("Base": at rest). A plain Weld: a VehicleSeat drives Motor6Ds (server/Tank).
+function Chopper.joint(name: string, chassis: BasePart, mesh: BasePart, pivot: CFrame)
+	local w = Instance.new("Weld")
+	w.Name = name
+	w.Part0, w.Part1 = chassis, mesh
+	w.C0, w.C1 = chassis.CFrame:ToObjectSpace(pivot), mesh.CFrame:ToObjectSpace(pivot)
+	w:SetAttribute("Base", w.C0)
+	w.Parent = mesh
+end
+
+local function build(model: Model, _, origin: CFrame): (BasePart, VehicleSeat, Vector3, CFrame)
+	local spec = specs[model.Name]
+	local source = spec.source()
+	assert(source, "helicopter asset not loaded: " .. model.Name)
+	local chassis = box("Chassis", spec.chassis.size, origin * CFrame.new(spec.chassis.at), model)
 	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0.6, 0)
 	chassis.CollisionGroup = "CarBody"
 	chassis.RootPriority = 10
 	model.PrimaryPart = chassis
-	local boom = box("Boom", TAIL.size, origin * CFrame.new(TAIL.at), model)
-	boom.Massless, boom.CollisionGroup = true, "CarBody"
-	weld(chassis, boom)
-	for _, x in { -SKIDS.x, SKIDS.x } do
-		local skid = box("Skid", SKIDS.size, origin * CFrame.new(x, SKIDS.y, SKIDS.z), model)
-		skid.Massless, skid.CollisionGroup = true, "CarBody"
-		skid.CustomPhysicalProperties = PhysicalProperties.new(0.5, 1.2, 0)
-		weld(chassis, skid)
+	for _, s in spec.solid do
+		local p = box(s[1], s[2], origin * CFrame.new(s[3]), model)
+		p.Shape = s[4] or Enum.PartType.Block
+		p.Massless, p.CollisionGroup = true, "CarBody"
+		if s[5] then
+			p.CustomPhysicalProperties = PhysicalProperties.new(0.5, s[5], 0)
+		end
+		weld(chassis, p)
 	end
 
 	for _, part in source:GetChildren() do
@@ -142,17 +165,11 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 		mesh.CFrame = origin * part.CFrame
 		mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CollisionGroup, mesh.Massless = false, false, false, "CarBody", true
 		mesh.Parent = model
-		local hub = if part.Name == "Heli_MainRotor" then HUB elseif part.Name == "Heli_TailRotor" then TAIL_HUB else nil
+		local hub = if part.Name == "Heli_MainRotor" then spec.hub elseif part.Name == "Heli_TailRotor" then spec.tailHub else nil
 		if hub then -- turned about its pivot by every client (ChopperClient)
 			mesh.CanQuery = false
-			local pivot = origin * CFrame.new(hub)
-			local spin = Instance.new("Weld")
-			spin.Name = "Spin"
-			spin.Part0, spin.Part1 = chassis, mesh
-			spin.C0, spin.C1 = chassis.CFrame:ToObjectSpace(pivot), mesh.CFrame:ToObjectSpace(pivot)
-			spin:SetAttribute("Base", spin.C0)
-			spin.Parent = mesh
-		else
+			Chopper.joint("Spin", chassis, mesh, origin * CFrame.new(hub))
+		elseif not (spec.join and spec.join(chassis, mesh, origin)) then
 			weld(chassis, mesh)
 		end
 	end
@@ -173,25 +190,37 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "DriveSeat"
-	seat.Size, seat.CFrame = Vector3.new(1.6, 0.4, 1.6), origin * CFrame.new(PILOT)
+	seat.Size, seat.CFrame = Vector3.new(1.6, 0.4, 1.6), origin * CFrame.new(spec.pilot)
 	seat.Transparency, seat.Massless, seat.CanCollide, seat.CollisionGroup = 1, true, false, "CarBody"
 	seat.CanTouch, seat.HeadsUpDisplay = false, false
 	seat.Parent = model
 	weld(chassis, seat)
+	-- Space climbs, it does not get out: not here either (client/ChopperClient has it off only on the pilot's machine,
+	-- and now and then the server runs the pilot's Humanoid itself)
+	local inside: Humanoid? = nil
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		if inside then
+			inside:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		end
+		inside = seat.Occupant
+		if inside then
+			inside:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		end
+	end)
 
 	-- beside the cabin, clear of the skids; the right hand door is the passengers'
 	local function exit(side: number, z: number): CFrame
-		return CFrame.new(side * 6, 3.2 - CABIN.at.Y, z - CABIN.at.Z)
+		return CFrame.new(side * spec.out, 3.2 - spec.chassis.at.Y, z - spec.chassis.at.Z)
 	end
 	local seats = {}
-	for _, p in PASSENGERS do
-		table.insert(seats, passenger(model, chassis, origin * CFrame.new(p), exit(math.sign(p.X), p.Z)))
+	for _, p in spec.passengers do
+		table.insert(seats, passenger(model, chassis, origin * CFrame.new(p), exit(if p.X < 0 then -1 else 1, p.Z)))
 	end
 	local door = Instance.new("Attachment")
-	door.Name, door.Position = "PassengerDoor", Vector3.new(3.2, 0, 0.5)
+	door.Name, door.Position = "PassengerDoor", spec.door * Vector3.new(-1, 1, 1) - spec.chassis.at
 	door.Parent = chassis
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText, prompt.ObjectText = "Ride along", "Helicopter"
+	prompt.ActionText, prompt.ObjectText = "Ride along", PoliceCar.KINDS[model.Name].label
 	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.ButtonL3
 	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 0, 10, false
 	prompt.Parent = door
@@ -212,23 +241,38 @@ local function build(model: Model, _spec, origin: CFrame): (BasePart, VehicleSea
 	model:SetAttribute("Chopper", true) -- client/ChopperClient's, not client/Driving's
 	model:SetAttribute("Hp", HP)
 	model:SetAttribute("CrashAt", 1e9) -- its crashes are its own (below)
-	return chassis, seat, Vector3.new(-3.2, 4.5, -0.4), exit(-1, PILOT.Z)
+	return chassis, seat, spec.door, exit(-1, spec.pilot.Z)
 end
 
-PoliceCar.KINDS.Chopper = {
-	label = "Helicopter", action = "Fly", pad = "helipad", padOnly = true, fit = Vector3.new(27, 10.5, 38), build = build, eject = 45,
-	preview = function(): Model -- a still copy for the Arsenal card, origin on the ground
-		local source = kit()
+-- `name` becomes a kind of vehicle: `spec` says what it is made of, `kind` is the rest of its PoliceCar.KINDS entry.
+function Chopper.kind(name: string, kind: any, spec: Spec)
+	specs[name] = spec
+	kind.action, kind.pad, kind.padOnly, kind.build, kind.eject = "Fly", "helipad", true, build, 45
+	function kind.preview(): Model -- a still copy for the Arsenal card, origin on the ground
+		local source = spec.source()
 		local m = if source then source:Clone() else Instance.new("Model")
-		m.Name = "Chopper"
+		m.Name = name
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") then
 				p.Anchored = true
 			end
 		end
 		return m
-	end,
-} :: any
+	end
+	PoliceCar.KINDS[name] = kind
+end
+
+Chopper.kind("Chopper", { label = "Helicopter", fit = Vector3.new(27, 10.5, 38) }, {
+	source = kit, chassis = CABIN,
+	solid = {
+		{ "Boom", Vector3.new(0.9, 1.4, 15), Vector3.new(0, 6, 11) },
+		{ "Skid", SKID, Vector3.new(-3.3, 0.25, -0.4), nil, 1.2 }, { "Skid", SKID, Vector3.new(3.3, 0.25, -0.4), nil, 1.2 },
+	},
+	hub = Vector3.new(0, 9.286, 0.179), tailHub = Vector3.new(-0.964, 6.179, 17.321), blades = 13.4, -- helicopter.py HUB / TAIL
+	pilot = Vector3.new(-1.21, 2.5, -1.2),
+	passengers = { Vector3.new(1.21, 2.5, -1.2), Vector3.new(-1.07, 2.5, 1.5), Vector3.new(1.07, 2.5, 1.5) },
+	door = Vector3.new(-3.2, 4.5, -0.4), out = 6, ram = { 4, 5 }, armor = 1,
+})
 
 local function pilot(model: Model): Player?
 	local name = model:GetAttribute("Driver")
@@ -256,7 +300,9 @@ local function wreck(model: Model)
 			smoke.Enabled = false
 		end
 		for _, p in model:GetDescendants() do -- the meshes fly apart, everything else goes
-			if p:IsA("JointInstance") or p:IsA("WeldConstraint") then
+			if p.Name == "Heli_Outline" then -- (one shell round all of it)
+				p:Destroy()
+			elseif p:IsA("JointInstance") or p:IsA("WeldConstraint") then
 				p:Destroy()
 			elseif p:IsA("BasePart") and not p:IsA("MeshPart") then
 				p.Anchored, p.CanCollide, p.CanQuery, p.Transparency = true, false, false, 1
@@ -314,26 +360,39 @@ table.insert(Map.blasted, function(position: Vector3, radius: number, power: num
 			local near = Vector3.new(math.clamp(at.X, -h.X, h.X), math.clamp(at.Y, -h.Y, h.Y), math.clamp(at.Z, -h.Z, h.Z))
 			if (at - near).Magnitude <= radius then
 				blastAt[model] = os.clock()
-				damage(model, power * radius / 9)
+				damage(model, power * radius / 9 * specs[model.Name].armor)
 				return
 			end
 		end
 	end)
 end)
 
--- a rocket, from the pods in turn, at the point the pilot's sight is on
-local fired: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
-local pod: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
-remote.OnServerEvent:Connect(function(player, target)
+-- The `kind` of helicopter that `player` is flying now, and what its shots pass through: it and who is in it.
+function Chopper.flown(player: Player, kind: string): (Model?, { Instance })
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local seat = hum and hum.Health > 0 and hum.SeatPart
 	local model = seat and seat:IsA("VehicleSeat") and seat.Parent :: Model?
-	if not (char and model and model:GetAttribute("Chopper") and model.PrimaryPart) or model:GetAttribute("Wrecked") then
-		return
+	if not (model and model:GetAttribute("Chopper") and model.Name == kind and model.PrimaryPart) or model:GetAttribute("Wrecked") then
+		return nil, {}
 	end
+	local through: { Instance } = { model }
+	for _, s in model:GetChildren() do
+		local rider = (s:IsA("Seat") or s:IsA("VehicleSeat")) and s.Occupant and s.Occupant.Parent
+		if rider then
+			table.insert(through, rider)
+		end
+	end
+	return model, through
+end
+
+-- a rocket, from the pods in turn, at the point the pilot's sight is on
+local fired: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
+local pod: { [Model]: number } = setmetatable({} :: any, { __mode = "k" })
+remote.OnServerEvent:Connect(function(player, target)
+	local model, through = Chopper.flown(player, "Chopper")
 	local now = os.clock()
-	if typeof(target) ~= "Vector3" or target ~= target or not Chopper.rocket or now - (fired[model] or 0) < RELOAD - 0.1 then
+	if not model or typeof(target) ~= "Vector3" or target ~= target or not Chopper.rocket or now - (fired[model] or 0) < RELOAD - 0.1 then
 		return
 	end
 	local side = -(pod[model] or -1)
@@ -343,14 +402,7 @@ remote.OnServerEvent:Connect(function(player, target)
 		return
 	end
 	fired[model], pod[model] = now, side
-	local through: { Instance } = { model }
-	for _, s in model:GetChildren() do
-		local rider = (s:IsA("Seat") or s:IsA("VehicleSeat")) and s.Occupant and s.Occupant.Parent
-		if rider then
-			table.insert(through, rider)
-		end
-	end
-	Chopper.rocket(char, from, to.Unit, through)
+	Chopper.rocket(player.Character :: Model, from, to.Unit, through)
 end)
 
 type Flight = { v: Vector3, pilot: string, since: number }
@@ -379,24 +431,25 @@ local function tick(model: Model, chassis: BasePart, now: number)
 		return
 	end
 	local player = pilot(model)
-	local hub = chassis.CFrame * CFrame.new(HUB - CABIN.at)
+	local spec = specs[model.Name]
+	local hub = chassis.CFrame * CFrame.new(spec.hub - spec.chassis.at)
 	if Chopper.hit then
 		local dummies = workspace:FindFirstChild("Dummies")
 		for _, d in if dummies then dummies:GetChildren() else {} do
 			local torso = d:FindFirstChild("UpperTorso") :: BasePart?
 			local at = torso and hub:PointToObjectSpace(torso.Position)
-			if torso and at and math.abs(at.Y) < BLADE_BITE and Vector2.new(at.X, at.Z).Magnitude < BLADES then
+			if torso and at and math.abs(at.Y) < BLADE_BITE and Vector2.new(at.X, at.Z).Magnitude < spec.blades then
 				local out = (torso.Position - hub.Position) * Vector3.new(1, 0, 1)
 				Chopper.hit(player, torso.Position, 2.5, 60, (if out.Magnitude > 0.1 then out.Unit else hub.LookVector) * 70 + Vector3.yAxis * 25)
 			end
 		end
 		if v.Magnitude > RAM_SPEED then
-			Chopper.hit(player, chassis.Position + v.Unit * 4, 5, v.Magnitude * 0.6, v * 1.2 + Vector3.yAxis * 20)
+			Chopper.hit(player, chassis.Position + v.Unit * spec.ram[1], spec.ram[2], v.Magnitude * 0.6, v * 1.2 + Vector3.yAxis * 20)
 		end
 	end
 	-- blades in a wall: it loses bricks, the machine loses Hp
 	walls.FilterDescendantsInstances = { workspace:FindFirstChild("Map") :: Instance }
-	local r = BLADES * 0.9
+	local r = spec.blades * 0.9
 	for _, p in workspace:GetPartBoundsInBox(hub, Vector3.new(r * 2, 0.6, r * 2), walls) do
 		local at, h = p.CFrame:PointToObjectSpace(hub.Position), p.Size / 2
 		local near = p.CFrame:PointToWorldSpace(Vector3.new(math.clamp(at.X, -h.X, h.X), math.clamp(at.Y, -h.Y, h.Y), math.clamp(at.Z, -h.Z, h.Z)))

@@ -5,6 +5,7 @@
 -- (held) fires rockets at what it is on. Gamepad: the sticks, R2 / L2 up and down, A fires, B out; touch: buttons.
 -- The pilot owns its physics (server/PoliceCar hands it over): a LinearVelocity and an AlignOrientation on the
 -- chassis fly it. For every helicopter on every client: the rotors turn and are heard. Runs itself when required.
+-- The attack helicopter flies the same way; what it fires is client/AttackHeli.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local UIS = game:GetService("UserInputService")
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
 local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
 
+local AttackHeli = require(script.Parent:WaitForChild("AttackHeli"))
 local VehicleSight = require(script.Parent:WaitForChild("VehicleSight"))
 local remote = ReplicatedStorage:WaitForChild("ChopperControl") :: RemoteEvent
 
@@ -23,7 +25,12 @@ local Chopper = { flying = false } -- client init holds the mouse in the middle 
 
 -- Calibration knobs: try them in play.
 local SPOOL = 1.6 -- seconds the rotor takes to full speed (server/Chopper SPIN_UP)
-local FORWARD, BACK = 75, 30 -- studs/s
+local KINDS = { -- forward: studs/s; land: studs under the cabin's middle that count as landed (the skids are 4.5 down, the wheels 6.2)
+	-- dist, up: the camera's distance, and the studs the view is raised by (the helicopter stays under the sight)
+	Chopper = { forward = 75, land = 5.6, dist = 36, up = 15 },
+	AttackHeli = { forward = 95, land = 7.4, dist = 62, up = 21 },
+}
+local BACK = 30 -- studs/s
 local CLIMB, SINK = 32, 24
 local ACCEL = 34 -- studs/s² along
 local CLIMB_ACCEL = 50
@@ -32,9 +39,6 @@ local PITCH, ROLL = math.rad(16), math.rad(20) -- nose down at full speed, bank 
 local POWER = 2.5 -- the pull it has at most, in its own weights
 local AHEAD = 20 -- studs/s the wanted speed may run ahead of the real one (blocked: no wind-up)
 local CEILING = 330 -- studs over the ground plane it climbs to
-local LAND_RAY = 5.6 -- studs under the cabin's middle that count as landed (the skids are 4.5 down)
-local CAMERA_DIST = 36
-local CAMERA_UP = 15 -- studs the view is raised by: the helicopter stays under the sight
 local RELOAD = 0.7 -- seconds between rockets (server/Chopper the same)
 local session: (() -> ())? = nil -- stops the flight
 
@@ -50,8 +54,10 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local function getOut()
 		humanoid.Sit = false
 	end
-	local gui, fill, held = VehicleSight.hud("SPACE  UP     SHIFT  DOWN     LMB  ROCKETS     T  GET OUT",
-		{ { "UP", "up", 1, 2 }, { "DOWN", "down", 1, 1 }, { "EXIT", "", 2, 1 }, { "FIRE", "fire", 2, 2 } }, getOut)
+	local kind = KINDS[model.Name]
+	local attack = model.Name == "AttackHeli"
+	local gui, fill, held = VehicleSight.hud(if attack then AttackHeli.HINT else "SPACE  UP     SHIFT  DOWN     LMB  ROCKETS     T  GET OUT",
+		if attack then AttackHeli.BUTTONS else { { "UP", "up", 1, 2 }, { "DOWN", "down", 1, 1 }, { "EXIT", "", 2, 1 }, { "FIRE", "fire", 2, 2 } }, getOut)
 	local dim = VehicleSight.new(gui)
 	local firedAt = -RELOAD
 	local ray = RaycastParams.new()
@@ -62,7 +68,11 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local along, climb, turn = 0, 0, 0
 	local conns = {}
 	Chopper.flying = true
-	local target, endCamera = VehicleSight.camera(chassis, ray, CAMERA_DIST, CAMERA_UP)
+	local target, endCamera = VehicleSight.camera(chassis, ray, kind.dist, kind.up)
+	local arms, disarm
+	if attack then
+		arms, disarm = AttackHeli.arm(model, gui, ray, held)
+	end
 	table.insert(conns, UIS.InputBegan:Connect(function(input) -- (processed or not: a prompt may have taken the T)
 		if not UIS:GetFocusedTextBox() and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.ButtonB) and os.clock() - since > 0.5 then
 			getOut()
@@ -77,13 +87,19 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	end))
 	table.insert(conns, RunService.Heartbeat:Connect(SlowTime.drive(model, function(dt)
 		fill(((model:GetAttribute("Hp") :: number?) or 0) / 100)
-		dim(os.clock() - firedAt < RELOAD)
 		-- (a click with the mouse let go is for a menu)
 		local trigger = held.fire
 			or (UIS.MouseBehavior == Enum.MouseBehavior.LockCenter and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1))
-		if trigger and os.clock() - firedAt >= RELOAD and not model:GetAttribute("Wrecked") then
-			firedAt = os.clock()
-			remote:FireServer(target())
+		if model:GetAttribute("Wrecked") then
+			-- nothing to fire
+		elseif arms then
+			dim(not arms(trigger, target()))
+		else
+			if trigger and os.clock() - firedAt >= RELOAD then
+				firedAt = os.clock()
+				remote:FireServer(target())
+			end
+			dim(os.clock() - firedAt < RELOAD)
 		end
 		local flying = seat.Parent ~= nil and not model:GetAttribute("Wrecked") and os.clock() - since > SPOOL
 		lift.Enabled, upright.Enabled = flying, flying
@@ -94,7 +110,7 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		local up = (keys and UIS:IsKeyDown(Enum.KeyCode.Space)) or UIS:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR2) or held.up
 		local down = (keys and UIS:IsKeyDown(Enum.KeyCode.LeftShift)) or UIS:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL2) or held.down
 		local cf, v = chassis.CFrame, chassis.AssemblyLinearVelocity
-		local ground = workspace:Raycast(chassis.Position, Vector3.new(0, -LAND_RAY, 0), ray)
+		local ground = workspace:Raycast(chassis.Position, Vector3.new(0, -kind.land, 0), ray)
 		local landed = ground ~= nil and not up
 		local throttle = if landed then 0 else seat.ThrottleFloat
 		turn = step(turn, if landed then 0 else -seat.SteerFloat * TURN, TURN_ACCEL * dt)
@@ -104,7 +120,7 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		heading = now + math.clamp(off, -0.5, 0.5)
 		local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
 		local speed = dir:Dot(v)
-		along = math.clamp(step(along, throttle * (if throttle > 0 then FORWARD else BACK), ACCEL * dt), speed - AHEAD, speed + AHEAD)
+		along = math.clamp(step(along, throttle * (if throttle > 0 then kind.forward else BACK), ACCEL * dt), speed - AHEAD, speed + AHEAD)
 		climb = step(climb, (if up then CLIMB else 0) - (if down then SINK else 0), CLIMB_ACCEL * dt)
 		climb = math.min(climb, math.max(CEILING - chassis.Position.Y, 0))
 		if ground and climb < 0 then
@@ -113,7 +129,7 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		local k = SlowTime.all()
 		lift.MaxForce = chassis.AssemblyMass * workspace.Gravity * POWER * k * k
 		lift.VectorVelocity = (dir * along + Vector3.yAxis * climb) * k
-		local lean = if landed then 0 else along / FORWARD
+		local lean = if landed then 0 else along / kind.forward
 		upright.CFrame = CFrame.Angles(0, heading, 0) * CFrame.Angles(-PITCH * lean, 0, turn / TURN * ROLL * math.min(math.abs(lean) + 0.25, 1))
 	end)))
 	session = function()
@@ -121,6 +137,9 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 			c:Disconnect()
 		end
 		endCamera()
+		if disarm then
+			disarm()
+		end
 		Chopper.flying = false
 		lift.Enabled, upright.Enabled = false, false -- this client may still own it: it falls like on the server
 		gui:Destroy()
