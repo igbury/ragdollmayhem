@@ -12,6 +12,8 @@
 --    the grab path (init.server grab "gravgun" / punt / release).
 --  * BalloonGun: a balloon on a string tied to the limb it hits; 1 brakes a fall, 2 hover, 3+ lift.
 --  * Balloon (item): the same balloon, tied by hand to the limb in reach that the crosshair is on.
+--  * NailGun: every nail stays in the body it hits; with a wall or the floor close behind the limb it goes on
+--    into that and the limb hangs nailed to it.
 --  * LeafBlower: held, a cone of wind: dummies in it stagger back, BLOW_TOPPLE s of it knocks them down
 --    and blows them away (marked like a punt: a wall they hit hurts); loose parts blow away too. Aimed
 --    at the ground it lifts the one holding it (client useWeapon, weapon.thrust).
@@ -1007,6 +1009,150 @@ local function tieByHand(weapon, player: Player, char: Model, origin: Vector3, d
 	tieBalloon(d, limb, result.Position)
 end
 
+-- Nail gun: a nail that meets a body stays in it for good, on the limb it hit, wherever the body goes. One that
+-- has a wall or the floor within NAIL_REACH behind the limb goes on into that too: the limb is held there, the
+-- rest hangs from it. A living body is let go after NAIL_HOLD s (every new nail starts it again), a dead one
+-- stays up; being picked up, anything that tears it NAIL_TORN studs off, or the wall breaking frees the limb.
+local NAIL_LONG, NAIL_IN = 1.5, 0.7 -- studs, and how much of it is in the body
+local NAIL_REACH = 3
+local NAIL_HOLD = 10
+local NAIL_TORN = 3.5
+local NAIL_MAX = 180 -- nails there are at once, the oldest go
+local NAIL_PINS = 40 -- limbs nailed up at once, the oldest are let go
+local NAIL_LINES = { "OW! A nail?!", "I'm not a picture frame!", "Get it OUT!", "That's going to rust!", "I'm stuck!" }
+local nails: { { BasePart } } = {} -- shank, head
+local nailPins: { any } = {} -- { d, limb, wall, a0, a1, align, untilTime }
+local nailLoop = false
+
+local function nailPart(size: Vector3, color: Color3): Part
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color, p.Material = "Nail", size, color, Enum.Material.Metal
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = false, false, false, false, true
+	p.RootPriority = -127 -- the body's parts lead, never a nail
+	return p
+end
+
+local function pullNail(i: number)
+	for _, p in table.remove(nails, i) :: { BasePart } do
+		p:Destroy()
+	end
+end
+
+local function stickNail(limb: BasePart, at: Vector3, dir: Vector3)
+	local shank = nailPart(Vector3.new(0.13, 0.13, NAIL_LONG), Color3.fromRGB(150, 156, 166))
+	shank.CFrame = CFrame.lookAlong(at - dir * (NAIL_LONG / 2 - NAIL_IN), dir)
+	local head = nailPart(Vector3.new(0.12, 0.42, 0.42), Color3.fromRGB(196, 201, 210))
+	head.Shape = Enum.PartType.Cylinder
+	head.CFrame = shank.CFrame * CFrame.new(0, 0, NAIL_LONG / 2) * CFrame.Angles(0, math.pi / 2, 0)
+	for _, p in { shank, head } do -- both the limb's own (sever): they go wherever it does, cut off too
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = limb, p
+		weld.Parent = p
+		p.Parent = limb
+	end
+	table.insert(nails, { shank, head })
+	for i = #nails, 1, -1 do
+		if not nails[i][1]:IsDescendantOf(workspace) then
+			pullNail(i)
+		end
+	end
+	if #nails > NAIL_MAX then
+		pullNail(1)
+	end
+end
+
+local function unpin(i: number)
+	local pin = table.remove(nailPins, i)
+	pin.align:Destroy()
+	pin.a0:Destroy()
+	pin.a1:Destroy()
+end
+
+local function watchPins()
+	if nailLoop then
+		return
+	end
+	nailLoop = true
+	task.spawn(function()
+		while #nailPins > 0 do
+			task.wait(0.2)
+			local now = os.clock()
+			for i = #nailPins, 1, -1 do
+				local pin = nailPins[i]
+				local d = pin.d
+				if not (pin.limb:IsDescendantOf(workspace) and pin.wall:IsDescendantOf(workspace) and pin.wall.Anchored) or d.heldBy
+					or (d.state ~= "Dead" and now > pin.untilTime and pin.limb:IsDescendantOf(d.model))
+					or (pin.a0.WorldPosition - pin.a1.WorldPosition).Magnitude > NAIL_TORN then
+					unpin(i)
+				end
+			end
+		end
+		nailLoop = false
+	end)
+end
+
+local function pinLimb(d, limb: BasePart, at: Vector3, wall: BasePart, spot: Vector3)
+	takeOver(d)
+	if d.state ~= "Dead" then
+		K.knockDown(d, NAIL_HOLD, "Knocked down")
+	end
+	local hangs = false
+	for _, pin in nailPins do
+		if pin.d == d then
+			pin.untilTime = os.clock() + NAIL_HOLD -- nailed again: longer, by every nail in it
+			hangs = hangs or pin.limb == limb
+		end
+	end
+	if hangs then
+		return
+	end
+	local mass = 0
+	for _, part in bodyParts(d) do
+		mass += part:GetMass()
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Name, a1.Name = "Nailed", "Nailed"
+	a0.Parent, a1.Parent = limb, wall
+	a0.WorldPosition, a1.WorldPosition = at, spot
+	local align = Instance.new("AlignPosition")
+	align.Name = "Nailed"
+	align.Attachment0, align.Attachment1 = a0, a1
+	align.MaxForce, align.MaxVelocity, align.Responsiveness = mass * workspace.Gravity * 8, 40, 60
+	align.Parent = workspace.Terrain -- (in the body, sever would take the wall for its next limb)
+	table.insert(nailPins, { d = d, limb = limb, wall = wall, a0 = a0, a1 = a1, align = align, untilTime = os.clock() + NAIL_HOLD })
+	if #nailPins > NAIL_PINS then
+		unpin(1)
+	end
+	watchPins()
+end
+
+local function nailGun(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local d, result, target = shoot(char, origin, dir, weapon.range, weapon, player)
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, target, result ~= nil, d ~= nil)
+	if not (d and result) then
+		return -- (a nail in a wall is the client's: Fx)
+	end
+	local limb = limbOf(d, result.Instance)
+	if limb then
+		stickNail(limb, target, dir)
+		play("ARROW_HIT_BODY", target, 1.5, 0.7)
+	end
+	K.hit(d, result.Instance, dir, weapon.dmg, weapon.push, weapon.hurt, target, origin)
+	if not (limb and limb:IsDescendantOf(d.model)) or d.frozenUntil or d.webbedUntil or d.model:GetAttribute("TutorialFor") then
+		return
+	end
+	local params = exclude(char, workspace:FindFirstChild("Dummies") or d.model, workspace:FindFirstChild("Gibs") or d.model)
+	params.RespectCanCollide = true
+	local back = workspace:Raycast(target, dir * NAIL_REACH, params)
+	if back and back.Instance:IsA("BasePart") and back.Instance.Anchored then
+		pinLimb(d, limb, target, back.Instance, back.Position + back.Normal * 0.45)
+		play("ARROW_HIT_WALL", back.Position, 1.4, 0.8)
+		if d.state ~= "Dead" and math.random() < 0.35 then
+			K.say(d, NAIL_LINES[math.random(#NAIL_LINES)])
+		end
+	end
+end
+
 -- The leaf blower (see the top). One call per cd while the trigger is held.
 local BLOW_CONE = math.cos(math.rad(25))
 local BLOW_TOPPLE = 0.35 -- s of steady wind that takes a dummy off its feet
@@ -1629,6 +1775,7 @@ local HANDLERS = {
 	Grapple = grapple,
 	Gravgun = gravPunt,
 	BalloonGun = balloonGun,
+	NailGun = nailGun,
 	Balloon = tieByHand,
 	C4 = placeC4,
 	Landmine = placeMine,

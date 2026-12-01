@@ -4,9 +4,8 @@
 -- for show, and the speed, the turn, the grip and the lean are worked out here, each eased, so nothing jerks.
 -- A parked car has the server's wheels: friction, and the brakes on.
 
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ClearWay = require(script.Parent:WaitForChild("ClearWay"))
 local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
 
 -- Calibration knobs: try them in play. Studs, seconds, radians.
@@ -25,7 +24,6 @@ local ROLL, PITCH = 0.35, 0.12 -- the body leans out of a turn, squats and dives
 local ROLL_DAMP = 3
 local AIR_LEVEL, AIR_DAMP = 25, 5 -- off the ground it levels itself and stops tumbling
 local SPIN_TORQUE = 2000
-local THROUGH = "CarWheel" -- a group that meets neither "TruckBody" nor "CarDriver" (server/MonsterTruck, PoliceCar)
 local DRIVE_SIGN = -1 -- motor direction that rolls the car along its LookVector (client/Driving)
 
 local SmoothDrive = {}
@@ -44,31 +42,7 @@ function SmoothDrive.start(car: Model, seat: VehicleSeat, chassis: BasePart, joi
 	local wheelBase = back - front
 	local pedal, steer = 0, 0
 
-	-- dummies, other players and bikes move on other machines: to this one they are posts that would stop the
-	-- car dead. It passes through them here, and the server's ram (or the player's own client) throws them.
-	local through: { [BasePart]: string } = {}
-	local people = OverlapParams.new()
-	people.FilterType = Enum.RaycastFilterType.Include
-	local function clearWay(speed: number)
-		local list: { Instance } = { workspace:FindFirstChild("Dummies") :: any }
-		for _, other in Players:GetPlayers() do
-			if other ~= Players.LocalPlayer and other.Character then
-				table.insert(list, other.Character)
-			end
-		end
-		for _, bike in CollectionService:GetTagged("Car") do
-			if bike:GetAttribute("Bike") then
-				table.insert(list, bike)
-			end
-		end
-		people.FilterDescendantsInstances = list
-		for _, p in workspace:GetPartBoundsInRadius(chassis.Position, 16 + speed * 0.4, people) do
-			if p.CollisionGroup ~= THROUGH then -- also what does not collide yet: a ragdoll's limbs do
-				through[p] = p.CollisionGroup
-				p.CollisionGroup = THROUGH -- (on this machine only)
-			end
-		end
-	end
+	local clear, restore = ClearWay.new(car)
 
 	local function step(dt: number, grounded: boolean)
 		local cf = chassis.CFrame
@@ -109,7 +83,7 @@ function SmoothDrive.start(car: Model, seat: VehicleSeat, chassis: BasePart, joi
 			w = w * math.exp(-AIR_DAMP * dt) + up:Cross(Vector3.yAxis) * AIR_LEVEL * dt
 		end
 		chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = v, w
-		clearWay(math.abs(forward))
+		clear(CFrame.new(chassis.Position), Vector3.one * (32 + math.abs(forward) * 0.8))
 		local k = SlowTime.all()
 		for _, d in joints do
 			if d.Parent then
@@ -126,11 +100,7 @@ function SmoothDrive.start(car: Model, seat: VehicleSeat, chassis: BasePart, joi
 		for d, was in were do
 			was[1].CustomPhysicalProperties, d.MotorMaxTorque, d.AngularVelocity = was[2], was[3], 0
 		end
-		for p, group in through do
-			if p.CollisionGroup == THROUGH then
-				p.CollisionGroup = group
-			end
-		end
+		restore()
 	end
 end
 

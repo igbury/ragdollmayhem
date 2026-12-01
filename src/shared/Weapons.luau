@@ -64,6 +64,8 @@ return {
 	-- balloon gun: each hit ties a balloon to the limb it struck (server/Specials): one slows a fall,
 	-- two hold the body where it is, three and more carry it up
 	{ id = "BalloonGun", name = "BALLOON GUN", tag = "gun", short = "BLN", kind = "gun", cd = 0.45, range = 220 },
+	-- nail gun: its nails stay in the body; near a wall or the floor they nail the limb to it (server/Specials)
+	{ id = "NailGun", name = "NAIL GUN", tag = "gun", short = "NAIL", kind = "gun", hurt = "bullet", auto = true, cd = 0.16, range = 160, dmg = 0.7, push = 10 },
 	-- leaf blower: held, a wind cone out to `range` that topples dummies and blows them away at up to
 	-- `push` studs/s (server/Specials blow); aimed down, `thrust` studs/s a tick lifts you (client useWeapon)
 	{ id = "LeafBlower", name = "LEAF BLOWER", tag = "gun", short = "BLOW", kind = "gun", auto = true, cd = 0.1, range = 24, push = 60, thrust = 24 },

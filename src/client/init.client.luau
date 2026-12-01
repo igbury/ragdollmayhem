@@ -30,6 +30,7 @@ local Inspect = require(script:WaitForChild("Inspect"))
 local WeaponSway = require(script:WaitForChild("WeaponSway"))
 require(script:WaitForChild("Driving")) -- the police car: runs itself (no local: this script is at the 200-local limit)
 require(script:WaitForChild("ChopperClient")) -- flying the helicopter; runs itself
+require(script:WaitForChild("UFOClient")) -- flying the UFO, every UFO's laser; runs itself
 require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the gun; runs itself
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
 local WeaponBob = require(script:WaitForChild("WeaponBob"))
@@ -1168,6 +1169,7 @@ local HOLD = {
 	Harpoon = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.18, -1.2) },
 	Grapple = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, -0.1, -1.0), scale = 0.8 },
 	BalloonGun = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1), scale = 0.8 }, -- the 90s comic revolver (assets/weapons/revolver_90s), bigger than the Revolver
+	NailGun = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) }, -- (an UPLOADED one too)
 	LeafBlower = { grip = CFrame.Angles(math.rad(18), 0, 0), body = CFrame.Angles(math.rad(90), 0, 0), hand = Vector3.new(-0.1, 0.05, -0.5), scale = 0.6 }, -- by its top handle (assets/weapons/leafblower_90s), one-handed, the nozzle tipped up at the crosshair; body: hung from the lowered hand, nozzle forward
 	-- the textured uploads (WeaponMeshes UPLOADED)
 	Railgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.1, 0, 0), support = Vector3.new(0, 0.1, -1.0), scale = 0.75, both = true },
@@ -3482,8 +3484,8 @@ RunService:BindToRenderStep("MoveCameraRestore", Enum.RenderPriority.Camera.Valu
 		mv.magnet(dt) -- easy touch controls: the view drifts onto a target near the crosshair (TouchControls)
 	end
 end)
-mv.flying = function(): boolean -- the helicopter's pilot, the tank's driver: the mouse turns the sight (client/VehicleSight)
-	return (require(script.ChopperClient).flying or require(script.TankClient).driving) and not Menu.active
+mv.flying = function(): boolean -- the helicopter's and the UFO's pilot, the tank's driver: the mouse turns the sight (client/VehicleSight)
+	return (require(script.ChopperClient).flying or require(script.UFOClient).flying or require(script.TankClient).driving) and not Menu.active
 end
 RunService:BindToRenderStep("MoveCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local free = mv.ctrlCursor or mv.freeCursor and not isFirstPerson() -- Ctrl anywhere, O in third person

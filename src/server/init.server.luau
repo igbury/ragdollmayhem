@@ -30,7 +30,9 @@ local PoliceCar = require(script.PoliceCar)
 require(script.Tank) -- the tank, also on (its hooks are set below, by explode)
 require(script.MonsterTruck) -- the monster truck, also on (its ram is set below)
 require(script.RedCoupe) -- the sports car, also on (its ram is set below)
+require(script.MegaDozer) -- the mega dozer, also on (its ram is set below)
 require(script.Chopper) -- the helicopter, also on (its hooks are set below)
+require(script.UFO) -- the UFO, also on (it is given the dummies below, with the pools)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
 
 local PUNCH_RANGE = 11
@@ -184,6 +186,9 @@ local KINDS = {
 	-- medic: the only ones that dress a stump (Body.bandage); teal scrubs, a red cross on the chest
 	Medic = { weight = 6, traits = { "Calm" }, medic = true,
 		colors = { Color3.fromRGB(70, 150, 160), Color3.fromRGB(56, 128, 138) } },
+	-- the boxing ring's (server/BoxingRing): bare torso, trunks in their corner's colour
+	BoxerRed = { weight = 0, armor = 0.5, colors = { Color3.fromRGB(224, 172, 132), Color3.fromRGB(200, 34, 44), [4] = Color3.fromRGB(224, 172, 132) } },
+	BoxerBlue = { weight = 0, armor = 0.5, colors = { Color3.fromRGB(196, 140, 102), Color3.fromRGB(34, 92, 206), [4] = Color3.fromRGB(196, 140, 102) } },
 	-- Toolbox only (weight 0). `colors` 3 and 4: arms and head, when not the torso's / the skin.
 	Worker = { weight = 0, outfit = "Worker", -- hard hat, hi-vis vest, tool belt, boots
 		colors = { Color3.fromRGB(59, 92, 140), Color3.fromRGB(44, 62, 92) } },
@@ -2359,6 +2364,8 @@ local function trimDummies(limit: number?) -- `limit`: a lower cap than MAX_DUMM
 	for _, d in dummies do
 		if d.riding then
 			riders += 1 -- Downtown's cyclists (server/BikeRiders): the oldest, but never the ones to go
+		elseif d.ring then
+			riders += 1 -- nor the boxers (server/BoxingRing)
 		elseif d.state ~= "Dead" then
 			table.insert(living, d)
 		end
@@ -2373,7 +2380,7 @@ local function trimDummies(limit: number?) -- `limit`: a lower cap than MAX_DUMM
 end
 
 function RESPAWN.run(d, by)
-	if d.model:GetAttribute("TutorialFor") or not d.model.Parent then
+	if d.model:GetAttribute("TutorialFor") or d.boxer or not d.model.Parent then -- (server/BoxingRing puts the next one in)
 		return
 	end
 	-- past MAX_BODIES bodies the oldest go (one carried by someone stays a while longer)
@@ -3306,6 +3313,12 @@ do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket
 			smash(position, 5, speed * 0.6, dir * speed * 1.2 + UP * 35, 12)
 		end)
 	end
+	require(script.MegaDozer).ram = function(player: Player?, position: Vector3, radius: number, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "MegaDozer")
+			smash(position, radius, speed, dir * speed * 1.5 + UP * 34, 18)
+		end)
+	end
 	require(script.Chopper).explode = function(position: Vector3, player: Player?)
 		Wanted.act(player, "Chopper")
 		explode(position, Sfx.RPG_BOOM, 1.2)
@@ -3849,8 +3862,6 @@ weaponRemote.OnServerEvent:Connect(function(player, id, dir, from, aimed, swing)
 				knockDown(d, weapon.knockdown, "Knocked down")
 			end
 		elseif result.Instance:IsDescendantOf(gibFolder) then -- a loose limb: just knock it about
-			result.Instance:ApplyImpulse(blow * result.Instance.AssemblyMass * weapon.push * pushScale)
-		elseif result.Instance.Name == "Pin" and not result.Instance.Anchored then -- bowling pins (Map)
 			result.Instance:ApplyImpulse(blow * result.Instance.AssemblyMass * weapon.push * pushScale)
 		elseif weapon.chip and pellet == 1 then
 			Map.blast(target, weapon.chip, 30)
@@ -5002,6 +5013,11 @@ local function behave(d, now: number): boolean
 		return false
 	end
 	d.nextLook = now + 0.5
+	if d.ring then -- a boxer (server/BoxingRing): after the other one, and nobody else
+		local foe = d.foe
+		d.target = if foe and dummies[foe.model] and foe.state ~= "Dead" then foe else nil
+		return d.target ~= nil
+	end
 	if d.team then -- Toolbox TEAMS: after the nearest one of another team, whatever its trait
 		local enemy = nearestDummy(d, root)
 		if enemy then
@@ -5378,6 +5394,13 @@ require(script.Pools).start({ -- the acid, lava and electric pools between the l
 	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
 	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,
 })
+require(script.UFO).start({ dummies = dummies, knockDown = knockDown, release = release }) -- whom its laser sucks up
+require(script.BoxingRing).start({ -- the two who fight in the boxing ring
+	dummies = dummies, spawn = spawnDummy, say = say, stop = stopFighting,
+	bell = function(at: Vector3)
+		Sfx.play({ Sfx.PAN_HIT, 1.9, 0.7 }, at)
+	end,
+}, Map.ring)
 require(script.BikeRiders).start(spawnDummy, dummies) -- Downtown's cyclists: after the map, so their street is there to stand on
 -- What the Myth bosses (server/Monsters) do to the dummies: they hunt them, never the players.
 -- A table straight in the call: this script is at Luau's 200-locals limit.
@@ -5562,7 +5585,7 @@ Tutorial.start({
 	dummies = function(): { Model }
 		local list = {}
 		for model, d in dummies do
-			if not d.riding then -- Downtown's cyclists stay on their bikes (server/BikeRiders)
+			if not d.riding and not d.ring then -- Downtown's cyclists stay on their bikes (server/BikeRiders), the boxers in their ring
 				table.insert(list, model)
 			end
 		end

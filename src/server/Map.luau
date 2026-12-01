@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Sfx = require(game:GetService("ReplicatedStorage").Shared.Sfx)
 
 local Map = {}
+Map.ring = nil :: Model? -- the boxing ring (server/BoxingRing)
 Map.pads = {} :: { [string]: { CFrame } } -- where vehicles come out on the arena (server/PoliceCar.padSpot)
 
 local CUBE = 4 -- layout unit and floor depth
@@ -1133,7 +1134,7 @@ end
 
 -- Mayhem Park ---------------------------------------------------------------------------------
 -- The destructible arena (2*HALF square, x east, -z north) is split into themed zones round a
--- stone plaza: a statue to the north, a little town (NE), a park (NW), a ragdoll bowling lane
+-- stone plaza: a statue to the north, a little town (NE), a park (NW), a boxing ring
 -- (SW) and a building site (SE), joined by cobbled paths. Outside it, on the grass rim, the
 -- landmarks: a launch ramp with the pools to land in (N), a parkour canyon (E), a military base (W,
 -- past the forest, on the WEST extension),
@@ -1147,7 +1148,6 @@ local PATH = Color3.fromRGB(160, 150, 136)
 local ASPHALT = Color3.fromRGB(78, 77, 86)
 local PAVEMENT = Color3.fromRGB(132, 130, 138)
 local PARK = { Color3.fromRGB(46, 140, 72), Color3.fromRGB(40, 126, 64) }
-local LANE = Color3.fromRGB(206, 160, 100)
 local SAND = Color3.fromRGB(200, 164, 110)
 local MARBLE = Color3.fromRGB(226, 222, 214)
 local WATER = Color3.fromRGB(70, 150, 220)
@@ -1375,8 +1375,8 @@ local function floorLook(x: number, z: number, ix: number, iz: number): (Color3,
 	if x > 0 and z < 0 then -- town: a street between two rows of houses, pavement round them
 		return math.abs(x - 52) < 4 and ASPHALT or PAVEMENT, math.abs(x - 52) < 4 and Enum.Material.Asphalt or Enum.Material.Pavement
 	end
-	if x < 0 and z > 0 and math.abs(z - 52) < 5 and x < -24 then -- the bowling lane
-		return LANE, Enum.Material.WoodPlanks
+	if math.abs(x + 50) < 15 and math.abs(z - 51) < 15 then -- round the boxing ring
+		return PAVEMENT, Enum.Material.Pavement
 	end
 	if x > 0 and z > 0 then -- building site
 		return SAND, Enum.Material.Sand
@@ -1451,7 +1451,7 @@ local function rimLook(x: number, z: number): (Color3, Enum.Material, boolean?)
 	return GRASS[2], Enum.Material.Grass
 end
 
--- What is not part of the map itself: the signs' anchors and the bowling pins.
+-- What is not part of the map itself: the signs' anchors.
 local landmarks = Instance.new("Folder")
 landmarks.Name = "Landmarks"
 local function solid(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
@@ -1558,113 +1558,18 @@ local function hangar(at: CFrame)
 	Map.pads.hangar = bays
 end
 
--- Ragdoll bowling: ten real pins at the far end of the lane. A board counts them down; they
--- stand again a few seconds after the last one falls.
-local PIN_RESET = 6
-local function bowling(laneZ: number, headX: number)
-	local pins = {}
-	local stand = CFrame.Angles(0, 0, math.pi / 2)
-	for row = 0, 3 do
-		for i = 0, row do
-			local home = CFrame.new(headX - row * 2.2, 2.3, laneZ + (i - row / 2) * 2.4) * stand
-			local pin = Instance.new("Part")
-			pin.Name = "Pin"
-			pin.Shape = Enum.PartType.Cylinder
-			pin.Size = Vector3.new(4.4, 1.5, 1.5)
-			pin.Color = Color3.fromRGB(245, 242, 236)
-			pin.Material = Enum.Material.SmoothPlastic
-			pin.CustomPhysicalProperties = PhysicalProperties.new(0.4, 0.4, 0.3)
-			pin.CFrame = home
-			local stripe = Instance.new("Part")
-			stripe.Shape = Enum.PartType.Cylinder
-			stripe.Size = Vector3.new(0.5, 1.55, 1.55)
-			stripe.Color = Color3.fromRGB(214, 48, 49)
-			stripe.Material = Enum.Material.SmoothPlastic
-			stripe.Massless, stripe.CanCollide, stripe.CanQuery = true, false, false
-			stripe.CFrame = home * CFrame.new(1.2, 0, 0)
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = pin, stripe
-			weld.Parent = stripe
-			stripe.Parent = pin
-			pin.Parent = landmarks
-			table.insert(pins, { part = pin, home = home })
-		end
+-- The boxing ring (assets/boxingring, put in the place by its install.luau): like the helipad, it does not break.
+-- Who fights in it: server/BoxingRing.
+local function boxingRing(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("BoxingRing") :: Model?
+	if not kit then
+		warn("no ServerStorage.BoxingRing: run assets/boxingring/install.luau in Edit and save the place")
+		return
 	end
-	-- side rails and a back stop, so a thrown body stays on the lane, and the board standing on the stop.
-	-- All of it breaks (a landmark): the board is looked up whenever it is written, it may be a new one.
-	local text, color = "RAGDOLL BOWLING\nthrow a dummy!", Color3.fromRGB(255, 214, 90)
-	landmark("Bowling", function(add)
-		for _, side in { -1, 1 } do
-			add(CFrame.new(headX + 22, 0.6, laneZ + side * 5.5), Vector3.new(54, 1.2, 1), Color3.fromRGB(60, 58, 68), Enum.Material.Metal)
-		end
-		add(CFrame.new(headX - 9, 2.5, laneZ), Vector3.new(1, 5, 12), Color3.fromRGB(40, 38, 46), Enum.Material.Metal)
-		local board = add(CFrame.new(headX - 9, 8, laneZ), Vector3.new(0.4, 6, 14), Color3.fromRGB(28, 26, 34), Enum.Material.SmoothPlastic)
-		board.Name = "Scoreboard"
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Right -- +X: toward whoever throws
-		gui.PixelsPerStud = 40
-		gui.LightInfluence = 0
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.TextColor3 = color
-		label.Text = text
-		label.Parent = gui
-		gui.Parent = board
-	end)
-	local function show(t: string, c: Color3)
-		text, color = t, c
-		local lane = folder:FindFirstChild("Bowling")
-		local board = lane and lane:FindFirstChild("Scoreboard")
-		local gui = board and board:FindFirstChildOfClass("SurfaceGui")
-		local label = gui and gui:FindFirstChildOfClass("TextLabel")
-		if label then
-			label.Text, label.TextColor3 = t, c
-		end
-	end
-
-	local function down(pin): boolean
-		return pin.part.CFrame.RightVector.Y < 0.75 or (pin.part.Position - pin.home.Position).Magnitude > 2.5
-	end
-	local function reset()
-		for _, pin in pins do
-			pin.part.Anchored = true
-			pin.part.CFrame = pin.home
-			pin.part.AssemblyLinearVelocity = Vector3.zero
-			pin.part.AssemblyAngularVelocity = Vector3.zero
-			pin.part.Anchored = false
-			if pin.part:IsDescendantOf(workspace) then pin.part:SetNetworkOwner(nil) end
-		end
-		show("RAGDOLL BOWLING\nthrow a dummy!", Color3.fromRGB(255, 214, 90))
-	end
-	task.spawn(function()
-		reset()
-		local resetAt, shown = nil, 0
-		while true do
-			task.wait(0.25)
-			local count = 0
-			for _, pin in pins do
-				if down(pin) then
-					count += 1
-				end
-			end
-			if count > shown then
-				shown = count
-				resetAt = os.clock() + PIN_RESET
-				if count == #pins then
-					show("STRIKE!", Color3.fromRGB(255, 90, 70))
-				else
-					show(`{count} / {#pins}`, color)
-				end
-			end
-			if resetAt and os.clock() >= resetAt then
-				resetAt, shown = nil, 0
-				reset()
-			end
-		end
-	end)
+	local ring = kit:Clone()
+	ring:PivotTo(at + Vector3.yAxis * 0.05) -- off the ground by a hair: its floor would flicker in it
+	ring.Parent = folder
+	Map.ring = ring
 end
 
 -- A parked car facing `yaw`: body, glass cabin, wheels, lights. Its own origin, so its bricks line up with it.
@@ -2509,10 +2414,10 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		at(if i == 4 then "ParkPine" else ({ "OakA", "OakB", "OakC" })[i % 3 + 1], t[1], t[2])
 	end
 	at("Kiosk", -28, -38, 1)
-	-- bowling (SW): the lane runs along z = 52, pins at its west end; cover beside it
-	bowling(52, -70)
+	-- the boxing ring (SW), cover beside it
+	boxingRing(CFrame.new(-50, 0, 51))
 	at("Wall", -52, 32)
-	at("Rock", -36, 70)
+	at("Rock", -30, 72)
 	at("OakB", -72, 30)
 	-- building site (SE): two scaffolds, a tower crane swinging its load over them, a cement mixer, crates
 	at("Scaffold", 44, 56)
@@ -2587,7 +2492,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	-- zone names inside the arena
 	sign("TOWN", Vector3.new(52, 22, -50), Color3.fromRGB(255, 150, 120))
 	sign("PARK", Vector3.new(-48, 22, -48), Color3.fromRGB(130, 230, 140))
-	sign("BOWLING", Vector3.new(-48, 18, 52), Color3.fromRGB(255, 214, 90))
+	sign("BOXING RING", Vector3.new(-50, 16, 51), Color3.fromRGB(255, 110, 130))
 	sign("BUILDING SITE", Vector3.new(52, 34, 52), Color3.fromRGB(255, 190, 70))
 	landmarks.Parent = workspace
 	folder.Parent = workspace

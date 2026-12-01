@@ -252,6 +252,7 @@ function TutorialHud.start()
 			Gravgun = `{M}: pull a body in · {A}: launch it (nothing held: punt)`,
 			BalloonGun = `{A}: tie a balloon to the limb you hit · 3 lift them up`,
 			Balloon = `{A}: tie a balloon to a limb in reach · 3 lift them up`,
+			NailGun = `{HA}: nail them to whatever is behind them · {M}: aim`,
 			Railgun = `{HA}: charge, then it fires through everything`,
 			GrenadeLauncher = `{A}: lob a grenade · six, then a reload`,
 			Extinguisher = `{HA}: foam · {M} + {A}: bash`,

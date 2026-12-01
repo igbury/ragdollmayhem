@@ -2,13 +2,15 @@
 -- Driving the cars (server/PoliceCar). While the local player sits in a DriveSeat: W/S (or the stick,
 -- or touch) drive the rear wheels, A/D turn the front ones, the camera sits behind the car, Space gets
 -- out. The monster truck (a car with "Stamina", server/MonsterTruck) keeps its speed through what it smashes,
--- and stands still while it is "Stalled". A "Smooth" car (server/RedCoupe) moves as client/SmoothDrive says. Every car with a siren and a driver flashes its light bar. Runs itself when required.
+-- and stands still while it is "Stalled". A "Smooth" car (server/RedCoupe) moves as client/SmoothDrive says,
+-- one on "Tracks" (server/MegaDozer) as client/MegaDozer. Every car with a siren and a driver flashes its light bar. Runs itself when required.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Sfx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sfx"))
 local SlowTime = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SlowTime"))
+local MegaDozer = require(script.Parent:WaitForChild("MegaDozer"))
 local SmoothDrive = require(script.Parent:WaitForChild("SmoothDrive"))
 local VehicleBar = require(script.Parent:WaitForChild("VehicleBar"))
 
@@ -85,7 +87,7 @@ local gui: ScreenGui? = nil
 local park: (() -> ())? = nil
 
 -- the truck's stamina, as the helicopter's Hp
-local function staminaHud(): (number, boolean) -> ()
+local function staminaHud(endless: boolean): (number, boolean) -> ()
 	local g = Instance.new("ScreenGui")
 	g.Name, g.IgnoreGuiInset, g.ResetOnSpawn = "TruckHud", true, false
 	local fill = VehicleBar.new(g)
@@ -98,7 +100,7 @@ local function staminaHud(): (number, boolean) -> ()
 	gui = g
 	return function(share: number, stalled: boolean)
 		fill(share)
-		text.Text = if stalled then "OUT OF STAMINA - RECOVERING" else "STAMINA"
+		text.Text = if stalled then "OUT OF STAMINA - RECOVERING" elseif endless then "UNLIMITED STAMINA" else "STAMINA"
 		text.TextColor3 = if stalled then Color3.fromRGB(255, 110, 90) else Color3.new(1, 1, 1)
 	end
 end
@@ -125,7 +127,7 @@ end
 local function onSeat(part: BasePart?)
 	stop()
 	local car = part and part:IsA("VehicleSeat") and part.Parent
-	if not (car and car:IsA("Model") and CollectionService:HasTag(car, "Car")) or car:GetAttribute("Tank") or car:GetAttribute("Bike") or car:GetAttribute("Chopper") then -- client/TankClient, BikeClient, ChopperClient
+	if not (car and car:IsA("Model") and CollectionService:HasTag(car, "Car")) or car:GetAttribute("Tank") or car:GetAttribute("Bike") or car:GetAttribute("Chopper") or car:GetAttribute("Ufo") then -- client/TankClient, BikeClient, ChopperClient, UFOClient
 		return
 	end
 	local seat = part :: VehicleSeat
@@ -143,8 +145,10 @@ local function onSeat(part: BasePart?)
 	local glide: ((number, boolean) -> ())? = nil
 	if car:GetAttribute("Smooth") then
 		glide, park = SmoothDrive.start(car, seat, chassis, list)
+	elseif car:GetAttribute("Tracks") then
+		glide, park = MegaDozer.start(car, seat, chassis)
 	end
-	local show = if car:GetAttribute("Stamina") then staminaHud() else nil
+	local show = if car:GetAttribute("Stamina") then staminaHud(car:GetAttribute("Endless") == true) else nil
 	local pace, stuck = 0, 0 -- the truck: the speed it keeps (along its nose, signed), how long it has been held up
 	local function keepPace(throttle: number, dt: number)
 		local flat = chassis.CFrame.LookVector * Vector3.new(1, 0, 1)
@@ -176,7 +180,9 @@ local function onSeat(part: BasePart?)
 				local v = chassis.AssemblyLinearVelocity
 				chassis.AssemblyLinearVelocity = v - v * Vector3.new(1, 0, 1) * math.min(1, STALL_BRAKE * dt)
 			end
-			keepPace(throttle, dt)
+			if not glide then
+				keepPace(throttle, dt)
+			end
 		end
 		-- grip: on its wheels on the ground, the slide sideways dies out, speed presses it down and
 		-- the body stops rocking side to side (we own its physics, so we may push it)
@@ -273,7 +279,7 @@ end
 RunService.Heartbeat:Connect(function()
 	local now = os.clock()
 	for _, car in CollectionService:GetTagged("Car") do
-		if not car:IsA("Model") or car:GetAttribute("Tank") or car:GetAttribute("Chopper") or (car:GetAttribute("Bike") and not car:GetAttribute("Engine")) then -- the tank and the helicopter sound themselves; a bike has no engine (the motorcycle has)
+		if not car:IsA("Model") or car:GetAttribute("Tank") or car:GetAttribute("Chopper") or car:GetAttribute("Ufo") or (car:GetAttribute("Bike") and not car:GetAttribute("Engine")) then -- the tank, the helicopter and the UFO sound themselves; a bike has no engine (the motorcycle has)
 			continue
 		end
 		local chassis = (car:FindFirstChild("Chassis") or car.PrimaryPart) :: BasePart?

@@ -179,6 +179,7 @@ Sfx.WEAPON = {
 	Harpoon = { fire = { Sfx.HARPOON_FIRE or Sfx.BOW_RELEASE, Sfx.HARPOON_FIRE and 1 or 0.8 }, hit = { Sfx.KNIFE_HIT, 1 } },
 	Grapple = { fire = { Sfx.HARPOON_FIRE or Sfx.BOW_RELEASE, Sfx.HARPOON_FIRE and 1.3 or 1 }, hit = { Sfx.CROWBAR_HIT, 0.8 } },
 	Gravgun = { fire = { Sfx.ROCKET_JUMP_POP, 0.7 }, hit = { Sfx.BODY_THUD, 0.9 } },
+	NailGun = { fire = { Sfx.HARPOON_FIRE or Sfx.HANDGUN, 2, 0.55 }, hit = BULLET },
 	BalloonGun = { fire = { Sfx.ROCKET_JUMP_POP, 1.6, 0.8 } },
 	Balloon = { fire = { Sfx.ROCKET_JUMP_POP, 2.4, 0.35 } },
 	LeafBlower = { fire = { Sfx.DASH_WHOOSH, 0.45, 0.9 } }, -- once every HUSH s

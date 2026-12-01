@@ -20,6 +20,7 @@ WEAPONS = {
     "GrenadeLauncher": ("grenade_launcher/grenade_launcher.blend", "Launcher_Body", {"Launcher_Drum": "Drum"}),
     "Extinguisher": ("extinguisher/extinguisher.blend", "Extinguisher_Body", {}),
     "Binoculars": ("binoculars/binoculars.blend", "Binoculars_Body", {}),
+    "NailGun": ("../nailgun/nail_gun.blend", "NailGun_Main", {}),
 }
 INK_UV = (0.993, 0.993)
 

@@ -831,7 +831,7 @@ def select(objs):
     bpy.context.view_layer.objects.active = objs[0]
 
 
-def outline(name, parts, pivot, t, mat, coll):
+def outline(name, parts, pivot, t, mat, coll, floor=0.012):
     """Inverted hull from the unbevelled pieces: pushed out by t, flipped, buried faces dropped."""
     trees = []
     for P in parts:
@@ -867,7 +867,8 @@ def outline(name, parts, pivot, t, mat, coll):
                 bm.faces.new([cp[v] for v in f.verts[:]][::-1])
             b.free()
     for v in bm.verts:
-        v.co.z = max(v.co.z, 0.012)  # under the belt: a rim just over the ground
+        v.co.z = max(v.co.z, floor)  # under the belt: a rim just over the ground
+    bm.normal_update()  # without it a concave face is triangulated across its dents
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-7], context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")

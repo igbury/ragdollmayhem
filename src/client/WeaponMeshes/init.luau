@@ -43,6 +43,10 @@ local UPLOADED = {
 		lo = Vector3.new(-0.392, -0.232, -2.089), hi = Vector3.new(0.392, 1.164, 1.089),
 		pieces = { Drum = { mesh = 83951934685776, texture = 133691906450402, at = Vector3.new(0, 0.482, -0.946) } },
 	},
+	NailGun = { -- (the gauge with it: nothing on it moves)
+		mesh = 135348629640878, texture = 111872334439149,
+		lo = Vector3.new(-0.2, -0.638, -0.977), hi = Vector3.new(0.2, 0.607, 0.334),
+	},
 	Extinguisher = {
 		mesh = 76753302653779, texture = 92290113214980,
 		lo = Vector3.new(-0.866, -1.85, -0.359), hi = Vector3.new(0.303, 0.296, 0.359),

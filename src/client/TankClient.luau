@@ -17,6 +17,7 @@ local UIS = game:GetService("UserInputService")
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
 local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
 
+local TrackDrive = require(script.Parent:WaitForChild("TrackDrive"))
 local VehicleSight = require(script.Parent:WaitForChild("VehicleSight"))
 local remote = ReplicatedStorage:WaitForChild("TankControl") :: RemoteEvent
 
@@ -24,17 +25,12 @@ local player = Players.LocalPlayer
 local Tank = { driving = false } -- client init holds the mouse in the middle meanwhile
 
 -- Driving feel. Calibration knobs: try them in play.
-local ACCEL = 26 -- studs/s² speeding up (0 to 42 in about 1.6 s)
-local BRAKE = 50 -- studs/s² slowing down
-local TURN, TURN_FAST = math.rad(80), math.rad(50) -- a second, on the spot and at full speed
-local TURN_ACCEL = math.rad(320)
-local TURN_SLOWS = 0.2 -- share of its speed a full turn takes
-local PUSH = 200 -- studs/s² at most the drive pulls the hull toward its wanted speed
-local TWIST = 16 -- rad/s² at most it pulls the turn rate
-local SLIP = 12 -- studs/s the wanted speed may run ahead of the real one (blocked: no wind-up)
-local GRIP = 10 -- per second: how fast a sideways slide dies out
-local STEADY = 5 -- per second: how fast rocking and rolling die out (it does not tip in turns)
-local GROUND_RAYS, GROUND_RAY = { -9, 0, 9 }, 6.5 -- studs along the hull, and down from its middle
+local TUNE: TrackDrive.Tune = {
+	accel = 26, brake = 50, -- 0 to 42 in about 1.6 s
+	turn = math.rad(80), turnFast = math.rad(50), turnAccel = math.rad(320), turnSlows = 0.2,
+	push = 200, twist = 16, slip = 12, grip = 10, steady = 5,
+	rays = { -9, 0, 9 }, ray = 6.5,
+}
 local RIGHT_AFTER = 1.5 -- seconds on its side before it is put back on its tracks
 local CAMERA_DIST = 36
 local CAMERA_UP = 13 -- studs the view is raised by: the tank stays under the sight
@@ -48,8 +44,7 @@ local TRUNNIONS = Vector3.new(0, 1.285, -4.465) -- from the turret's pivot
 local KICK = 1.3
 
 -- every tank: its joints, found once
-type Rig = { chassis: BasePart, yawM: Weld, pitchM: Weld, mount: Weld, rcwsYaw: Weld, rcwsPitch: Weld, gun: BasePart, spins: { Weld },
-	gone: { [number]: number }, tracks: { [number]: { BasePart } }, phase: { [number]: number }, scroll: { [number]: number },
+type Rig = { chassis: BasePart, yawM: Weld, pitchM: Weld, mount: Weld, rcwsYaw: Weld, rcwsPitch: Weld, gun: BasePart, belts: TrackDrive.Belts,
 	kick: number, firedAt: number, aim: Vector2, lastYaw: CFrame?, loops: { Sound }?, speed: number, crashAt: number }
 local rigs: { [Model]: Rig } = {}
 
@@ -67,19 +62,10 @@ local function rigOf(model: Model): Rig?
 	local rig: Rig = {
 		chassis = model:FindFirstChild("Chassis") :: BasePart, gun = model:FindFirstChild("Gun") :: BasePart,
 		yawM = at("Turret", "Yaw"), pitchM = at("Gun", "Pitch"), mount = at("K2PL_MainGun", "Mount"),
-		rcwsYaw = at("K2PL_RCWS_Base", "RcwsYaw"), rcwsPitch = at("K2PL_RCWS_Weapon", "RcwsPitch"), spins = {},
-		gone = { [-1] = 0, [1] = 0 }, tracks = { [-1] = {}, [1] = {} }, phase = { [-1] = 0, [1] = 0 }, scroll = { [-1] = 0, [1] = 0 },
+		rcwsYaw = at("K2PL_RCWS_Base", "RcwsYaw"), rcwsPitch = at("K2PL_RCWS_Weapon", "RcwsPitch"),
+		belts = TrackDrive.belts(model, "K2PL_Track_", PHASES, PHASE, TRACK_HALF),
 		kick = 0, firedAt = -99, aim = Vector2.zero, speed = 0, crashAt = 0,
 	}
-	for _, d in model:GetChildren() do
-		if d.Name == "Wheel" then
-			table.insert(rig.spins, d:FindFirstChild("Spin") :: Weld)
-		end
-	end
-	for k = 0, PHASES - 1 do
-		table.insert(rig.tracks[-1], model:FindFirstChild("K2PL_Track_L" .. k) :: BasePart)
-		table.insert(rig.tracks[1], model:FindFirstChild("K2PL_Track_R" .. k) :: BasePart)
-	end
 	rigs[model] = rig
 	return rig
 end
@@ -109,12 +95,7 @@ local function drive(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local camera = workspace.CurrentCamera
 	local ray = RaycastParams.new()
 	ray.FilterDescendantsInstances = { model, player.Character :: Model }
-	-- the rollers roll free while we drive (the server's copy keeps them braked for when we leave)
-	for _, d in model:GetDescendants() do
-		if d:IsA("CylindricalConstraint") then
-			d.MotorMaxTorque = 0
-		end
-	end
+	TrackDrive.free(model)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false) -- Space does not get out
 	local function getOut()
 		humanoid.Sit = false
@@ -131,7 +112,7 @@ local function drive(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local since, sentAt, clicked = os.clock(), 0, -KEEP
 	local _, yaw = (rig.yawM:GetAttribute("Base") :: CFrame):ToObjectSpace(rig.yawM.C0):ToEulerAnglesYXZ()
 	local pitch = (rig.pitchM:GetAttribute("Base") :: CFrame):ToObjectSpace(rig.pitchM.C0):ToEulerAnglesYXZ()
-	local speedNow, spinNow = 0, 0 -- the drive's wanted forward speed and turn rate, ramped
+	local step = TrackDrive.start(model, chassis, seat, ray, TUNE)
 	local tipped = 0
 	Tank.driving = true
 
@@ -204,35 +185,8 @@ local function drive(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		if not seat.Parent or model:GetAttribute("Wrecked") then
 			return
 		end
+		step(dt)
 		local cf = chassis.CFrame
-		local grounded = false
-		for _, z in if cf.UpVector.Y > 0.5 then GROUND_RAYS else {} do
-			grounded = grounded or workspace:Raycast(cf * Vector3.new(0, 0, z), -cf.UpVector * GROUND_RAY, ray) ~= nil
-		end
-		if grounded then
-			-- the wanted speed and turn ramp in, then the hull is pulled toward them with a bounded push each
-			-- frame: enough to beat the rollers scrubbing sideways, never a shove through a wall (blocked,
-			-- the wanted speed stays near the real one)
-			local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
-			local v = chassis.AssemblyLinearVelocity
-			local now = cf.LookVector:Dot(v)
-			local maxS = stat(model, "MaxSpeed")
-			local forward = throttle * (if throttle > 0 then maxS else stat(model, "BackSpeed")) * (1 - TURN_SLOWS * math.abs(steer))
-			local rate = if math.abs(forward) > math.abs(speedNow) and forward * speedNow >= 0 then ACCEL else BRAKE
-			speedNow += math.clamp(forward - speedNow, -rate * dt, rate * dt)
-			speedNow = math.clamp(speedNow, now - SLIP, now + SLIP)
-			v += cf.LookVector * math.clamp(speedNow - now, -PUSH * dt, PUSH * dt) - cf.RightVector * cf.RightVector:Dot(v) * math.min(1, GRIP * dt)
-			chassis.AssemblyLinearVelocity = v
-			local spin = -steer * (TURN + (TURN_FAST - TURN) * math.min(math.abs(now) / maxS, 1)) -- + is a left turn
-			local w = chassis.AssemblyAngularVelocity
-			local wy = cf.UpVector:Dot(w)
-			spinNow += math.clamp(spin - spinNow, -TURN_ACCEL * dt, TURN_ACCEL * dt)
-			spinNow = math.clamp(spinNow, wy - 0.8, wy + 0.8)
-			w += cf.UpVector * math.clamp(spinNow - wy, -TWIST * dt, TWIST * dt)
-			w -= cf.LookVector * cf.LookVector:Dot(w) * math.min(1, STEADY * dt)
-			w -= cf.RightVector * cf.RightVector:Dot(w) * math.min(1, STEADY * 0.5 * dt)
-			chassis.AssemblyAngularVelocity = w
-		end
 		local still = chassis.AssemblyLinearVelocity.Magnitude < 4
 		tipped = if cf.UpVector.Y < 0.4 and still then tipped + dt else 0
 		if tipped > RIGHT_AFTER then
@@ -347,16 +301,6 @@ local function silence(rig: Rig)
 	rig.loops = nil
 end
 
--- the track's phase that is seen: the mesh of it (Roblox cannot scroll a mesh's texture)
-local function show(rig: Rig, side: number, phase: number)
-	if phase ~= rig.phase[side] then
-		rig.phase[side] = phase
-		for i, part in rig.tracks[side] do
-			part.Transparency = if i - 1 == phase then 0 else 1
-		end
-	end
-end
-
 -- Per frame for every tank: wheels and tracks, the roof gun, the barrel coming back from its kick, and the
 -- sounds: diesel idling into a drive roar, the track clatter by speed, the turret's whine while it turns,
 -- a crunch when it stops dead.
@@ -372,9 +316,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		if car:GetAttribute("Wrecked") then
 			silence(rig)
-			for side = -1, 1, 2 do
-				show(rig, side, 0) -- the one that comes off
-			end
+			rig.belts.rest()
 			rigs[car] = nil
 			continue
 		end
@@ -383,17 +325,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local v = chassis.AssemblyLinearVelocity
 		local forward = cf.LookVector:Dot(v)
 		local wy = cf.UpVector:Dot(chassis.AssemblyAngularVelocity)
-		for side = -1, 1, 2 do
-			local step = (forward + side * wy * TRACK_HALF) * dt -- turning left, the left track is slower
-			rig.gone[side] += step
-			rig.scroll[side] += math.clamp(step / PHASE, -0.9, 0.9) -- faster than that it would seem to run backward
-			show(rig, side, math.floor(rig.scroll[side]) % PHASES)
-		end
-		for _, m in rig.spins do
-			local wheel = m.Part1 :: BasePart
-			local side = wheel:GetAttribute("Side") :: number
-			turned(m, CFrame.Angles(side * rig.gone[side] / (wheel:GetAttribute("Radius") :: number), 0, 0)) -- (the right ones are turned half round)
-		end
+		rig.belts.roll(dt)
 		local driven = (car:GetAttribute("Driver") or "") ~= ""
 		if not (session and car:GetAttribute("Driver") == player.Name) then
 			rig.aim = Vector2.new(stat(car, "AimYaw"), stat(car, "AimPitch"))

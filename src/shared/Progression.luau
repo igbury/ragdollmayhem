@@ -56,6 +56,7 @@ Progression.PRICE = {
 	Grapple = 1300,
 	Gravgun = 1500,
 	BalloonGun = 900,
+	NailGun = 1600,
 	Balloon = 400,
 	LeafBlower = 1100,
 	Shotgun = 1450,
@@ -87,6 +88,8 @@ Progression.PRICE = {
 	MonsterTruck = 6000,
 	Chopper = 6000,
 	Tank = 8000,
+	UFO = 15000,
+	MegaDozer = 25000, -- nothing stops it: the dearest thing there is
 }
 Progression.GROUP = { Frostgun = true } -- only for joining the group
 -- [weapon id] = kills (the Kills attribute, saved): the MEDIC tools that were free unlock by kill count, not cash

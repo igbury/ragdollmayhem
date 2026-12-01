@@ -293,6 +293,8 @@ local function damage(model: Model, amount: number)
 	end
 end
 
+Chopper.damage = damage -- the UFO's too (server/UFO)
+
 local function each(fn: (Model, BasePart) -> ())
 	for _, car in CollectionService:GetTagged("Car") do
 		if car:IsA("Model") and car:GetAttribute("Chopper") and car:IsDescendantOf(workspace) and car.PrimaryPart and not car:GetAttribute("Wrecked") then

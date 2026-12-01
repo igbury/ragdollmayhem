@@ -1,0 +1,324 @@
+{
+ "Dozer_Chassis_Body": {
+  "centre": [
+   -0.0,
+   9.0,
+   1.407
+  ],
+  "size": [
+   14.357,
+   11.714,
+   32.185
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -9.0,
+   -1.407
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_TrackFrames": {
+  "centre": [
+   -0.0,
+   5.723,
+   0.089
+  ],
+  "size": [
+   20.714,
+   7.268,
+   20.964
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -5.723,
+   -0.089
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Wheels": {
+  "centre": [
+   -0.0,
+   5.486,
+   0.036
+  ],
+  "size": [
+   15.643,
+   9.735,
+   24.321
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -5.486,
+   -0.036
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Tracks": {
+  "centre": [
+   -0.0,
+   5.246,
+   0.056
+  ],
+  "size": [
+   16.429,
+   10.497,
+   25.366
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -5.246,
+   -0.056
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Blade": {
+  "centre": [
+   -0.0,
+   6.459,
+   -9.247
+  ],
+  "size": [
+   22.857,
+   12.918,
+   27.871
+  ],
+  "pivot": [
+   -0.0,
+   3.143,
+   3.393
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -3.316,
+   12.639
+  ],
+  "moves": "pitch about X"
+ },
+ "Dozer_Hydraulics": {
+  "centre": [
+   -0.0,
+   8.972,
+   -14.857
+  ],
+  "size": [
+   19.429,
+   9.115,
+   8.813
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -8.972,
+   14.857
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Cab": {
+  "centre": [
+   -0.0,
+   16.491,
+   -0.932
+  ],
+  "size": [
+   9.429,
+   7.268,
+   8.576
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -16.491,
+   0.932
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Glass": {
+  "centre": [
+   -0.0,
+   16.821,
+   -0.877
+  ],
+  "size": [
+   7.705,
+   4.071,
+   6.519
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -16.821,
+   0.877
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Walkways_Rails": {
+  "centre": [
+   -0.16,
+   9.568,
+   1.345
+  ],
+  "size": [
+   15.819,
+   13.421,
+   31.831
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.16,
+   -9.568,
+   -1.345
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Details": {
+  "centre": [
+   -0.0,
+   13.861,
+   2.193
+  ],
+  "size": [
+   16.714,
+   16.723,
+   31.039
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -13.861,
+   -2.193
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Lights_Neon": {
+  "centre": [
+   -0.0,
+   16.105,
+   2.194
+  ],
+  "size": [
+   13.24,
+   9.351,
+   31.043
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -16.105,
+   -2.194
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Lights_Neon_Beacon": {
+  "centre": [
+   -0.0,
+   20.554,
+   1.5
+  ],
+  "size": [
+   8.713,
+   0.679,
+   0.75
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -20.554,
+   -1.5
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Body_Outline": {
+  "centre": [
+   -0.0,
+   11.071,
+   2.209
+  ],
+  "size": [
+   17.414,
+   18.13,
+   30.852
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -11.071,
+   -2.209
+  ],
+  "moves": "fixed to the body"
+ },
+ "Dozer_Blade_Outline": {
+  "centre": [
+   -0.0,
+   6.556,
+   -9.32
+  ],
+  "size": [
+   23.129,
+   13.026,
+   28.288
+  ],
+  "pivot": [
+   -0.0,
+   3.143,
+   3.393
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -3.413,
+   12.712
+  ],
+  "moves": "pitch about X"
+ }
+}

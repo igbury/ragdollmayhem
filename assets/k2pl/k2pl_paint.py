@@ -71,7 +71,7 @@ def unwrap(objs, boost, tree):
 
 
 # ---------------------------------------------------------------- ambient occlusion (Cycles), near and far in one bake
-def bake_ao(objs, occluders, name):
+def bake_ao(objs, occluders, name, dist=(0.05, 0.42)):
     img = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=True)
     img.colorspace_settings.name = "Non-Color"
     m = bpy.data.materials.new("AO")
@@ -79,7 +79,7 @@ def bake_ao(objs, occluders, name):
     nt = m.node_tree
     nt.nodes.clear()
     comb = nt.nodes.new("ShaderNodeCombineColor")
-    for k, d in ((0, 0.05), (1, 0.42)):
+    for k, d in enumerate(dist):
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
         ao.samples = 32
         ao.inputs["Distance"].default_value = d

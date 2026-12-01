@@ -1205,6 +1205,28 @@ function COMIC_SHOTS.Railgun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distan
 	Fx.shake(muzzle, 0.7, 0.2)
 end
 
+-- a nail: so quick that it is seen as a streak, and left stuck in what it hit (one in a body is the server's)
+local NAIL = Color3.fromRGB(150, 156, 166)
+function COMIC_SHOTS.NailGun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distance: number, landed: boolean, onBody: boolean?)
+	local look = aimCf.LookVector
+	local nail, trail = part(Enum.PartType.Block, NAIL, Enum.Material.Metal), part(Enum.PartType.Block, WHITE)
+	run(math.clamp(distance / 420, 0.03, 0.25), { nail, trail }, function(a)
+		local p = muzzle:Lerp(to, a)
+		stick(nail, p - look * 1.2, p, 0.13)
+		stick(trail, muzzle:Lerp(to, math.max(a - 0.35, 0)), p - look * 1.2, 0.05)
+		trail.Transparency = 0.45
+	end)
+	Fx.glint(muzzle, 1.1, TRACER, 0.05)
+	if landed and not onBody then
+		local shank, head = part(Enum.PartType.Block, NAIL, Enum.Material.Metal), part(Enum.PartType.Cylinder, NAIL, Enum.Material.Metal)
+		stick(shank, to - look * 0.8, to + look * 0.5, 0.13)
+		head.Size = Vector3.new(0.12, 0.42, 0.42)
+		head.CFrame = CFrame.lookAlong(to - look * 0.8, look) * CFrame.Angles(0, math.pi / 2, 0)
+		run(6, { shank, head }, function() end)
+		Fx.sparks(to, 3, 2, TRACER, -look, 0.2)
+	end
+end
+
 function COMIC_SHOTS.GrenadeLauncher(muzzle: Vector3, _, aimCf: CFrame)
 	Fx.glint(muzzle, 2.4, FLAME[2], 0.07)
 	local puff = part(Enum.PartType.Ball, Color3.fromRGB(225, 222, 215), Enum.Material.SmoothPlastic)
@@ -1232,7 +1254,7 @@ local HIT_STRENGTH = {
 	BoxingGloves = 1, BoxingHeavy = 2.4, Pan = 2.2, Sledgehammer = 2.6, Bat = 1.8, Axe = 1.8, Crowbar = 1.3,
 	Katana = 1.5, KnifeSlash = 1, Spear = 1.4, Lightsaber = 1.6, Baton = 1.3,
 	Sniper = 2.4, Revolver = 1.2, Shotgun = 1.1, Harpoon = 1.4, Knife = 1.2,
-	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, BalloonGun = 0, LeafBlower = 0,
+	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, NailGun = 0.4, BalloonGun = 0, LeafBlower = 0,
 	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, Binoculars = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
 	-- (the throwables' blasts shake on their own; the grapple's kick has its own)
 	Grenade = 0, Molotov = 0, TNT = 0, C4 = 0, Landmine = 0, Rocket = 0, Bandage = 0, Cast = 0, Balloon = 0, HealSyringe = 0,

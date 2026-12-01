@@ -78,6 +78,7 @@ local ABOUT = {
 	Grapple = "Click: zip there, WASD steers (on them: flying kick)",
 	Gravgun = "Right click: pull a body in and hold it. Click: launch it (empty: punt)",
 	BalloonGun = "Ties a balloon to the limb you hit: 1 slows a fall, 2 hover, 3+ lift",
+	NailGun = "Nails stay in them. Near a wall or the floor: nails the limb to it",
 	Railgun = "Hold to charge: one beam through everything in line",
 	GrenadeLauncher = "Six lobbed grenades, then a reload",
 	Extinguisher = "Hold: foam puts out fires, they slip. Aim + click: bash",
