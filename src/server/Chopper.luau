@@ -30,13 +30,15 @@ export type Spec = {
 	chassis: { size: Vector3, at: Vector3 }, -- the cabin: the only part with mass
 	solid: { { any } }, -- what else collides: name, size, middle, shape, friction ("Boom" takes blasts like the cabin)
 	hub: Vector3, tailHub: Vector3, -- the rotors' pivots
-	blades: number, -- studs from the hub to the tips
+	blades: number, -- studs from the hub to the tips (0: none, the jet)
 	pilot: Vector3, passengers: { Vector3 }, -- the seats
 	door: Vector3, -- the pilot's prompt
 	out: number, -- studs to the side they get out
 	ram: { number }, -- what its nose bowls over: studs ahead of the cabin's middle, radius
 	armor: number, -- share of a blast that gets through
 	join: ((BasePart, BasePart, CFrame) -> boolean)?, -- holds a mesh in its own way (chassis, mesh, origin): true, it did
+	hold: boolean?, -- hovers where it came out until its first pilot gets in (the jet: no landing gear)
+	crash: { number }?, -- its own HARD and SMASHED (the jet: a hard turn at its speed bends its velocity more than HARD a tick)
 }
 local specs: { [string]: Spec } = {}
 
@@ -187,6 +189,17 @@ local function build(model: Model, _, origin: CFrame): (BasePart, VehicleSeat, V
 	local smoke = Instance.new("Smoke") -- shot up: it trails smoke
 	smoke.Color, smoke.Size, smoke.RiseVelocity, smoke.Opacity, smoke.Enabled = Color3.fromRGB(60, 60, 62), 1.5, 5, 0.15, false
 	smoke.Parent = chassis
+	if spec.hold then -- (once a pilot is in, it is theirs to fly: client/ChopperClient)
+		lift.Enabled, upright.Enabled, lift.MaxForce, lift.VectorVelocity = true, true, math.huge, Vector3.zero
+		upright.CFrame = origin.Rotation
+		local wait: RBXScriptConnection
+		wait = model:GetAttributeChangedSignal("Driver"):Connect(function()
+			if (model:GetAttribute("Driver") or "") ~= "" then
+				wait:Disconnect()
+				lift.Enabled, upright.Enabled = false, false
+			end
+		end)
+	end
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "DriveSeat"
@@ -218,7 +231,7 @@ local function build(model: Model, _, origin: CFrame): (BasePart, VehicleSeat, V
 	end
 	local door = Instance.new("Attachment")
 	door.Name, door.Position = "PassengerDoor", spec.door * Vector3.new(-1, 1, 1) - spec.chassis.at
-	door.Parent = chassis
+	door.Parent = if #seats > 0 then chassis else nil -- (none: no prompt)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "Ride along", PoliceCar.KINDS[model.Name].label
 	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.T, Enum.KeyCode.ButtonL3
@@ -247,7 +260,7 @@ end
 -- `name` becomes a kind of vehicle: `spec` says what it is made of, `kind` is the rest of its PoliceCar.KINDS entry.
 function Chopper.kind(name: string, kind: any, spec: Spec)
 	specs[name] = spec
-	kind.action, kind.pad, kind.padOnly, kind.build, kind.eject = "Fly", "helipad", true, build, 45
+	kind.action, kind.pad, kind.padOnly, kind.build, kind.eject = "Fly", kind.pad or "helipad", true, build, 45
 	function kind.preview(): Model -- a still copy for the Arsenal card, origin on the ground
 		local source = spec.source()
 		local m = if source then source:Clone() else Instance.new("Model")
@@ -405,7 +418,7 @@ remote.OnServerEvent:Connect(function(player, target)
 	Chopper.rocket(player.Character :: Model, from, to.Unit, through)
 end)
 
-type Flight = { v: Vector3, pilot: string, since: number }
+type Flight = { v: Vector3, p: Vector3, pilot: string, since: number }
 local flights: { [Model]: Flight } = setmetatable({} :: any, { __mode = "k" })
 local walls = OverlapParams.new()
 walls.FilterType = Enum.RaycastFilterType.Include
@@ -416,22 +429,36 @@ local function tick(model: Model, chassis: BasePart, now: number)
 	local v = chassis.AssemblyLinearVelocity / SlowMo.clock.all()
 	local who = (model:GetAttribute("Driver") :: string?) or ""
 	if not f then
-		f = { v = v, pilot = "", since = now }
+		f = { v = v, p = chassis.Position, pilot = "", since = now }
 		flights[model] = f
+	end
+	-- not a hair moved at speed: the pilot's client went quiet (lag), it did not hit anything; judge it when it is back
+	local moved = (chassis.Position - f.p).Magnitude
+	f.p = chassis.Position
+	if moved < 0.01 and f.v.Magnitude > 20 then
+		return
 	end
 	if f.pilot ~= who then
 		f.pilot, f.since = who, now
 	end
 	local lost = (f.v - v).Magnitude
 	f.v = v
-	if lost > HARD and now - (blastAt[model] or 0) > BLAST_JOLT then
-		damage(model, if lost > SMASHED then HP else (lost - HARD) * 3)
+	local crash = specs[model.Name].crash
+	local hard, smashed = if crash then crash[1] else HARD, if crash then crash[2] else SMASHED
+	if lost > hard and now - (blastAt[model] or 0) > BLAST_JOLT then
+		damage(model, if lost > smashed then HP else (lost - hard) * 3)
 	end
 	if model:GetAttribute("Wrecked") or who == "" or now - f.since < SPIN_UP then
 		return
 	end
 	local player = pilot(model)
 	local spec = specs[model.Name]
+	if spec.blades <= 0 then -- no rotor: only the nose rams
+		if Chopper.hit and v.Magnitude > RAM_SPEED then
+			Chopper.hit(player, chassis.Position + v.Unit * spec.ram[1], spec.ram[2], v.Magnitude * 0.6, v * 1.2 + Vector3.yAxis * 20)
+		end
+		return
+	end
 	local hub = chassis.CFrame * CFrame.new(spec.hub - spec.chassis.at)
 	if Chopper.hit then
 		local dummies = workspace:FindFirstChild("Dummies")

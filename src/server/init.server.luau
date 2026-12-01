@@ -32,6 +32,7 @@ require(script.RedCoupe) -- the sports car, also on (its ram is set below)
 require(script.MegaDozer) -- the mega dozer, also on (its ram is set below)
 require(script.Chopper) -- the helicopter, also on (its hooks are set below)
 require(script.AttackHeli) -- the attack helicopter, also on (its shells are below, by the rockets)
+require(script.Jet) -- the fighter jet, also on (shoots the attack helicopter's shells)
 require(script.UFO) -- the UFO, also on (it is given the dummies below, with the pools)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
 
@@ -192,6 +193,9 @@ local KINDS = {
 	-- Toolbox only (weight 0). `colors` 3 and 4: arms and head, when not the torso's / the skin.
 	Worker = { weight = 0, outfit = "Worker", -- hard hat, hi-vis vest, tool belt, boots
 		colors = { Color3.fromRGB(59, 92, 140), Color3.fromRGB(44, 62, 92) } },
+	-- Toolbox only: Roblox's Classic Alien (server/Outfits.Alien). Hostile like a hooligan, a bit tougher.
+	Alien = { weight = 0, outfit = "Alien", traits = { "Berserk" }, armor = 0.8,
+		colors = { Color3.fromRGB(78, 112, 68), Color3.fromRGB(78, 112, 68) } },
 	Zombie = { weight = 0, outfit = "Zombie", traits = { "Berserk" }, zombie = true, -- see ZOMBIE
 		colors = { Color3.fromRGB(156, 149, 128), Color3.fromRGB(74, 84, 104), Color3.fromRGB(127, 160, 90), Color3.fromRGB(127, 160, 90) } }, -- a dirty shirt: in the sun a light one washes out to white
 }
@@ -277,7 +281,9 @@ end
 -- "Wound" event and the attributes set in syncAttributes.
 local BLOOD_DROWSY = 60 -- only the boilgun takes it (d.blood)
 local PURPLE = Color3.fromRGB(104, 30, 168) -- a battered part
-local PURPLE_AT = 5 -- power taken that turns a part fully purple
+local PURPLE_AT = 14 -- power taken that turns a part fully purple (a jab 0.8, a bat 2.5: it builds up blow by blow)
+local PURPLE_FADE = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) -- each blow seeps in, no jump
+local TweenService = game:GetService("TweenService")
 local CHAR = Color3.fromRGB(58, 50, 52) -- burnt skin
 
 -- [part name] = zone (ZONES), area (what a bruise is called), label (the part itself),
@@ -529,7 +535,7 @@ local function paint(d, part: BasePart)
 	if d.burn > 0 then
 		skin = skin:Lerp(CHAR, math.min(d.burn / 8, 0.85))
 	end
-	part.Color = skin
+	TweenService:Create(part, PURPLE_FADE, { Color = skin }):Play()
 	part:SetAttribute("Skin", skin ~= base and skin or nil) -- the client puts this back after an X-ray
 	if much == 0 then -- clean again (the Bandage, a revive)
 		for _, layer in part:GetChildren() do
@@ -548,9 +554,10 @@ local function paint(d, part: BasePart)
 			layer = Instance.new("Decal")
 			layer.Name, layer.Face, layer.Color3 = name, face, PURPLE
 			layer.Texture = "rbxasset://textures/ui/InGameMenu/WhiteSquare.png"
+			layer.Transparency = 1
 			layer.Parent = part
 		end
-		layer.Transparency = 1 - much
+		TweenService:Create(layer, PURPLE_FADE, { Transparency = 1 - much }):Play()
 	end
 end
 
@@ -699,6 +706,7 @@ local function revive(d)
 	d.speed, d.risingUntil = d.zombie and ZOMBIE.speed or 8, 0
 	-- a fresh start for the mind too: it used to come back still fighting
 	d.target = nil
+	require(script.Orders).clear(d)
 	if d.helping then
 		Body.stopHelping(d)
 	end
@@ -851,6 +859,7 @@ local function kill(d)
 		local by, weapon = blameOf(d)
 		if by and not d.zombie and not d.model:GetAttribute("TutorialFor") then -- no crime: a zombie, the tutorial's dummies
 			Wanted.crime(by, d.model:GetAttribute("Kind"))
+			require(script.Fear).kill(by) -- the dummies remember it (server/Fear)
 		end
 		if by then -- a kill for the weapon progression (zombies count)
 			Tutorial.event(by, "kill") -- killed before grabbing it by F: the grab hint is skipped
@@ -871,6 +880,7 @@ local function kill(d)
 			RESPAWN.poof(d, diedAt)
 		end)
 	end
+	require(script.Orders).clear(d)
 	d.deadSynced = false -- one last HUD update (the Heartbeat), then it rests
 	knockDown(d, math.huge, "Dead")
 	if not d.dragging and not d.gravgun then -- (let go of, it gets there by itself: release)
@@ -949,6 +959,8 @@ local function express(d)
 		face = "dead"
 	elseif d.state == "Out cold" then
 		face = "out"
+	elseif now < (d.fakeDeadUntil or 0) then
+		face = "dead" -- playing dead on a player's order (server/Orders)
 	elseif now < d.hurtUntil or (ragdolled and d.daze >= 30) or d.blood < BLOOD_DROWSY then
 		face = "dizzy" -- seeing stars
 	elseif ragdolled or #d.injuries > 0 then
@@ -1995,7 +2007,7 @@ end
 Players.PlayerRemoving:Connect(clearBlocks)
 
 local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true, slow = true } -- slam / kick / dive: the handler below
-actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, extra3)
+actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, extra3, extra4)
 	if action == "opened" then -- a menu opened, for the Menus funnel (server/Funnels checks the name)
 		Progress.Funnels.menu(player, arg)
 		return
@@ -2095,15 +2107,17 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 			return
 		end
 		local kind = typeof(extra) == "string" and KINDS[extra] and extra or nil
-		if kind and Shop.SANDBOX.kinds[kind] and not plus then
+		if kind and Shop.SANDBOX.kinds[kind] and not plus and not (kind == "Alien" and not Shop.locked(player, "Alien")) then -- the Alien pack opens the Alien alone
 			return
 		end
 		local count = math.clamp(math.floor(tonumber(extra3) or 1), 1, if plus then Sandbox.MAX_SPAWN else 1) -- the Toolbox's HOW MANY (SANDBOX +)
+		-- its PERSONALITY (SANDBOX +), nil: rolled (a zombie stays a zombie)
+		local trait = if plus and type(extra4) == "string" and MORALE[extra4] and not (kind and KINDS[kind].zombie) then extra4 else nil
 		for i = 1, count do -- the first on the spot, the rest in a ring round it
 			local a = i * 2.4
 			local at = arg + (if i == 1 then Vector3.zero else Vector3.new(math.cos(a), 0, math.sin(a)) * 5)
 			trimDummies(Shop.SANDBOX.dummies[plus and 2 or 1])
-			local d = spawnDummy(CFrame.new(at + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0), nil, kind)
+			local d = spawnDummy(CFrame.new(at + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0), nil, kind, trait)
 			if plus and d and Sandbox.TEAM_COLORS[extra2] then -- spawned straight into the picked team
 				Sandbox.setTeam(d, extra2)
 			end
@@ -2164,7 +2178,8 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 			end
 		end
 	elseif action == "setting" and Progress.SETTINGS[arg] and type(extra) == Progress.SETTINGS[arg] and extra == extra then -- client/Music, saved (not NaN)
-		if arg == "PerfMode" and extra ~= "auto" and extra ~= "on" and extra ~= "off" then
+		local choices = Progress.Settings.CHOICES[arg]
+		if choices and not table.find(choices, extra) then
 			return
 		end
 		if arg == "Wardrobe" then
@@ -2465,6 +2480,7 @@ for _, weapon in Weapons do
 	if weapon.slash then weaponById[weapon.slash.id] = weapon.slash end
 	if weapon.heavy then weaponById[weapon.heavy.id] = weapon.heavy end
 	if weapon.beam then weaponById[weapon.beam.id] = weapon.beam end
+	if weapon.alt then weaponById[weapon.alt.id] = weapon.alt end
 end
 
 local boxingState = {}
@@ -3287,6 +3303,9 @@ local MOVES = {
 	-- a cop's baton (gear "Baton", up to 2 stars): quick, lighter than the bat, now and then a knock-down
 	baton = { anim = Anims.haymaker, at = Anims.HAYMAKER_HIT, damage = 4.5, push = 38, up = 12, down = 0.7, reach = 6.5, recover = 0.75, power = 0.75,
 		weapon = "Baton", shout = { "Stop resisting!", "On the ground!", "You're nicked!", "Drop it!" } },
+	-- a cop afraid of the player (server/Fear, PLAYER DAMAGE on): a two-handed push, no damage
+	shove = { anim = Anims.punch, at = Anims.PUNCH_HIT, damage = 0, push = 40, up = 8, down = 0, reach = 5.5, recover = 1.2, power = 0,
+		shout = { "Back off!", "Move along!", "Keep your distance!", "Easy now, easy..." } },
 }
 -- a cop's handgun (gear "Handgun"): it keeps its distance and fires at this pace; `spread` is how
 -- far off the target's middle a shot may go (studs at the target), so some miss
@@ -3423,6 +3442,9 @@ local function pickMove(d, b): string
 		return math.random() < 0.8 and "bat" or "kick"
 	end
 	if d.gear == "Baton" then
+		if typeof(d.target) == "Instance" and require(script.Fear).of(d.target, d) == "shove" then
+			return "shove" -- it knows who this is: pushes them off, no blows (server/Fear)
+		end
 		return math.random() < 0.85 and "baton" or "kick"
 	end
 	local weights = STYLE[d.trait] or STYLE.Calm
@@ -3672,6 +3694,12 @@ local function fight(d, root: BasePart, now: number)
 			say(d, pick(d.morale < MORALE_BREAK and BREAK_LINES or GIVE_UP_LINES))
 			flee(d, other.Position, 28)
 		end
+		return
+	end
+	if player and require(script.Fear).of(player, d) == "flee" then -- it knows who this is (server/Fear)
+		stopFighting(d)
+		say(d, require(script.Fear).line(d), "shout")
+		flee(d, other.Position, 35)
 		return
 	end
 	local b = d.brain
@@ -4054,6 +4082,9 @@ local function behave(d, now: number): boolean
 	if d.zombie then
 		return ZOMBIE.fight(d, root, now)
 	end
+	if not d.target and require(script.Orders).act(d, root, now) then -- a player's standing order (server/Orders)
+		return true
+	end
 	if Body.cope(d, root, now) then -- a Medic tending someone (Body)
 		return true
 	end
@@ -4079,6 +4110,17 @@ local function behave(d, now: number): boolean
 		end
 		return false
 	end
+	local Fear = require(script.Fear)
+	if d.calmAt == 0 and Fear.any() then -- a player it remembers killing: it runs on sight, screaming
+		local player, other = nearestPlayer(d, root)
+		if player and other and (other.Position - root.Position).Magnitude < Fear.SIGHT and Fear.of(player, d) == "flee" then
+			if math.random() < 0.7 then
+				say(d, Fear.line(d), "shout")
+			end
+			flee(d, other.Position, 35)
+			return false
+		end
+	end
 	if d.trait == "Berserk" or (d.trait == "Coward" and d.calmAt == 0) then
 		local player, other = nearestPlayer(d, root)
 		if d.trait == "Berserk" then
@@ -4096,6 +4138,12 @@ local function behave(d, now: number): boolean
 	end
 	return false
 end
+
+require(script.Orders).start({ -- the command wheel's orders (client/Orders)
+	remotes = remotes, dummies = dummies, rateLimited = rateLimited, say = say, flee = flee, walkTo = walkTo,
+	walkStraight = walkStraight, playTrack = playTrack, pace = pace, knockDown = knockDown,
+	nearestDummy = nearestDummy, stopFighting = stopFighting,
+})
 
 -- Hitting the ground (or a wall) hard: a body part whose speed falls away fast took a blow from
 -- whatever stopped it (shared/Impact). Falls, throws, slams, being launched by an attack and being
@@ -4407,6 +4455,7 @@ require(script.BoxingRing).start({ -- the two who fight in the boxing ring
 		Sfx.play({ Sfx.PAN_HIT, 1.9, 0.7 }, at)
 	end,
 }, Map.ring)
+require(script.MeteorAliens).start({ spawn = spawnDummy, trim = trimDummies, knockDown = knockDown, fx = fxRemote, Sfx = Sfx }, Map.meteor)
 require(script.BikeRiders).start(spawnDummy, dummies) -- Downtown's cyclists: after the map, so their street is there to stand on
 -- What the Myth bosses (server/Monsters) do to the dummies: they hunt them, never the players.
 -- A table straight in the call: this script is at Luau's 200-locals limit.

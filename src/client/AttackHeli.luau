@@ -68,9 +68,18 @@ local function look(model: Model, chassis: BasePart, ray: RaycastParams): BasePa
 	return best
 end
 
+AttackHeli.look = look -- the fighter jet's missiles too (client/Jet)
+
+-- what a machine's weapons are: its remote (the server's "aim" / "gun" / "rocket" / "missile"), its numbers (as
+-- shared/AttackHeli's: aim, SHELL_EVERY, SALVO_RELOAD, MISSILES, MISSILE_EVERY) and what its salvo is called
+export type Kit = { remote: RemoteEvent, arms: any, salvo: string }
+local OWN: Kit = { remote = remote, arms = Arms, salvo = "ROCKETS" }
+
 -- The local player flies `model`: what comes back runs every frame (the trigger pulled or not, what the sight is on;
--- gives back whether the gun can fire there), and ends it. `held`: the touch buttons.
-function AttackHeli.arm(model: Model, gui: ScreenGui, ray: RaycastParams, held: { [string]: boolean }): ((boolean, Vector3) -> boolean, () -> ())
+-- gives back whether the gun can fire there), and ends it. `held`: the touch buttons. `kit`: another machine's (the jet).
+function AttackHeli.arm(model: Model, gui: ScreenGui, ray: RaycastParams, held: { [string]: boolean }, kit: Kit?): ((boolean, Vector3) -> boolean, () -> ())
+	local k = kit or OWN
+	local Arms, remote = k.arms, k.remote
 	local chassis = model:WaitForChild("Chassis") :: BasePart
 	local status = Instance.new("TextLabel")
 	status.Name, status.BackgroundTransparency, status.Font, status.TextSize = "Weapons", 1, Enum.Font.FredokaOne, 22
@@ -120,7 +129,7 @@ function AttackHeli.arm(model: Model, gui: ScreenGui, ray: RaycastParams, held: 
 			remote:FireServer("missile", at, lock)
 		end
 		local wait = Arms.SALVO_RELOAD - (now - rocketAt)
-		status.Text = (if wait > 0 then `<font color="#999999">ROCKETS  {string.format("%.1f", wait)}</font>` else "ROCKETS  READY")
+		status.Text = (if wait > 0 then `<font color="#999999">{k.salvo}  {string.format("%.1f", wait)}</font>` else `{k.salvo}  READY`)
 			.. `     MISSILES  {string.rep("I", left)}<font color="#777777">{string.rep("I", Arms.MISSILES - left)}</font>`
 		mark.Visible = false
 		if lock and lock.Parent and left > 0 then
@@ -162,14 +171,8 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- a shell: the flash at the muzzle, its streak, the burst where it landed
-remote.OnClientEvent:Connect(function(model, to)
-	local chassis = typeof(model) == "Instance" and model:FindFirstChild("Chassis") :: BasePart?
-	if not chassis then
-		return
-	end
-	local yaw, pitch = Arms.aim(chassis.CFrame:PointToObjectSpace(to))
-	local from = Arms.muzzle(chassis.CFrame, yaw, pitch)
+-- a shell from `from` that landed at `to` (out of reach: `range` off): the flash at the muzzle, its streak, the burst
+function AttackHeli.tracer(from: Vector3, to: Vector3, range: number)
 	Fx.glint(from, 3, TRACER, 0.06)
 	local streak = Instance.new("Part")
 	streak.Anchored, streak.CanCollide, streak.CanQuery, streak.CanTouch, streak.CastShadow = true, false, false, false, false
@@ -184,10 +187,18 @@ remote.OnClientEvent:Connect(function(model, to)
 		gone += RunService.RenderStepped:Wait() * 900
 	end
 	streak:Destroy()
-	if far < Arms.SHELL_RANGE - 1 then
+	if far < range - 1 then
 		Fx.burst(to, 0.6, 2.6, 0.16, TRACER, 0.1)
 		Fx.sparks(to, 5, 4, TRACER, nil, 0.25)
 		Fx.dust(to, 2, 2, 1.4)
+	end
+end
+
+remote.OnClientEvent:Connect(function(model, to)
+	local chassis = typeof(model) == "Instance" and model:FindFirstChild("Chassis") :: BasePart?
+	if chassis then
+		local yaw, pitch = Arms.aim(chassis.CFrame:PointToObjectSpace(to))
+		AttackHeli.tracer(Arms.muzzle(chassis.CFrame, yaw, pitch), to, Arms.SHELL_RANGE)
 	end
 end)
 

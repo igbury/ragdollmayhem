@@ -1,0 +1,594 @@
+{
+ "Jet_Fuselage_Wings": {
+  "centre": [
+   0.0,
+   -1.23,
+   -0.143
+  ],
+  "size": [
+   46.429,
+   9.825,
+   72.571
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   1.23,
+   0.143
+  ],
+  "tris": 2852,
+  "moves": "fixed"
+ },
+ "Jet_Canard_L": {
+  "centre": [
+   -7.071,
+   1.917,
+   -6.921
+  ],
+  "size": [
+   5.857,
+   1.684,
+   11.241
+  ],
+  "pivot": [
+   -5.0,
+   1.286,
+   -7.857
+  ],
+  "pivot_from_centre": [
+   2.071,
+   -0.631,
+   -0.936
+  ],
+  "tris": 132,
+  "moves": "pitch: + = leading edge down",
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "Jet_Canard_R": {
+  "centre": [
+   7.071,
+   1.917,
+   -6.921
+  ],
+  "size": [
+   5.857,
+   1.684,
+   11.241
+  ],
+  "pivot": [
+   5.0,
+   1.286,
+   -7.857
+  ],
+  "pivot_from_centre": [
+   -2.071,
+   -0.631,
+   -0.936
+  ],
+  "tris": 132,
+  "moves": "pitch: + = leading edge down",
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "Jet_Rudder_L": {
+  "centre": [
+   -9.158,
+   5.32,
+   31.368
+  ],
+  "size": [
+   4.528,
+   8.497,
+   10.125
+  ],
+  "pivot": [
+   -7.25,
+   1.536,
+   29.821
+  ],
+  "pivot_from_centre": [
+   1.908,
+   -3.784,
+   -1.546
+  ],
+  "tris": 158,
+  "moves": "yaw about the canted axis",
+  "axis": [
+   -0.454,
+   0.891,
+   0.0
+  ]
+ },
+ "Jet_Rudder_R": {
+  "centre": [
+   9.158,
+   5.32,
+   31.368
+  ],
+  "size": [
+   4.528,
+   8.497,
+   10.125
+  ],
+  "pivot": [
+   7.25,
+   1.536,
+   29.821
+  ],
+  "pivot_from_centre": [
+   -1.908,
+   -3.784,
+   -1.546
+  ],
+  "tris": 158,
+  "moves": "yaw about the canted axis",
+  "axis": [
+   0.454,
+   0.891,
+   0.0
+  ]
+ },
+ "Jet_Cockpit_Interior": {
+  "centre": [
+   0.0,
+   0.946,
+   -19.464
+  ],
+  "size": [
+   4.357,
+   5.179,
+   11.786
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   -0.946,
+   19.464
+  ],
+  "tris": 555,
+  "moves": "fixed"
+ },
+ "Jet_Cockpit_HUD": {
+  "centre": [
+   0.0,
+   2.875,
+   -22.321
+  ],
+  "size": [
+   0.807,
+   0.75,
+   0.214
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   -2.875,
+   22.321
+  ],
+  "tris": 2,
+  "moves": "fixed"
+ },
+ "Jet_Canopy_Glass": {
+  "centre": [
+   0.0,
+   3.001,
+   -19.464
+  ],
+  "size": [
+   4.225,
+   2.604,
+   11.786
+  ],
+  "pivot": [
+   0.0,
+   3.571,
+   -13.571
+  ],
+  "pivot_from_centre": [
+   0.0,
+   0.57,
+   5.893
+  ],
+  "tris": 308,
+  "moves": "canopy: - = opens (nose up)",
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "Jet_Canopy_Frame": {
+  "centre": [
+   0.0,
+   2.945,
+   -19.65
+  ],
+  "size": [
+   4.457,
+   2.669,
+   12.129
+  ],
+  "pivot": [
+   0.0,
+   3.571,
+   -13.571
+  ],
+  "pivot_from_centre": [
+   0.0,
+   0.627,
+   6.079
+  ],
+  "tris": 414,
+  "moves": "canopy: - = opens (nose up)",
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "Jet_Engines_Nozzles": {
+  "centre": [
+   0.0,
+   0.107,
+   32.473
+  ],
+  "size": [
+   9.304,
+   4.519,
+   4.446
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   -0.107,
+   -32.473
+  ],
+  "tris": 2464,
+  "moves": "fixed"
+ },
+ "Jet_Afterburner_Neon": {
+  "centre": [
+   0.0,
+   0.107,
+   32.071
+  ],
+  "size": [
+   7.75,
+   2.964,
+   3.393
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   -0.107,
+   -32.071
+  ],
+  "tris": 704,
+  "moves": "fixed"
+ },
+ "Jet_Details_Lights": {
+  "centre": [
+   0.0,
+   -0.101,
+   -8.179
+  ],
+  "size": [
+   4.744,
+   7.917,
+   47.143
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   0.101,
+   8.179
+  ],
+  "tris": 376,
+  "moves": "fixed"
+ },
+ "Jet_Details_Lights_Red": {
+  "centre": [
+   -22.714,
+   0.712,
+   24.357
+  ],
+  "size": [
+   0.462,
+   0.225,
+   0.462
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   22.714,
+   -0.712,
+   -24.357
+  ],
+  "tris": 24,
+  "moves": "fixed"
+ },
+ "Jet_Details_Lights_Green": {
+  "centre": [
+   22.714,
+   0.712,
+   24.357
+  ],
+  "size": [
+   0.462,
+   0.225,
+   0.462
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -22.714,
+   -0.712,
+   -24.357
+  ],
+  "tris": 24,
+  "moves": "fixed"
+ },
+ "Jet_Details_Lights_White": {
+  "centre": [
+   0.0,
+   -1.412,
+   24.347
+  ],
+  "size": [
+   13.679,
+   3.861,
+   23.765
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   1.412,
+   -24.347
+  ],
+  "tris": 72,
+  "moves": "fixed"
+ },
+ "Jet_Outline": {
+  "centre": [
+   0.0,
+   -1.261,
+   -0.143
+  ],
+  "size": [
+   46.679,
+   10.143,
+   72.821
+  ],
+  "pivot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.0,
+   1.261,
+   0.143
+  ],
+  "tris": 2022,
+  "moves": "fixed"
+ },
+ "Jet_Outline_Canard_L": {
+  "centre": [
+   -7.554,
+   1.964,
+   -6.946
+  ],
+  "size": [
+   5.121,
+   1.866,
+   11.623
+  ],
+  "pivot": [
+   -5.0,
+   1.286,
+   -7.857
+  ],
+  "pivot_from_centre": [
+   2.554,
+   -0.678,
+   -0.912
+  ],
+  "tris": 44,
+  "moves": "pitch: + = leading edge down",
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "Jet_Outline_Canard_R": {
+  "centre": [
+   7.554,
+   1.964,
+   -6.946
+  ],
+  "size": [
+   5.121,
+   1.866,
+   11.623
+  ],
+  "pivot": [
+   5.0,
+   1.286,
+   -7.857
+  ],
+  "pivot_from_centre": [
+   -2.554,
+   -0.678,
+   -0.912
+  ],
+  "tris": 44,
+  "moves": "pitch: + = leading edge down",
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "Jet_Outline_Rudder_L": {
+  "centre": [
+   -9.263,
+   5.546,
+   31.343
+  ],
+  "size": [
+   4.65,
+   8.381,
+   10.471
+  ],
+  "pivot": [
+   -7.25,
+   1.536,
+   29.821
+  ],
+  "pivot_from_centre": [
+   2.013,
+   -4.011,
+   -1.522
+  ],
+  "tris": 60,
+  "moves": "yaw about the canted axis",
+  "axis": [
+   -0.454,
+   0.891,
+   0.0
+  ]
+ },
+ "Jet_Outline_Rudder_R": {
+  "centre": [
+   9.263,
+   5.546,
+   31.343
+  ],
+  "size": [
+   4.65,
+   8.381,
+   10.471
+  ],
+  "pivot": [
+   7.25,
+   1.536,
+   29.821
+  ],
+  "pivot_from_centre": [
+   -2.013,
+   -4.011,
+   -1.522
+  ],
+  "tris": 60,
+  "moves": "yaw about the canted axis",
+  "axis": [
+   0.454,
+   0.891,
+   0.0
+  ]
+ },
+ "points": {
+  "pilot_seat": [
+   0.0,
+   -0.214,
+   -18.571
+  ],
+  "weapon_bay": [
+   0.0,
+   -3.071,
+   1.607
+  ],
+  "eots": [
+   0.0,
+   -3.036,
+   -26.071
+  ],
+  "nose": [
+   0.0,
+   -0.536,
+   -36.429
+  ],
+  "nozzle_left": [
+   -2.393,
+   0.107,
+   34.464
+  ],
+  "side_bay_left": [
+   -5.179,
+   -0.571,
+   -2.143
+  ],
+  "wing_tip_left": [
+   -23.214,
+   0.321,
+   25.357
+  ],
+  "wing_hardpoint_left": [
+   -12.143,
+   -0.179,
+   18.571
+  ],
+  "nozzle_right": [
+   2.393,
+   0.107,
+   34.464
+  ],
+  "side_bay_right": [
+   5.179,
+   -0.571,
+   -2.143
+  ],
+  "wing_tip_right": [
+   23.214,
+   0.321,
+   25.357
+  ],
+  "wing_hardpoint_right": [
+   12.143,
+   -0.179,
+   18.571
+  ]
+ }
+}

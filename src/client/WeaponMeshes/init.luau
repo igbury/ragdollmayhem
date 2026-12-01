@@ -8,6 +8,9 @@
 --    last of those parts is destroyed (callers must :Destroy() what they stop using);
 --  * icon(id): every weapon in a few atlas EditableMeshes (weapons stacked SPACING apart on Y,
 --    ATLAS_CAP triangles per atlas), for ViewportFrames, where the camera only frames one of them.
+-- What the player holds comes first (create's `keep`): the rest (disasters, dummies' guns, throws, others'
+-- gloves) gets a mesh only while the atlases and HAND more would still fit, and if the client is refused
+-- one all the same, the least important of the rest gives up its own (evict).
 local AssetService = game:GetService("AssetService")
 
 local WeaponMeshes = {}
@@ -31,7 +34,8 @@ local VARIANTS = {
 }
 -- Textured weapons uploaded as meshes (assets/weapons/export_textured.py): they cost no EditableMesh.
 -- lo, hi: the mesh's box round its origin (the grip), which is also the part's CFrame. pieces: parts
--- carried along (no texture: neon in `glow`), `at` their rest centre, moved by pose().
+-- carried along (no texture: neon in `glow`, or `glass` with its transparency and `color`), `at` their pivot, moved by
+-- pose(); `centre`: their middle when the pivot is not (pieceCentre).
 local UPLOADED = {
 	Railgun = {
 		mesh = 80180966818959, texture = 98600310581954,
@@ -47,6 +51,35 @@ local UPLOADED = {
 		mesh = 135348629640878, texture = 111872334439149,
 		lo = Vector3.new(-0.2, -0.638, -0.977), hi = Vector3.new(0.2, 0.607, 0.334),
 	},
+	-- one model (assets/raygun), two textures; the glow: lens, power ring, side cores (assets 74232153221044, 114053130841845)
+	ShrinkRay = {
+		mesh = 93352988859677, texture = 98070557457272,
+		lo = Vector3.new(-0.572, -0.307, -1.609), hi = Vector3.new(0.572, 1.372, 1.214),
+		pieces = {
+			Lens = { mesh = 121061974885512, glow = Color3.fromRGB(56, 182, 255), at = Vector3.zero },
+			Ring = { mesh = 124692385134342, glow = Color3.fromRGB(210, 240, 255), at = Vector3.zero },
+			Core = { mesh = 104962676958909, glow = Color3.fromRGB(127, 230, 255), at = Vector3.zero },
+		},
+	},
+	GrowRay = {
+		mesh = 93352988859677, texture = 85826863646072,
+		lo = Vector3.new(-0.572, -0.307, -1.609), hi = Vector3.new(0.572, 1.372, 1.214),
+		pieces = {
+			Lens = { mesh = 121061974885512, glow = Color3.fromRGB(255, 74, 46), at = Vector3.zero },
+			Ring = { mesh = 124692385134342, glow = Color3.fromRGB(255, 217, 200), at = Vector3.zero },
+			Core = { mesh = 104962676958909, glow = Color3.fromRGB(255, 180, 58), at = Vector3.zero },
+		},
+	},
+	-- assets/riftgun, group asset 116418481141941: the glow is recoloured to the rift fired last (client/Rifts),
+	-- the glass is see-through (`glass`: its transparency)
+	RiftGun = {
+		mesh = 100594215449139, texture = 74958012305015,
+		lo = Vector3.new(-0.5, -0.201, -2.086), hi = Vector3.new(0.503, 0.732, 0.661),
+		pieces = {
+			Glow = { mesh = 113029940075425, glow = Color3.fromRGB(28, 232, 255), at = Vector3.zero },
+			Glass = { mesh = 90855464820468, glass = 0.65, at = Vector3.zero },
+		},
+	},
 	Extinguisher = {
 		mesh = 76753302653779, texture = 92290113214980,
 		lo = Vector3.new(-0.866, -1.85, -0.359), hi = Vector3.new(0.303, 0.296, 0.359),
@@ -54,6 +87,66 @@ local UPLOADED = {
 	Binoculars = {
 		mesh = 72798429279573, texture = 108458434290001,
 		lo = Vector3.new(-0.435, -0.162, -0.385), hi = Vector3.new(0.435, 0.162, 0.383),
+	},
+	-- the comic packs (assets/firearms, melee, specials) in place of the old weapons.blend ones; the pieces are client/Inspect's
+	Handgun = {
+		mesh = 90567409012146, texture = 76276215329832,
+		lo = Vector3.new(-0.129, -0.363, -1.047), hi = Vector3.new(0.129, 0.531, 0.303),
+		pieces = {
+			Slide = { mesh = 127196819466446, texture = 76276215329832, at = Vector3.new(0, 0.471, 0.207), centre = Vector3.new(0, 0.489, -0.411) },
+			Mag = { mesh = 128927924801000, texture = 76276215329832, at = Vector3.new(0, 0.205, -0.06), centre = Vector3.new(0, -0.064, 0.039) },
+		},
+	},
+	Rifle = {
+		mesh = 139866183646572, texture = 111751678482986,
+		lo = Vector3.new(-0.171, -0.563, -2.605), hi = Vector3.new(0.108, 0.559, 1.143),
+	},
+	Revolver = {
+		mesh = 87207673431025, texture = 89946271119422,
+		lo = Vector3.new(-0.091, -0.264, -1.291), hi = Vector3.new(0.091, 0.453, 0.188),
+		pieces = { Cylinder = { mesh = 134566877678133, texture = 89946271119422, at = Vector3.new(0, 0.265, -0.375) } },
+	},
+	Shotgun = {
+		mesh = 78216096206209, texture = 98718980133759,
+		lo = Vector3.new(-0.091, -0.325, -2.639), hi = Vector3.new(0.091, 0.377, 1.089),
+		pieces = { Pump = { mesh = 127958527775856, texture = 98718980133759, at = Vector3.new(0, 0.091, -1.689) } },
+	},
+	Sniper = {
+		mesh = 95407333618252, texture = 85662744504296,
+		lo = Vector3.new(-0.271, -0.35, -3.801), hi = Vector3.new(0.158, 0.792, 1.302),
+	},
+	Axe = {
+		mesh = 75783581522835, texture = 131217259434548,
+		lo = Vector3.new(-0.072, -0.67, -0.518), hi = Vector3.new(0.072, 2.35, 0.463),
+	},
+	Bat = {
+		mesh = 104929368559853, texture = 116392608815315,
+		lo = Vector3.new(-0.154, -0.585, -0.154), hi = Vector3.new(0.154, 2.907, 0.154),
+	},
+	Spear = {
+		mesh = 134951904035777, texture = 133614586295276,
+		lo = Vector3.new(-0.064, -2.057, -0.145), hi = Vector3.new(0.064, 3.333, 0.145),
+	},
+	Katana = {
+		mesh = 131003035468882, texture = 136847497911535,
+		lo = Vector3.new(-0.166, -0.629, -0.18), hi = Vector3.new(0.166, 3.752, 0.18),
+	},
+	Bow = {
+		mesh = 94179878049110, texture = 111651201660908,
+		lo = Vector3.new(-0.08, -1.547, -0.833), hi = Vector3.new(0.191, 1.547, 1.286),
+	},
+	Harpoon = {
+		mesh = 81959953480857, texture = 91654569198895,
+		lo = Vector3.new(-0.22, -0.584, -2.736), hi = Vector3.new(0.22, 1.346, 0.619),
+	},
+	Boilgun = { -- the toy water gun: its tank is see-through purple
+		mesh = 113536934315972, texture = 79386708716498,
+		lo = Vector3.new(-0.243, -0.348, -1.134), hi = Vector3.new(0.243, 0.83, 0.761),
+		pieces = { Tank = { mesh = 97273832818093, glass = 0.35, color = Color3.fromRGB(175, 55, 225), at = Vector3.new(0, 0.401, 0.088) } },
+	},
+	Frostgun = {
+		mesh = 71920167779002, texture = 123101929194694,
+		lo = Vector3.new(-0.287, -0.455, -2.023), hi = Vector3.new(0.287, 1.292, 0.601),
 	},
 }
 local uploaded = {} -- [id] = the built part, kept for cloning | true (being built)
@@ -158,8 +251,65 @@ function WeaponMeshes.bounds(id: string): (Vector3?, Vector3?)
 	return boxes[id][1], boxes[id][2]
 end
 
--- [id] = { part, mesh, users } | true (being built); nil again after a failure, so a later call retries (the 8-mesh budget may have freed up)
+-- [id] = { part, mesh, users, kept (the users that are the player's own), extra (not a weapon) } | true (being built); nil again after a failure, so a later call retries (the 8-mesh budget may have freed up)
 local live = {}
+
+local BUDGET = 8 -- EditableMeshes a client may keep alive
+local HAND = 1 -- kept free for the weapon in hand
+local atlasCount = 3 -- the icon atlases (kept free for them until they are built)
+
+-- whether someone else's weapon or a disaster may take a mesh now
+local function room(): boolean
+	local all, own = 1, 0
+	for id, entry in live do
+		all += 1
+		if entry ~= true and entry.kept > 0 and id ~= "BoxingGloves" and id ~= "BoxingGloveLeft" then
+			own += 1 -- part of HAND already
+		end
+	end
+	return all + atlasCount + math.max(0, HAND - own) <= BUDGET
+end
+
+local function free(id: string)
+	local entry = live[id]
+	live[id] = nil
+	entry.part:Destroy()
+	entry.mesh:Destroy()
+end
+
+-- Takes the mesh of something that is not the player's own, disasters first; false when there is none.
+local function evict(): boolean
+	local victim
+	for id, entry in live do
+		if entry ~= true and entry.kept == 0 and (not victim or entry.extra) then
+			victim = id
+		end
+	end
+	if victim then
+		free(victim) -- (the parts made from it go blank)
+	end
+	return victim ~= nil
+end
+
+-- `build(mesh)` with a new EditableMesh, or nil and why not; `first`: others' meshes make way for it. Yields.
+local function withMesh(first: boolean, build: (EditableMesh) -> ()): (EditableMesh?, any)
+	while true do
+		local mesh
+		local ok, err = pcall(function()
+			mesh = AssetService:CreateEditableMesh() -- may be refused: an error, or nil
+			build(assert(mesh, "no EditableMesh left"))
+		end)
+		if ok then
+			return mesh, nil
+		end
+		if mesh then
+			mesh:Destroy()
+		end
+		if not first or not evict() then
+			return nil, err
+		end
+	end
+end
 
 -- The UPLOADED weapon as a new part, its pieces welded to it (they follow its size and transparency). Yields.
 local function copyUploaded(id: string): MeshPart?
@@ -173,8 +323,9 @@ local function copyUploaded(id: string): MeshPart?
 			local function build(piece, name: string): MeshPart
 				local part = AssetService:CreateMeshPartAsync(Content.fromAssetId(piece.mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
 				part.Name = name
-				part.Material = if piece.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				part.Color = piece.glow or Color3.new(1, 1, 1)
+				part.Material = if piece.glow then Enum.Material.Neon elseif piece.glass then Enum.Material.Glass else Enum.Material.SmoothPlastic
+				part.Color = piece.glow or piece.color or if piece.glass then Color3.fromRGB(189, 246, 255) else Color3.new(1, 1, 1)
+				part.Transparency = piece.glass or 0
 				if piece.texture then
 					part.TextureContent = Content.fromAssetId(piece.texture)
 				end
@@ -217,7 +368,9 @@ local function copyUploaded(id: string): MeshPart?
 		body:GetPropertyChangedSignal(property):Connect(function()
 			for _, part in body:GetChildren() do
 				if part:IsA("MeshPart") then
-					(part :: any)[property] = (body :: any)[property]
+					local piece = spec.pieces and spec.pieces[part.Name]
+					local glass = property == "Transparency" and piece and piece.glass
+					;(part :: any)[property] = if glass then math.max(glass, body.Transparency) else (body :: any)[property]
 				end
 			end
 		end)
@@ -229,7 +382,8 @@ end
 -- build one (callers keep their block fallback). The part's origin is the modelled origin (the
 -- grip), not the bounding-box centre. Destroy it when done. Yields. `module`: a data module kept
 -- elsewhere (client/DisasterMeshes), for a model that is not a weapon (no icon); default: script[id].
-function WeaponMeshes.create(id: string, module: ModuleScript?): MeshPart?
+-- `keep`: the player's own, in hand: it always gets its mesh, before anything else.
+function WeaponMeshes.create(id: string, module: ModuleScript?, keep: boolean?): MeshPart?
 	if UPLOADED[id] then
 		return copyUploaded(id)
 	end
@@ -241,23 +395,22 @@ function WeaponMeshes.create(id: string, module: ModuleScript?): MeshPart?
 		task.wait()
 	end
 	if live[id] == nil then
+		if not keep and not room() then
+			return nil
+		end
 		live[id] = true
-		local mesh, moving
-		local ok, part = pcall(function()
-			mesh = AssetService:CreateEditableMesh() -- may be refused in a live game: blocks then
+		local part, moving
+		local mesh, err = withMesh(keep == true, function(mesh)
 			local d = require(data)
 			moving = pieces(d, fill(mesh, d, Vector3.zero, false, VARIANTS[id] and VARIANTS[id].tint))
-			return meshPart(mesh, id)
+			part = meshPart(mesh, id)
 		end)
-		if not ok then
-			warn(`WeaponMeshes: {id} failed, using blocks: {part}`)
-			if mesh then
-				mesh:Destroy()
-			end
+		if not mesh then
+			warn(`WeaponMeshes: {id} failed, using blocks: {err}`)
 			live[id] = nil
 			return nil
 		end
-		live[id] = { part = part, mesh = mesh, users = 0, pieces = moving }
+		live[id] = { part = part, mesh = mesh, users = 0, kept = 0, extra = module ~= nil, pieces = moving }
 	end
 	local entry = live[id]
 	if not entry then
@@ -270,12 +423,12 @@ function WeaponMeshes.create(id: string, module: ModuleScript?): MeshPart?
 		light.Parent = clone
 	end
 	entry.users += 1
+	entry.kept += if keep then 1 else 0
 	clone.Destroying:Once(function()
 		entry.users -= 1
+		entry.kept -= if keep then 1 else 0
 		if entry.users == 0 and live[id] == entry then
-			live[id] = nil
-			entry.part:Destroy()
-			entry.mesh:Destroy()
+			free(id)
 		end
 	end)
 	return clone
@@ -285,7 +438,7 @@ end
 function WeaponMeshes.pieceCentre(id: string, name: string): Vector3?
 	if UPLOADED[id] then
 		local piece = UPLOADED[id].pieces and UPLOADED[id].pieces[name]
-		return piece and piece.at
+		return piece and (piece.centre or piece.at)
 	end
 	local entry = live[id]
 	local piece = type(entry) == "table" and entry.pieces[name]
@@ -365,8 +518,8 @@ function WeaponMeshes.icon(id: string): (MeshPart?, Vector3?)
 	end
 	if atlas == nil then
 		atlas = true
+		local parts, at, meshes = {}, {}, {}
 		local ok, result = pcall(function()
-			local parts, at = {}, {}
 			local entries = {} -- { icon id, data module, tint }
 			for _, data in script:GetChildren() do
 				if data.Name ~= "BoxingGloveLeft" and data.Name ~= "Baton" and data.Name ~= "Syringe" then -- never an icon (the glove's mirror, the cops' baton, the variants' base)
@@ -403,19 +556,26 @@ function WeaponMeshes.icon(id: string): (MeshPart?, Vector3?)
 				table.insert(bin.members, entry)
 			end
 			for index, bin in bins do
-				local mesh = AssetService:CreateEditableMesh()
-				for k, entry in bin.members do
-					local offset = Vector3.new(0, k * SPACING, 0)
-					local lo, hi = bounds(entry.data)
-					fill(mesh, entry.data, offset, true, entry[3])
-					at[entry[1]] = { part = index, centre = offset + (lo + hi) / 2, size = hi - lo }
-				end
-				table.insert(parts, meshPart(mesh, "WeaponAtlas"))
+				local mesh, err = withMesh(true, function(mesh)
+					for k, entry in bin.members do
+						local offset = Vector3.new(0, k * SPACING, 0)
+						local lo, hi = bounds(entry.data)
+						fill(mesh, entry.data, offset, true, entry[3])
+						at[entry[1]] = { part = index, centre = offset + (lo + hi) / 2, size = hi - lo }
+					end
+					parts[index] = meshPart(mesh, "WeaponAtlas")
+				end)
+				meshes[index] = assert(mesh, err)
 			end
+			atlasCount = #bins
 			return { parts = parts, at = at }
 		end)
 		if not ok then
 			warn(`WeaponMeshes: atlas failed, icons use blocks: {result}`)
+			for _, mesh in meshes do
+				mesh:Destroy() -- half a set shows nothing and would cost the hand its mesh
+			end
+			atlasCount = 0
 		end
 		atlas = ok and result or false
 	end

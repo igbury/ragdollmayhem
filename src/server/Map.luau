@@ -10,6 +10,7 @@ local Sfx = require(game:GetService("ReplicatedStorage").Shared.Sfx)
 
 local Map = {}
 Map.ring = nil :: Model? -- the boxing ring (server/BoxingRing)
+Map.meteor = nil :: Model? -- the crashed meteor that spits aliens (server/MeteorAliens)
 Map.pads = {} :: { [string]: { CFrame } } -- where vehicles come out on the arena (server/PoliceCar.padSpot)
 
 local CUBE = 4 -- layout unit and floor depth
@@ -1558,6 +1559,83 @@ local function hangar(at: CFrame)
 	Map.pads.hangar = bays
 end
 
+-- The meteor (assets/meteor, put in the place by its install.luau): like the helipad, it does not break. Its pivot is
+-- the rock's centre of mass, so METEOR_Y says how deep it sits in the ground at METEOR_SCALE (21 studs long at 1).
+-- Round it, light damage: the rim tiles burnt where it hit and along a short furrow behind it (where it came from),
+-- earth thrown up round it (most in front, where it ploughed), a few chips of it and embers, a glow on the ground.
+local METEOR_SCALE, METEOR_Y = 2.2, 10
+local BURNT, SCORCHED = Color3.fromRGB(52, 40, 34), Color3.fromRGB(96, 76, 52)
+local EARTH = { Color3.fromRGB(104, 76, 50), Color3.fromRGB(78, 58, 42) }
+local function meteor(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("Meteor") :: Model?
+	if not kit then
+		warn("no ServerStorage.Meteor: run assets/meteor/install.luau in Edit and save the place")
+		return
+	end
+	local rock = kit:Clone()
+	rock:ScaleTo(METEOR_SCALE)
+	rock:PivotTo(at)
+	local ground = Vector3.new(at.X, 0, at.Z)
+	local ahead = (at.LookVector * Vector3.new(1, 0, 1)).Unit -- its glowing front
+	local across = ahead:Cross(Vector3.yAxis)
+	for _, tile in rim:GetChildren() do
+		local d = Vector3.new(tile.Position.X, 0, tile.Position.Z) - ground
+		local back, side = -d:Dot(ahead), math.abs(d:Dot(across))
+		if d.Magnitude < 22 or (back > 0 and back < 40 and side < 9) then
+			tile.Color, tile.Material = BURNT, Enum.Material.Ground
+		elseif d.Magnitude < 34 or (back > 0 and back < 56 and side < 14) then
+			tile.Color, tile.Material = SCORCHED, Enum.Material.Ground
+		end
+	end
+	local debris = Instance.new("Folder") -- a folder deep, like Solid and Look: blasts leave it
+	debris.Name = "Debris"
+	local rng = Random.new(7)
+	local function put(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, collide: boolean): Part
+		local p = Instance.new("Part")
+		p.Anchored, p.CanTouch, p.CanCollide, p.CanQuery = true, false, collide, collide
+		p.Size, p.CFrame, p.Color, p.Material = size, cf, color, material
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = debris
+		return p
+	end
+	for i = 1, 14 do -- thrown-up earth on an oval round it, leaning outward, biggest in front
+		local a = (i - 0.5) / 14 * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local front = math.max(math.cos(a), 0)
+		local out = ahead * math.cos(a) + across * math.sin(a)
+		local spot = ground + ahead * math.cos(a) * (26 + 4 * front) + across * math.sin(a) * 19
+		local size = Vector3.new(rng:NextNumber(5, 9), rng:NextNumber(2, 3) + 3 * front, rng:NextNumber(3, 5))
+		put(size, CFrame.lookAt(spot, spot + out) * CFrame.Angles(math.rad(rng:NextNumber(18, 38)), 0, math.rad(rng:NextNumber(-12, 12))),
+			EARTH[i % 2 + 1], Enum.Material.Ground, true)
+	end
+	for i = 1, 9 do -- chips of the meteor, some still glowing
+		local a = rng:NextNumber(-math.pi, math.pi)
+		local spot = ground + (ahead * math.cos(a) + across * math.sin(a)) * rng:NextNumber(30, 48)
+		local s = rng:NextNumber(1.5, 3.2)
+		local chip = put(Vector3.new(s, s * 0.7, s * 0.9), CFrame.new(spot + Vector3.yAxis * s * 0.2)
+			* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)), Color3.fromRGB(42, 46, 59), Enum.Material.Basalt, false)
+		if i % 3 == 0 then
+			put(Vector3.one * s * 0.45, chip.CFrame * CFrame.new(0, s * 0.2, 0), Color3.fromRGB(255, 110, 20), Enum.Material.Neon, false).CastShadow = false
+		end
+	end
+	-- lights just outside the rock (inside it one tints the whole rock): orange on the ground in front, violet over
+	-- its top (seen from all round), green out of its flanks, low: an alien glow on it and the ground round it
+	for _, l in {
+		{ ahead * 22 + Vector3.yAxis * 3, Color3.fromRGB(255, 120, 30), 26, 1.5 },
+		{ Vector3.yAxis * 30, Color3.fromRGB(170, 60, 255), 50, 4 },
+		{ across * 21 + Vector3.yAxis * 6, Color3.fromRGB(60, 255, 120), 34, 1.6 },
+		{ -across * 21 + Vector3.yAxis * 6, Color3.fromRGB(60, 255, 120), 34, 1.6 },
+	} do
+		local glow = put(Vector3.one, CFrame.new(ground + l[1]), Color3.new(), Enum.Material.SmoothPlastic, false)
+		glow.Transparency = 1
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = l[2], l[3], l[4], false
+		light.Parent = glow
+	end
+	debris.Parent = rock
+	rock.Parent = folder
+	Map.meteor = rock
+end
+
 -- The boxing ring (assets/boxingring, put in the place by its install.luau): like the helipad, it does not break.
 -- Who fights in it: server/BoxingRing.
 local function boxingRing(at: CFrame)
@@ -2448,20 +2526,14 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		end
 	end)
 	sign("LAUNCH RAMP", Vector3.new(0, 40, -150), Color3.fromRGB(255, 160, 90))
-	-- E: parkour canyon, two walls 20 apart (replaces the old test wall), split in the middle (z -20..20)
-	landmark("Canyon", function(add)
-		for _, x in { 100, 124 } do
-			for i = 0, 7 do
-				if i == 3 or i == 4 then
-					continue -- a gap in the middle: the way between the arena and the causeway to Talos's island
-				end
-				add(CFrame.new(x, 24, -70 + i * 20), Vector3.new(4, 48, 20), i % 2 == 0 and Color3.fromRGB(70, 80, 106) or Color3.fromRGB(92, 102, 134), Enum.Material.Concrete)
-			end
-		end
-	end)
-	sign("PARKOUR CANYON", Vector3.new(112, 54, -48), Color3.fromRGB(140, 170, 255))
+	-- E: a crashed meteor where the parkour canyon's north walls stood (the canyon is gone), nose down in the grass,
+	-- clear of the way between the arena and the causeway to Talos's island (z -20..20)
+	meteor(CFrame.new(112, METEOR_Y, -50) * CFrame.Angles(0, 2.0, 0) * CFrame.Angles(-0.2, 0, 0.12)) -- front toward the spawn
 	-- W, past the forest: the military hangar in its base, its gate toward the arena (x -300), its back at x -392
 	hangar(CFrame.new(-346, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+	-- the fighter jet (server/Jet) hovers over the road just out of the base's gate, nose toward the arena, over the pines
+	-- either side (16 high; the gate posts and the hangar's roof are in the way nearer the base)
+	Map.pads.jet = { CFrame.lookAt(Vector3.new(-200, 17, 0), Vector3.new(0, 17, 0)) }
 	sign("MILITARY HANGAR", Vector3.new(-300, 46, 0), Color3.fromRGB(170, 200, 110))
 	-- NW: rooftops, west of the Myth Yard pits (they reach x = -134). Roofs stepping up westward 6 at
 	-- a time (a jump and a mantle each, 8 apart); two long blocks with a 10-stud alley between them to

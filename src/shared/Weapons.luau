@@ -66,6 +66,15 @@ return {
 	{ id = "BalloonGun", name = "BALLOON GUN", tag = "gun", short = "BLN", kind = "gun", cd = 0.45, range = 220 },
 	-- nail gun: its nails stay in the body; near a wall or the floor they nail the limb to it (server/Specials)
 	{ id = "NailGun", name = "NAIL GUN", tag = "gun", short = "NAIL", kind = "gun", hurt = "bullet", auto = true, cd = 0.16, range = 160, dmg = 0.7, push = 10 },
+	-- shrink ray (blue) / grow ray (red): no harm; each hit rescales the dummy for good (server/Specials sizeRay):
+	-- blue takes a quarter of its first size off (down to a quarter), red adds half its size now (4 times at most)
+	{ id = "ShrinkRay", name = "SHRINK RAY", tag = "gun", short = "SHRK", kind = "gun", cd = 0.6, range = 200 },
+	{ id = "GrowRay", name = "GROW RAY", tag = "gun", short = "GROW", kind = "gun", cd = 0.6, range = 200 },
+	-- rift gun: click opens the cyan rift, right click the violet one, on a flat wall, floor or ceiling; whatever goes
+	-- into one comes out of the other at the same speed, turned to face out of it (server/Rifts, client/Rifts).
+	-- `alt` is the right mouse's shot (client mouse button 2, server weaponById)
+	{ id = "RiftGun", name = "RIFT GUN", tag = "gun", short = "RIFT", kind = "gun", cd = 0.3, range = 400,
+		alt = { id = "RiftGunB", equipId = "RiftGun", cooldownGroup = "RiftGun", kind = "gun", cd = 0.3, range = 400 } },
 	-- leaf blower: held, a wind cone out to `range` that topples dummies and blows them away at up to
 	-- `push` studs/s (server/Specials blow); aimed down, `thrust` studs/s a tick lifts you (client useWeapon)
 	{ id = "LeafBlower", name = "LEAF BLOWER", tag = "gun", short = "BLOW", kind = "gun", auto = true, cd = 0.1, range = 24, push = 60, thrust = 24 },

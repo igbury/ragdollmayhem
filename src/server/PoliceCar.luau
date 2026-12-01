@@ -573,7 +573,7 @@ end
 -- A kind with `pad` comes out on the arena only at that place of Map.pads (the helicopter on the helipad, the tank
 -- in the hangar), wherever `player` is: on its first free spot. With none free, a car left standing there empty makes
 -- way, if it is the player's own or nobody else is near it. Where, or nil, and what to tell the player.
-local WHERE = { helipad = "on the helipad", hangar = "in the military hangar" }
+local WHERE = { helipad = "on the helipad", hangar = "in the military hangar", jet = "over the road by the military base" }
 function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string)
 	local spec = SPECS[kind]
 	local where, spots = WHERE[spec.pad], Map.pads[spec.pad]

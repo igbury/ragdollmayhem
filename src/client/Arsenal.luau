@@ -31,7 +31,7 @@ local KINDS = {
 	medical = { color = Color3.fromRGB(95, 190, 75), ink = Color3.fromRGB(30, 70, 25), label = "MEDIC" }, -- bandage, cast
 	ability = { color = Color3.fromRGB(165, 90, 230), ink = Color3.fromRGB(60, 20, 110), label = "ANIME" }, -- the ANIME ATTACKS pass
 	misc = { color = Color3.fromRGB(255, 140, 40), ink = Color3.fromRGB(130, 50, 0), label = "MISC" }, -- gadgets (MISC below)
-	power = { color = Color3.fromRGB(30, 200, 110), ink = Color3.fromRGB(0, 70, 40), label = "DOOMSDAY" }, -- the Doomsday Pack (shared/Shop.DOOMSDAY)
+	power = { color = Color3.fromRGB(30, 200, 110), ink = Color3.fromRGB(0, 70, 40), label = "DOOMSDAY" }, -- the Doomsday Pack (shared/Shop.PASS_ONLY)
 	ride = { color = Color3.fromRGB(212, 240, 36), ink = Color3.fromRGB(90, 110, 0), label = "RIDES" }, -- the bike and scooter (RIDES below)
 	premium = { color = Color3.fromRGB(255, 196, 30), ink = Color3.fromRGB(150, 70, 0), label = "PREMIUM" }, -- bookmark only: the ANIME and DOOMSDAY cards
 }
@@ -40,14 +40,12 @@ local TAB_OF = { ability = "premium", power = "premium" }
 -- RIDES: a card each; a click puts the vehicle down in front of you (server "spawn", server/Bike)
 local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" },
 	{ id = "Moto", name = "Motorcycle" }, { id = "RedCoupe", name = "Sports Car", ahead = 16 }, { id = "MonsterTruck", name = "Monster Truck", ahead = 17 },
-	{ id = "Chopper", name = "Helicopter", ahead = 22 }, { id = "AttackHeli", name = "Attack Helicopter" }, { id = "Tank", name = "Tank", ahead = 24 },
+	{ id = "Chopper", name = "Helicopter", ahead = 22 }, { id = "AttackHeli", name = "Attack Helicopter" }, { id = "Jet", name = "Fighter Jet" }, { id = "Tank", name = "Tank", ahead = 24 },
 	{ id = "MegaDozer", name = "Mega Dozer", ahead = 34 }, { id = "UFO", name = "UFO", ahead = 30 } }
--- the categories a game pass opens (shared/Shop key): their bookmark and their cards ask for the pass until it is owned
-local PASS_OF = { ability = "Anime", power = "Doomsday" }
--- true when category `k` is locked: the pass purchase is prompted instead
-local function promptPass(k: string): boolean
-	local key = PASS_OF[k]
-	if not key or not Shop.locked(player, key) then return false end
+-- true when `id` (a weapon, a ride, or an ability: the ANIME pass) is locked behind its game pass: the purchase is prompted instead
+local function promptPass(id: string, ability: boolean): boolean
+	local key = Shop.PASS_ONLY[id] or (if ability then "Anime" else nil)
+	if not key or not Shop.locked(player, key) or player:GetAttribute(Progression.own(id)) then return false end
 	MarketplaceService:PromptGamePassPurchase(player, Shop.item(key).pass)
 	return true
 end
@@ -299,7 +297,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		for _, card in order do
 			if card.ride then -- RIDES: RIDE once bought, else its price (BUY when the cash covers it)
 				local need = Progression.missing(player, card.ride)
-				local afford = need and not Release.waits(card.ride) and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
+				local afford = need and Progression.PRICE[card.ride] and not Release.waits(card.ride) and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
 				card.button.Text = if afford then `BUY {need}` else need or "RIDE"
 				card.button.BackgroundColor3 = if afford then KINDS.medical.ink else BLACK
 				local c = KINDS.ride
@@ -408,6 +406,17 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		end)
 		tween:Play()
 	end
+	-- the close button: a red X on the book's top right corner, as round as the page-turn arrows
+	local closeButton = letters(book, "X", {
+		Name = "Close", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.065, 0.092),
+		ZIndex = 55, BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(232, 70, 56), TextColor3 = WHITE,
+	})
+	new("UIAspectRatioConstraint", closeButton, { AspectRatio = 1 })
+	new("UISizeConstraint", closeButton, { MinSize = Vector2.new(44, 44) })
+	new("UICorner", closeButton, { CornerRadius = UDim.new(0.5, 0) })
+	ink(closeButton, INK).LineJoinMode = Enum.LineJoinMode.Round
+	new("UIPadding", closeButton, { PaddingTop = UDim.new(0.22, 0), PaddingBottom = UDim.new(0.16, 0) })
+	closeButton:SetAttribute("Quiet", true) -- closing has its own sound
 	turners[0].Activated:Connect(function() turn(-1) end)
 	turners[1].Activated:Connect(function() turn(1) end)
 
@@ -456,10 +465,10 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			if opening then turn(1, true) end -- the cover turns over to the left
 		end
 	end
-	-- cards: the weapons cheapest first (free ones first, the group's Frostgun and the Doomsday powers last), then the abilities
+	-- cards: the weapons cheapest first (free ones first, the group's Frostgun and what only a pass opens last), then the abilities
 	local entries = {}
 	for i, w in weapons do
-		local price = Progression.PRICE[w.id] or (if Progression.GROUP[w.id] or w.tag == "power" then math.huge else 0)
+		local price = Progression.PRICE[w.id] or (if Progression.GROUP[w.id] or Shop.PASS_ONLY[w.id] then math.huge else 0)
 		table.insert(entries, { i = i, w = w, price = price })
 	end
 	table.sort(entries, function(a, b)
@@ -538,6 +547,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		})
 		hit.Activated:Connect(function()
 			if Release.waits(e.ride or (w and w.id) or "") then return end -- not out yet: no buying, no cash pack (shared/Release)
+			if promptPass(w.id, kindOf(w) == "ability") then return end -- its pass is not owned
 			if e.ride and Progression.missing(player, e.ride) then -- not theirs yet: buy it (short: the cash pack that covers it)
 				local short = Progression.PRICE[e.ride] - (player:GetAttribute(Progression.CASH) or 0)
 				if short > 0 then
@@ -558,7 +568,6 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 				setOpen(false)
 				return
 			end
-			if promptPass(kindOf(w)) then return end -- an ANIME / DOOMSDAY card without its pass
 			if i <= #weapons and api.locked(i) and Progression.PRICE[w.id] then
 				api.buy(i) -- stays open: the card turns to EQUIP once it is theirs (refresh below)
 				return
@@ -671,6 +680,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		end)
 	end
 	backdrop.Activated:Connect(function() setOpen(false) end)
+	closeButton.Activated:Connect(function() setOpen(false) end)
 	UIS.InputBegan:Connect(function(input, processed)
 		if processed or UIS:GetFocusedTextBox() then return end
 		if input.KeyCode == Enum.KeyCode.J then setOpen(not isOpen)

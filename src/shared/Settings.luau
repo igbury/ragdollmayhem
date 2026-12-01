@@ -27,6 +27,21 @@ Settings.DEFAULTS = {
 	ShakeScale = 1,
 	WheelieMeter = true, -- WHEELIE METER: the balance bar beside the bike or scooter in a wheelie (client/BikeClient)
 	Flashes = true, -- FLASHES: off = no impact frames, softer lightning and blasts (client/Fx, client/Disasters)
+	-- the Toolbox WEATHER tab, all four follow the host: server/Sky keeps the hour, client/Disasters draws the sky
+	TimeOfDay = "Golden", -- the hour picked (Settings.CLOCK); with DAY CYCLE on, time runs on from it
+	Weather = "Clear",
+	DayCycle = true, -- DAY CYCLE: off = the clock stands still
+	WeatherCycle = true, -- WEATHER CYCLE: the weather changes by itself every few minutes
+}
+
+-- TimeOfDay's hours (Lighting.ClockTime; server/Map's own light is Golden)
+Settings.CLOCK = { Golden = 16.6, Noon = 12.5, Sunset = 17.9, Night = 0.5 }
+
+-- a text setting's only values, in the order its SETTINGS button cycles them
+Settings.CHOICES = {
+	PerfMode = { "auto", "on", "off" },
+	TimeOfDay = { "Golden", "Noon", "Sunset", "Night" },
+	Weather = { "Clear", "Rain", "Snow", "Fog" },
 }
 
 Settings.RANGE = {

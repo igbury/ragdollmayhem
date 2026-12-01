@@ -73,7 +73,7 @@ local CLIENT_MILESTONES = { MenuLoaded = true, PlayClicked = true, IntroComplete
 local SESSION_MARKS = { 60, 180, 300 } -- FirstSession "Session<s>" once a new player has been here that long
 local ONBOARDING = { "Joined", "Entered arena", "First kill", "Took pistol", "KO after tutorial", "Bought 2nd weapon" }
 local MENUS = { Toolbox = true, WeaponWheel = true, Stats = true, Shop = true, Arsenal = true, Settings = true,
-	Build = true, World = true, Wardrobe = true, Menu = true }
+	Build = true, World = true, Wardrobe = true, Weather = true, Menu = true }
 
 local groupOf = { Body = "Melee" } -- [weapon id, its slash / heavy too] = group; a thrown body is hand-to-hand
 for _, w in Weapons do

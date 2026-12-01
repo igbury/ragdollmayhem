@@ -14,6 +14,9 @@
 --  * Balloon (item): the same balloon, tied by hand to the limb in reach that the crosshair is on.
 --  * NailGun: every nail stays in the body it hits; with a wall or the floor close behind the limb it goes on
 --    into that and the limb hangs nailed to it.
+--  * ShrinkRay / GrowRay: each hit rescales the dummy for good (sizeRay). Blue takes RAY_SHRINK of its size at
+--    its first hit off, down to RAY_MIN of it; red makes it RAY_GROW times its size now, RAY_GROWS times at most.
+--  * RiftGun: two rifts (server/Rifts): whatever goes into one comes out of the other.
 --  * LeafBlower: held, a cone of wind: dummies in it stagger back, BLOW_TOPPLE s of it knocks them down
 --    and blows them away (marked like a punt: a wall they hit hurts); loose parts blow away too. Aimed
 --    at the ground it lifts the one holding it (client useWeapon, weapon.thrust).
@@ -39,6 +42,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Settings = require(ReplicatedStorage.Shared.Settings)
+local Rifts = require(script.Parent.Rifts)
 
 local Specials = {}
 
@@ -84,6 +88,7 @@ Specials.fires = {} -- burning patches on the floor (Specials.patch)
 
 function Specials.init(deps)
 	K = deps
+	Rifts.init(deps)
 	-- the Laser Visor goes on and off the head with the weapon out (wearVisor, below)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(char)
@@ -1151,6 +1156,60 @@ local function nailGun(weapon, player: Player, char: Model, origin: Vector3, dir
 	end
 end
 
+-- The shrink and grow rays (see the top). The size changes over RAY_STEPS frames about the floor under the
+-- body (ScaleTo itself scales about the model's pivot: a grown body would sink into the floor). It takes
+-- d.serumSize as its token too: a ray cancels a serum's resize (server/Serums) and its way back to 1.
+local RAY_SHRINK, RAY_MIN = 0.25, 0.25 -- shares of the size at the first ray hit
+local RAY_GROW, RAY_GROWS = 1.5, 4
+local RAY_STEPS = 8
+local SHRINK_RAY_LINES = { "Hey! Down here!", "Everything got huge!", "Don't step on me!", "My voice feels smaller!" }
+local GROW_RAY_LINES = { "I AM HUGE!", "Who's laughing now?!", "Tiny people everywhere!", "Mind the ceiling!" }
+
+local function sizeRay(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local d, result, target = shoot(char, origin, dir, weapon.range, weapon, player)
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, target, result ~= nil, d ~= nil)
+	local model = d and d.model
+	local root = model and (model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso")) :: BasePart?
+	if not (model and root and model.Parent) then
+		return
+	end
+	d.rayBase = d.rayBase or model:GetScale()
+	-- the size the last ray is taking it to (still on the way there), unless a serum resized it since
+	local now = if d.rayToken and d.serumSize == d.rayToken then d.rayScale else model:GetScale()
+	local to = now
+	if weapon.id == "ShrinkRay" then
+		to = math.max(now - d.rayBase * RAY_SHRINK, d.rayBase * RAY_MIN)
+	elseif (d.rayGrows or 0) < RAY_GROWS then
+		d.rayGrows = (d.rayGrows or 0) + 1
+		to = now * RAY_GROW
+	end
+	if math.abs(to - now) < 1e-4 then
+		return -- as small (or as often grown) as it goes
+	end
+	local token = os.clock()
+	d.serumSize, d.rayToken, d.rayScale = token, token, to
+	play("ROCKET_JUMP_POP", target, if to < now then 1.8 else 0.6, 0.8)
+	if d.state ~= "Dead" and math.random() < 0.5 then
+		K.say(d, if to < now then SHRINK_RAY_LINES[math.random(#SHRINK_RAY_LINES)] else GROW_RAY_LINES[math.random(#GROW_RAY_LINES)])
+	end
+	local floor = workspace:Raycast(root.Position, Vector3.new(0, -8 * now, 0), exclude(model))
+	local feet = if floor then floor.Position else root.Position
+	task.spawn(function()
+		local from = model:GetScale()
+		for i = 1, RAY_STEPS do
+			if not model.Parent or d.serumSize ~= token then
+				return
+			end
+			local before, pivot = model:GetScale(), model:GetPivot()
+			local after = from + (to - from) * i / RAY_STEPS
+			model:ScaleTo(after)
+			-- ScaleTo kept the pivot still; move the body so the floor point stays still instead
+			model:PivotTo(model:GetPivot() + (feet - pivot.Position) * (1 - after / before))
+			task.wait(0.04)
+		end
+	end)
+end
+
 -- The leaf blower (see the top). One call per cd while the trigger is held.
 local BLOW_CONE = math.cos(math.rad(25))
 local BLOW_TOPPLE = 0.35 -- s of steady wind that takes a dummy off its feet
@@ -1774,6 +1833,10 @@ local HANDLERS = {
 	Gravgun = gravPunt,
 	BalloonGun = balloonGun,
 	NailGun = nailGun,
+	ShrinkRay = sizeRay,
+	GrowRay = sizeRay,
+	RiftGun = function(...) Rifts.fire(...) end,
+	RiftGunB = function(...) Rifts.fire(...) end,
 	Balloon = tieByHand,
 	C4 = placeC4,
 	Landmine = placeMine,

@@ -206,7 +206,8 @@ local function setOpen(on: boolean)
 	if hud and not (toolbox and toolbox.Visible) then -- the toolbox open has the cursor already
 		hud:SetAttribute("WeaponPickerOpen", on) -- frees the cursor and stops attacks (client init, WeaponBar)
 	end
-	UIS.MouseIconEnabled = on or (hud ~= nil and hud:GetAttribute("WeaponPickerOpen") == true)
+	local menu = (shared :: any).RagdollMenu -- the main menu (client/Menu) keeps its cursor
+	UIS.MouseIconEnabled = on or (hud ~= nil and hud:GetAttribute("WeaponPickerOpen") == true) or (menu ~= nil and menu.active == true)
 	if on then
 		local camera = workspace.CurrentCamera
 		local view = camera and camera.ViewportSize or SIZE
@@ -239,4 +240,4 @@ showAdmin()
 player:GetAttributeChangedSignal("Admin"):Connect(showAdmin)
 gui.Parent = player:WaitForChild("PlayerGui")
 
-return {}
+return { setOpen = setOpen, button = open } -- the main menu's ADMIN stamp opens it and hides the button

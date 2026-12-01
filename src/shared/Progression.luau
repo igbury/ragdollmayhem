@@ -57,6 +57,8 @@ Progression.PRICE = {
 	Gravgun = 1500,
 	BalloonGun = 900,
 	NailGun = 1600,
+	ShrinkRay = 2200,
+	GrowRay = 2400,
 	Balloon = 400,
 	LeafBlower = 1100,
 	Shotgun = 1450,
@@ -65,10 +67,7 @@ Progression.PRICE = {
 	Flamethrower = 5500,
 	Extinguisher = 800,
 	Binoculars = 500,
-	Railgun = 6000,
 	GrenadeLauncher = 6000,
-	Minigun = 6000,
-	Rocket = 6000,
 	-- the serum syringes (server/Serums): utility toys, priced like the balloons; the zombie and the bomb
 	-- (a kill and a blast) at the top (2026-11-27)
 	SleepSyringe = 250,
@@ -87,8 +86,6 @@ Progression.PRICE = {
 	RedCoupe = 4000,
 	MonsterTruck = 6000,
 	Chopper = 6000,
-	Tank = 8000,
-	UFO = 15000,
 	MegaDozer = 25000, -- nothing stops it: the dearest thing there is
 }
 Progression.GROUP = { Frostgun = true } -- only for joining the group
@@ -146,8 +143,9 @@ function Progression.missing(player: Player, id: string): string?
 	if Progression.GROUP[id] then
 		return if player:GetAttribute(Progression.GROUP_ATTRIBUTE) then nil else Progression.GROUP_NEED
 	end
-	if Shop.DOOMSDAY[id] then
-		return if Shop.locked(player, "Doomsday") then "DOOMSDAY PACK" else nil
+	local pass = Shop.PASS_ONLY[id]
+	if pass then
+		return if Shop.locked(player, pass) and not player:GetAttribute(Progression.own(id)) then Shop.item(pass).name else nil -- (theirs from before the pack: kept, Progress.keepOld)
 	end
 	local kills = Progression.KILLS[id]
 	if kills then
@@ -158,8 +156,8 @@ function Progression.missing(player: Player, id: string): string?
 	if not price or Progression.START[id] or player:GetAttribute(Progression.own(id)) then
 		return nil -- not part of the progression (abilities), or theirs
 	end
-	local pass = tagOf[id] and Shop.UNLOCKS[tagOf[id]]
-	if Shop.owns(player, "AllWeapons") or (pass and Shop.owns(player, pass)) then
+	local tagPass = tagOf[id] and Shop.UNLOCKS[tagOf[id]]
+	if Shop.owns(player, "AllWeapons") or (tagPass and Shop.owns(player, tagPass)) then
 		return nil
 	end
 	return `{price}$`

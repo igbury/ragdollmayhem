@@ -15,7 +15,9 @@ Shop.PASSES = {
 	{ key = "DoubleKO", name = "2X CASH", price = 150, pass = 2096772828 }, -- each kill pays double cash (shared/Progression)
 	{ key = "Anime", name = "ANIME ATTACKS", price = 150, pass = 2093668861 }, -- the abilities (shared/Attacks)
 	{ key = "SandboxPlus", name = "SANDBOX +", price = 100, pass = 2094442786 }, -- every Toolbox kind, teams, spawning more than 1, higher caps
-	{ key = "Doomsday", name = "DOOMSDAY PACK", price = 200, pass = 2099725192 }, -- the powers in Shop.DOOMSDAY
+	{ key = "Doomsday", name = "DOOMSDAY PACK", price = 200, pass = 2099725192 }, -- these three: what Shop.PASS_ONLY lists under them
+	{ key = "Alien", name = "ALIEN PACK", price = 300, pass = 2104432347 },
+	{ key = "Military", name = "MILITARY PACK", price = 300, pass = 2105524357 },
 }
 
 -- Cash packs: developer products, bought again and again (server/Shop's ProcessReceipt pays them,
@@ -39,15 +41,19 @@ end
 
 -- [weapon tag (shared/Weapons)] = the pass that unlocks every weapon with it
 Shop.UNLOCKS = { gun = "AllGuns", melee = "AllMelee", thrown = "AllExplosives", heavy = "AllExplosives" }
--- DOOMSDAY PACK: the powers (shared/Weapons ids) only its pass unlocks (shared/Progression.missing)
-Shop.DOOMSDAY = { CosmicPower = true, WebShot = true, GroundSlam = true, LaserVisor = true, FlameOn = true, Shield = true }
+-- [weapon or ride id] = the pass that alone unlocks it: no cash, no ALL pass; who had it before keeps it (shared/Progression.missing)
+Shop.PASS_ONLY = {
+	CosmicPower = "Doomsday", WebShot = "Doomsday", GroundSlam = "Doomsday", LaserVisor = "Doomsday", FlameOn = "Doomsday", Shield = "Doomsday",
+	UFO = "Alien", Railgun = "Alien", RiftGun = "Alien",
+	Tank = "Military", AttackHeli = "Military", Jet = "Military", Rocket = "Military", Minigun = "Military",
+}
 -- 2X CASH (key DoubleKO): each kill pays this many times the cash
 Shop.KO_WORTH = 2
 -- SANDBOX +: what the Toolbox (client/Toolbox, server "spawn" / "build") keeps for the pass, and the
 -- caps without it / with it (blocks per player, living dummies, seconds between one player's SPAWNs,
 -- the share of a kill's cash a dummy they spawned pays: spammed spawns farmed 760$/min at 10x DAMAGE)
 Shop.SANDBOX = {
-	kinds = { Soldier = true, Heavy = true, Worker = true, Zombie = true },
+	kinds = { Soldier = true, Heavy = true, Worker = true, Zombie = true, Alien = true },
 	materials = { Metal = true, Slate = true },
 	blocks = { 100, 300 },
 	dummies = { 20, 30 },

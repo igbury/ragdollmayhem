@@ -13,9 +13,10 @@ local GloveMeshes = {}
 
 local ID = { [1] = "BoxingGloves", [-1] = "BoxingGloveLeft" }
 
--- Gives a glove from Gloves.create its mesh; Gloves.update moves the mesh from then on. Yields.
-function GloveMeshes.dress(glove, side: number, parent: Instance)
-	local mesh = WeaponMeshes.create(ID[side])
+-- Gives a glove from Gloves.create its mesh; Gloves.update moves the mesh from then on. `keep`:
+-- our own (WeaponMeshes.create). Yields.
+function GloveMeshes.dress(glove, side: number, parent: Instance, keep: boolean?)
+	local mesh = WeaponMeshes.create(ID[side], nil, keep)
 	if not mesh then
 		return
 	end

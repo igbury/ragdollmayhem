@@ -239,6 +239,67 @@ function Outfits.Heavy(model: Model)
 	end
 end
 
+-- Alien (Toolbox): Roblox's own "Classic Alien" (catalog hat 13827689 and the R6 body CharacterMeshes,
+-- asset 18410234566) laid over the R15 body. The limbs it replaces go invisible; the meshes ride on
+-- the upper segments, so the arms and legs are stiff like the original's. The head's drawn face goes:
+-- the hat's texture has the eyes.
+local ALIEN_GREEN = Color3.fromRGB(78, 112, 68)
+local ALIEN_PARTS = { -- R15 part: { mesh id, texture id, R6 limb length it stands for, hidden R15 parts below it }
+	UpperTorso = { 27493004, nil, 2, { "LowerTorso" } },
+	-- (the original's overlay texture 27493193 is a skin overlay: as a mesh texture it comes out solid white)
+	LeftUpperArm = { 27492984, nil, 2, { "LeftLowerArm", "LeftHand" } },
+	RightUpperArm = { 27493061, nil, 2, { "RightLowerArm", "RightHand" } },
+	LeftUpperLeg = { 27493033, nil, 2, { "LeftLowerLeg", "LeftFoot" } },
+	RightUpperLeg = { 27493073, nil, 2, { "RightLowerLeg", "RightFoot" } },
+}
+
+local function fileMesh(body: BasePart, id: number, texture: number?, at: CFrame, scale: Vector3?)
+	local p = Instance.new("Part")
+	p.Name = "Armor"
+	p.Size = Vector3.one
+	p.Color = ALIEN_GREEN
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.FileMesh
+	m.MeshId = "rbxassetid://" .. id
+	m.TextureId = texture and ("rbxassetid://" .. texture) or ""
+	m.Scale = scale or Vector3.one
+	m.Parent = p
+	p.CFrame = body.CFrame * at
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1, weld.Parent = body, p, p
+	p.Parent = body
+	return p
+end
+
+function Outfits.Alien(model: Model)
+	for name, def in ALIEN_PARTS do
+		local body = model:FindFirstChild(name) :: BasePart?
+		if body then
+			-- the R6 limb's top sits at the R15 segment's top (the torso's one reaches down over the hips)
+			fileMesh(body, def[1], def[2], CFrame.new(0, body.Size.Y / 2 - def[3] / 2, 0))
+			body.Transparency = 1
+			for _, hidden in def[4] do
+				local p = model:FindFirstChild(hidden) :: BasePart?
+				if p then
+					p.Transparency = 1
+				end
+			end
+		end
+	end
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if head then
+		head.Transparency = 1
+		local face = head:FindFirstChild("Face")
+		if face then
+			face:Destroy()
+		end
+		-- the hat sat 0.6 above an R6 head, whose mesh is 2 wide: scaled to the R15 head
+		fileMesh(head, 13827689, 20908610, CFrame.new(0, 0.1, 0), Vector3.one * (head.Size.Y / 1.0))
+	end
+end
+
 -- The Blender kit (assets/army: build.py, export.py, install.luau): ReplicatedStorage.ArmyKit holds a
 -- folder per piece ("Soldier_Head", "Heavy_LeftFoot" ...), each a MeshPart per colour with its place
 -- on that body part in its "Place" attribute (a CFrame). Uploaded meshes, so no EditableMesh budget.

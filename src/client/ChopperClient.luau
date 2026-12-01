@@ -5,7 +5,8 @@
 -- (held) fires rockets at what it is on. Gamepad: the sticks, R2 / L2 up and down, A fires, B out; touch: buttons.
 -- The pilot owns its physics (server/PoliceCar hands it over): a LinearVelocity and an AlignOrientation on the
 -- chassis fly it. For every helicopter on every client: the rotors turn and are heard. Runs itself when required.
--- The attack helicopter flies the same way; what it fires is client/AttackHeli.
+-- The attack helicopter flies the same way; what it fires is client/AttackHeli. So does the fighter jet (client/Jet),
+-- faster and banking harder, and W/S move its throttle, which stays where it was left: S down to 0 and it hovers.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -17,6 +18,7 @@ local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx")
 local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
 
 local AttackHeli = require(script.Parent:WaitForChild("AttackHeli"))
+local Jet = require(script.Parent:WaitForChild("Jet"))
 local VehicleSight = require(script.Parent:WaitForChild("VehicleSight"))
 local remote = ReplicatedStorage:WaitForChild("ChopperControl") :: RemoteEvent
 
@@ -29,6 +31,14 @@ local KINDS = { -- forward: studs/s; land: studs under the cabin's middle that c
 	-- dist, up: the camera's distance, and the studs the view is raised by (the helicopter stays under the sight)
 	Chopper = { forward = 75, land = 5.6, dist = 36, up = 15 },
 	AttackHeli = { forward = 95, land = 7.4, dist = 62, up = 21 },
+	-- the jet's own: jet (a throttle), accel, climb/sink, turn (rad/s), roll (bank in a full turn), ceiling; hold: hovers while spooling;
+	-- range: studs from the arena's middle past which it turns back by itself (the maps lie within ~900)
+	Jet = { forward = 240, land = 7.6, dist = 100, up = 30, jet = true, accel = 70, climb = 80, sink = 70, turn = 1.1, roll = math.rad(65), ceiling = 600, hold = true, range = 1300 },
+}
+-- what each armed one fires (client/AttackHeli.arm), its hint and touch buttons
+local ARMED = {
+	AttackHeli = { hint = AttackHeli.HINT, buttons = AttackHeli.BUTTONS },
+	Jet = { hint = Jet.HINT, buttons = Jet.BUTTONS, kit = Jet.KIT },
 }
 local BACK = 30 -- studs/s
 local CLIMB, SINK = 32, 24
@@ -55,9 +65,9 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		humanoid.Sit = false
 	end
 	local kind = KINDS[model.Name]
-	local attack = model.Name == "AttackHeli"
-	local gui, fill, held = VehicleSight.hud(if attack then AttackHeli.HINT else "SPACE  UP     SHIFT  DOWN     LMB  ROCKETS     T  GET OUT",
-		if attack then AttackHeli.BUTTONS else { { "UP", "up", 1, 2 }, { "DOWN", "down", 1, 1 }, { "EXIT", "", 2, 1 }, { "FIRE", "fire", 2, 2 } }, getOut)
+	local attack = ARMED[model.Name]
+	local gui, fill, held = VehicleSight.hud(if attack then attack.hint else "SPACE  UP     SHIFT  DOWN     LMB  ROCKETS     T  GET OUT",
+		if attack then attack.buttons else { { "UP", "up", 1, 2 }, { "DOWN", "down", 1, 1 }, { "EXIT", "", 2, 1 }, { "FIRE", "fire", 2, 2 } }, getOut)
 	local dim = VehicleSight.new(gui)
 	local firedAt = -RELOAD
 	local ray = RaycastParams.new()
@@ -65,13 +75,13 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local since = os.clock()
 	local look = chassis.CFrame.LookVector
 	local heading = math.atan2(-look.X, -look.Z)
-	local along, climb, turn = 0, 0, 0
+	local along, climb, turn, lever = 0, 0, 0, 0 -- lever: the jet's throttle, 0..1
 	local conns = {}
 	Chopper.flying = true
 	local target, endCamera = VehicleSight.camera(chassis, ray, kind.dist, kind.up)
 	local arms, disarm
 	if attack then
-		arms, disarm = AttackHeli.arm(model, gui, ray, held)
+		arms, disarm = AttackHeli.arm(model, gui, ray, held, attack.kit)
 	end
 	table.insert(conns, UIS.InputBegan:Connect(function(input) -- (processed or not: a prompt may have taken the T)
 		if not UIS:GetFocusedTextBox() and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.ButtonB) and os.clock() - since > 0.5 then
@@ -102,7 +112,11 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 			dim(os.clock() - firedAt < RELOAD)
 		end
 		local flying = seat.Parent ~= nil and not model:GetAttribute("Wrecked") and os.clock() - since > SPOOL
-		lift.Enabled, upright.Enabled = flying, flying
+		local hold = not flying and kind.hold and seat.Parent ~= nil and not model:GetAttribute("Wrecked") -- (spooling up where it hovered)
+		lift.Enabled, upright.Enabled = flying or hold, flying or hold
+		if hold then
+			lift.MaxForce, lift.VectorVelocity = chassis.AssemblyMass * workspace.Gravity * POWER, Vector3.zero
+		end
 		if not flying then
 			return
 		end
@@ -113,16 +127,29 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		local ground = workspace:Raycast(chassis.Position, Vector3.new(0, -kind.land, 0), ray)
 		local landed = ground ~= nil and not up
 		local throttle = if landed then 0 else seat.ThrottleFloat
-		turn = step(turn, if landed then 0 else -seat.SteerFloat * TURN, TURN_ACCEL * dt)
+		local turnRate = kind.turn or TURN
+		local steer = -seat.SteerFloat
+		local flat = chassis.Position * Vector3.new(1, 0, 1)
+		if kind.range and flat.Magnitude > kind.range then -- too far out: back toward the middle
+			local back = (math.atan2(flat.X, flat.Z) - math.atan2(-cf.LookVector.X, -cf.LookVector.Z) + math.pi) % (2 * math.pi) - math.pi
+			steer = math.clamp(back * 2, -1, 1)
+		end
+		turn = step(turn, if landed then 0 else steer * turnRate, TURN_ACCEL * dt)
 		-- the heading may not run away from the nose (the tail against a wall)
 		local now = math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
 		local off = (heading + turn * dt - now + math.pi) % (2 * math.pi) - math.pi
 		heading = now + math.clamp(off, -0.5, 0.5)
 		local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
 		local speed = dir:Dot(v)
-		along = math.clamp(step(along, throttle * (if throttle > 0 then kind.forward else BACK), ACCEL * dt), speed - AHEAD, speed + AHEAD)
-		climb = step(climb, (if up then CLIMB else 0) - (if down then SINK else 0), CLIMB_ACCEL * dt)
-		climb = math.min(climb, math.max(CEILING - chassis.Position.Y, 0))
+		local accel = kind.accel or ACCEL
+		if kind.jet then
+			lever = if landed then math.min(lever, 0) else math.clamp(lever + throttle * dt * 0.6, 0, 1)
+			along = math.clamp(step(along, lever * kind.forward, accel * dt), speed - AHEAD * 2, speed + AHEAD * 2)
+		else
+			along = math.clamp(step(along, throttle * (if throttle > 0 then kind.forward else BACK), accel * dt), speed - AHEAD, speed + AHEAD)
+		end
+		climb = step(climb, (if up then kind.climb or CLIMB else 0) - (if down then kind.sink or SINK else 0), CLIMB_ACCEL * dt)
+		climb = math.min(climb, math.max((kind.ceiling or CEILING) - chassis.Position.Y, 0))
 		if ground and climb < 0 then
 			climb = math.max(climb, -8) -- the last studs down gently
 		end
@@ -130,7 +157,8 @@ local function fly(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 		lift.MaxForce = chassis.AssemblyMass * workspace.Gravity * POWER * k * k
 		lift.VectorVelocity = (dir * along + Vector3.yAxis * climb) * k
 		local lean = if landed then 0 else along / kind.forward
-		upright.CFrame = CFrame.Angles(0, heading, 0) * CFrame.Angles(-PITCH * lean, 0, turn / TURN * ROLL * math.min(math.abs(lean) + 0.25, 1))
+		local pitch = if kind.jet then math.atan2(climb, math.max(along, 60)) else -PITCH * lean -- the jet: the nose where it goes
+		upright.CFrame = CFrame.Angles(0, heading, 0) * CFrame.Angles(pitch, 0, turn / turnRate * (kind.roll or ROLL) * math.min(math.abs(lean) + 0.25, 1))
 	end)))
 	session = function()
 		for _, c in conns do
@@ -223,7 +251,7 @@ RunService.RenderStepped:Connect(function(dt)
 			local main = w.Parent and w.Parent.Name == "Heli_MainRotor"
 			w.C0 = base * (if main then CFrame.Angles(0, r.angle, 0) else CFrame.Angles(r.angle * 1.7, 0, 0))
 		end
-		local sound = r.sound or Sfx.loop(chassis, Sfx.HELICOPTER_ROTOR_LOOP, 0, 400)
+		local sound = r.sound or Sfx.loop(chassis, if car.Name == "Jet" then Sfx.JET_ENGINE_LOOP else Sfx.HELICOPTER_ROTOR_LOOP, 0, 400)
 		r.sound = sound
 		sound.Volume, sound.PlaybackSpeed = 0.6 * r.power, 0.5 + 0.5 * r.power
 	end

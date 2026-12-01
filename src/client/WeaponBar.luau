@@ -79,6 +79,9 @@ local ABOUT = {
 	Gravgun = "Right click: pull a body in and hold it. Click: launch it (empty: punt)",
 	BalloonGun = "Ties a balloon to the limb you hit: 1 slows a fall, 2 hover, 3+ lift",
 	NailGun = "Nails stay in them. Near a wall or the floor: nails the limb to it",
+	ShrinkRay = "Each hit shrinks them by a quarter, down to a quarter of their size",
+	GrowRay = "Each hit makes them half as big again, 4 times at most",
+	RiftGun = "Click: cyan rift. Right click: violet rift. In one, out the other, at the same speed",
 	Railgun = "Hold to charge: one beam through everything in line",
 	GrenadeLauncher = "Six lobbed grenades, then a reload",
 	Extinguisher = "Hold: foam puts out fires, they slip. Aim + click: bash",
@@ -278,6 +281,10 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		end
 		if need then
 			flash(`LOCKED: {need}`)
+			local pass = weapons[i] and Shop.PASS_ONLY[weapons[i].id]
+			if pass and Shop.locked(player, pass) then
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(pass).pass)
+			end
 			if need == Progression.GROUP_NEED and game.CreatorType == Enum.CreatorType.Group then
 				task.spawn(pcall, game:GetService("GroupService").PromptJoinAsync, game:GetService("GroupService"), game.CreatorId)
 			end
@@ -853,7 +860,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	if not Release.out() then
 		task.delay(Release.left() + 0.5, function() relock(); checkAfford() end) -- the update's new things open (shared/Release)
 	end
-	for _, key in { "AllWeapons", "AllGuns", "AllMelee", "AllExplosives", "Anime", "Doomsday" } do -- passes that unlock (shared/Shop)
+	for _, key in { "AllWeapons", "AllGuns", "AllMelee", "AllExplosives", "Anime", "Doomsday", "Alien", "Military" } do -- passes that unlock (shared/Shop)
 		player:GetAttributeChangedSignal("Pass" .. key):Connect(relock)
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -996,7 +1003,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 			hubAbout.Text = wait > 0 and string.format("Ready in %.1f s", wait) or `Ability · click to use · {chosen.cd} s cooldown`
 		else
 			local need = missing(pick)
-			hubAbout.Text = (need == Progression.GROUP_NEED or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
+			hubAbout.Text = (need == Progression.GROUP_NEED or need and Shop.PASS_ONLY[weapons[pick].id] or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
 		end
 		hubPage.Text = pageName[page]
 		hubPage.TextColor3 = pageColor[page] or Color3.new(1, 1, 1)

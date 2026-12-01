@@ -47,6 +47,8 @@ require(script:WaitForChild("WantedHud")) -- the wanted stars
 task.spawn(require, script:WaitForChild("LikePrompt")) -- the optional "like the game?" card (waits for progress)
 require(script:WaitForChild("HeliRotors")) -- the army helicopters' rotors
 require(script:WaitForChild("Speech")).start(dummyFolder) -- comic speech bubbles over dummies
+task.spawn(require(script:WaitForChild("Orders")).start, dummyFolder) -- the command wheel (C by a dummy)
+require(script:WaitForChild("Rifts")) -- the rift gun: our own body through the rifts, the gun's glow colour
 
 -- Sprint run cycle (assets/anims/SprintFlail.json), built in memory, no upload.
 -- ponytail: a registered id is session-local, so other players see the default run; upload
@@ -1110,7 +1112,7 @@ local VIEW_GLOVE_SCALE = 0.8 -- the first-person pair, down to about the size of
 for side, x in { left = -1, right = 1 } do
 	task.spawn(function()
 		local glove = weaponVisual.gloves[side]
-		GloveMeshes.dress(glove, x, camera)
+		GloveMeshes.dress(glove, x, camera, true)
 		if glove.mesh then
 			glove.mesh.Size *= VIEW_GLOVE_SCALE
 		end
@@ -1144,15 +1146,15 @@ end
 local HOLD = {
 	Bow = { grip = CFrame.new(0, 0, -0.05), hand = Vector3.new(-0.35, 0.2, 0.15) },
 	Handgun = { grip = CFrame.new(0, -0.08, 0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) },
-	Revolver = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) },
-	Rifle = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.12, -0.9) },
+	Revolver = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1), scale = 1.35 },
+	Rifle = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.12, -1.4) }, -- support: the AK's handguard
 	Knife = { grip = CFrame.Angles(math.rad(90), 0, 0) * CFrame.new(0, 0, -0.32), hand = Vector3.new(0, 0.15, 0) }, -- blade up
 	Bat = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Axe = { grip = CFrame.new(0, 0.15, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Grenade = { grip = CFrame.new(0, 0.2, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.7 }, -- full size overflows the hand
 	Molotov = { grip = CFrame.new(0, 0.38, 0), hand = Vector3.new(0, 0.1, 0) },
 	Pan = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
-	Katana = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
+	Katana = { grip = CFrame.new(0, -0.3, 0), hand = Vector3.new(0.1, 0.05, 0) }, -- the fist up the handle, near the guard
 	Crowbar = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Sledgehammer = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Spear = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0), scale = 0.9 },
@@ -1160,11 +1162,11 @@ local HOLD = {
 	-- the comic set's guns (assets/weapons/comic_weapons.py): support = their front grip / under the barrel
 	Chainsaw = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.6, -0.62) },
 	Taser = { grip = CFrame.new(0, -0.08, 0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) },
-	Frostgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.2, -0.95) },
-	Boilgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.25, -0.9) },
+	Frostgun = { grip = CFrame.new(0, -0.13, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.2, -0.95) },
+	Boilgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.25, -0.9), scale = 0.75 }, -- the toy water gun (assets/specials), bulky
 	Flamethrower = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.05, -1.18) },
 	Minigun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0, -0.88), scale = 0.85 },
-	Harpoon = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.18, -1.2) },
+	Harpoon = { grip = CFrame.new(0, -0.13, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.18, -1.2), scale = 0.65 }, -- the grappler (assets/specials), tall
 	Grapple = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, -0.1, -1.0), scale = 0.8 },
 	BalloonGun = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1), scale = 0.8 }, -- the 90s comic revolver (assets/weapons/revolver_90s), bigger than the Revolver
 	NailGun = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) }, -- (an UPLOADED one too)
@@ -1172,6 +1174,9 @@ local HOLD = {
 	-- the textured uploads (WeaponMeshes UPLOADED)
 	Railgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.1, 0, 0), support = Vector3.new(0, 0.1, -1.0), scale = 0.75, both = true },
 	GrenadeLauncher = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.15, 0.1, -0.1), support = Vector3.new(0, 0.1, -1.2), scale = 0.75, both = true },
+	ShrinkRay = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(0.1, -0.2, 0), support = Vector3.new(0, -0.07, -0.9), scale = 0.85, both = true }, -- origin: the rear grip; support: the front grip
+	GrowRay = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(0.1, -0.2, 0), support = Vector3.new(0, -0.07, -0.9), scale = 0.85, both = true },
+	RiftGun = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(0.1, -0.2, 0), support = Vector3.new(0, -0.05, -0.95), scale = 0.85, both = true }, -- origin: the inner grip; support: the guard under the cage
 	Extinguisher = { grip = CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
 		body = CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
 		hand = Vector3.new(0.25, 0.3, 0), support = Vector3.new(0.25, -1.1, 0), scale = 0.7, both = true }, -- by its carrying lever, the tank across in front, its far end in the left hand
@@ -1182,8 +1187,8 @@ local HOLD = {
 	TNT = { grip = CFrame.new(0, 0.1, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.8 },
 	C4 = { grip = CFrame.new(0, 0.38, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.8 }, -- on the palm, not in the fist
 	Landmine = { grip = CFrame.new(0, 0.1, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.7 },
-	Shotgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.2, -1.3) },
-	Sniper = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.5), support = Vector3.new(0, 0.15, -1.3) },
+	Shotgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.05, -1.69) }, -- support: the pump
+	Sniper = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.5), support = Vector3.new(0, 0.15, -1.45) },
 	Rocket = { grip = CFrame.new(0, -0.2, 0), hand = Vector3.new(-0.1, 0.35, 0.4), support = Vector3.new(0, 0, -0.85) },
 	Tomato = { grip = CFrame.new(0, 0.2, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.85 },
 	Bandage = { grip = CFrame.new(0, 0.1, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.9 },
@@ -1247,9 +1252,19 @@ local function equipMesh(id: string)
 	if viewMeshes[id] ~= nil or not HOLD[id] then
 		return
 	end
+	if bodyWeapon.id and bodyWeapon.id ~= id then -- the body's last one frees its mesh first
+		if bodyWeapon.part then
+			bodyWeapon.part:Destroy()
+		end
+		bodyWeapon.id, bodyWeapon.part = nil, nil
+	end
 	viewMeshes[id] = false
 	task.spawn(function()
-		local mesh = WeaponMeshes.create(id)
+		local mesh = WeaponMeshes.create(id, nil, true)
+		while not mesh and viewMeshes[id] == false do -- refused: again until it is in hand
+			task.wait(0.5)
+			mesh = WeaponMeshes.create(id, nil, true)
+		end
 		if not mesh then
 			return
 		end
@@ -2261,6 +2276,10 @@ mv.began = function(input, processed)
 			aiming = weaponVisual.scope.zoom > 0
 		elseif Weapons[weaponIndex].id == "Gravgun" then
 			weaponVisual.gravToggle() -- no sights on it: right mouse pulls / drops
+		elseif Weapons[weaponIndex].alt then
+			if not Menu.active then
+				useWeapon(Weapons[weaponIndex].alt) -- the rift gun's second rift: no sights either
+			end
 		else
 			aiming = true
 		end
@@ -4362,7 +4381,11 @@ RunService.RenderStepped:Connect(function(dt)
 		bodyWeapon.id, bodyWeapon.part = bodyId, nil
 		if bodyId then
 			task.spawn(function()
-				local mesh = WeaponMeshes.create(bodyId)
+				local mesh = WeaponMeshes.create(bodyId, nil, true)
+				while not mesh and bodyWeapon.id == bodyId and not bodyWeapon.part do
+					task.wait(0.5)
+					mesh = WeaponMeshes.create(bodyId, nil, true)
+				end
 				if not mesh then
 					return
 				end

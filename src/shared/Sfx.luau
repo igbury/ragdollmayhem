@@ -71,6 +71,7 @@ Sfx.HARPOON_FIRE = "109368172093538"
 Sfx.HARPOON_REEL = "132479081664639"
 Sfx.HEAVY_GATE_SLIDE = "120654279942960"
 Sfx.HELICOPTER_ROTOR_LOOP = "84171383695662"
+Sfx.JET_ENGINE_LOOP = "82496091617037" -- toolbox "jet-engine-loop fixed" (3.2 s, loaded in Studio 2026-12-01)
 Sfx.ICE_FREEZE = "111305399115984"
 Sfx.ICE_SHATTER = "79843959446676"
 Sfx.KNIFE_HIT = "127431794336583"
@@ -181,6 +182,10 @@ Sfx.WEAPON = {
 	Gravgun = { fire = { Sfx.ROCKET_JUMP_POP, 0.7 }, hit = { Sfx.BODY_THUD, 0.9 } },
 	NailGun = { fire = { Sfx.HARPOON_FIRE or Sfx.HANDGUN, 2, 0.55 }, hit = BULLET },
 	BalloonGun = { fire = { Sfx.ROCKET_JUMP_POP, 1.6, 0.8 } },
+	ShrinkRay = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 1.5 or 1.8, 0.8 } },
+	GrowRay = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 0.7 or 1.1, 0.8 } },
+	RiftGun = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 2.0 or 2.2, 0.7 } },
+	RiftGunB = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 1.25 or 1.5, 0.7 } },
 	Balloon = { fire = { Sfx.ROCKET_JUMP_POP, 2.4, 0.35 } },
 	LeafBlower = { fire = { Sfx.DASH_WHOOSH, 0.45, 0.9 } }, -- once every HUSH s
 	Railgun = { fire = { Sfx.SNIPER_SHOT, 1.5 } },

@@ -1227,6 +1227,66 @@ function COMIC_SHOTS.NailGun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distan
 	end
 end
 
+-- the shrink and grow rays: a fat beam that thins out, rings closing in (shrink) or opening out (grow) on a body
+local function sizeBeam(color: Color3, shrink: boolean)
+	return function(muzzle: Vector3, to: Vector3, aimCf: CFrame, _, landed: boolean, onBody: boolean?)
+		local beam, core = part(Enum.PartType.Block, color), part(Enum.PartType.Block, WHITE)
+		run(0.32, { beam, core }, function(a)
+			local wobble = 1 + 0.25 * math.sin(a * 40)
+			stick(beam, muzzle, to, (0.5 * (1 - a) + 0.03) * wobble)
+			stick(core, muzzle, to, 0.16 * (1 - a) + 0.01)
+			beam.Transparency = 0.25 + 0.75 * a
+		end)
+		Fx.glint(muzzle, 2.2, color, 0.09)
+		Fx.shake(muzzle, 0.18, 0.1)
+		if landed and onBody then
+			local rings = {}
+			for i = 1, 3 do
+				rings[i] = part(Enum.PartType.Cylinder, color)
+			end
+			run(0.5, rings, function(a)
+				for i, ring in rings do
+					local t = math.clamp(a * 1.6 - (i - 1) * 0.25, 0, 1)
+					local r = if shrink then 5 * (1 - t) + 0.3 else 0.5 + 6 * t
+					ring.Size = Vector3.new(0.08, r, r)
+					ring.CFrame = CFrame.new(to) * CFrame.Angles(0, 0, math.pi / 2)
+					ring.Transparency = 0.3 + 0.7 * t
+				end
+			end)
+			Fx.sparks(to, 8, 4, color, -aimCf.LookVector, 0.4)
+			Fx.text(to + UP * 2, if shrink then "SHRINK!" else "GROW!", color, 2.2)
+		end
+	end
+end
+COMIC_SHOTS.ShrinkRay = sizeBeam(Color3.fromRGB(56, 182, 255), true)
+COMIC_SHOTS.GrowRay = sizeBeam(Color3.fromRGB(255, 74, 46), false)
+
+-- the rift gun (server/Rifts): a quick bolt of the rift's colour; where a rift opens, a flash and sparks off
+-- the wall; where it can't (a dummy, a loose thing, too little flat wall), grey sparks: it fizzled
+local function riftBolt(color: Color3)
+	return function(muzzle: Vector3, to: Vector3, aimCf: CFrame, distance: number, landed: boolean)
+		local bolt = part(Enum.PartType.Block, color)
+		local fly = math.clamp(distance / 400, 0.06, 0.25)
+		run(fly + 0.15, { bolt }, function(a)
+			local s = a * (fly + 0.15) -- seconds in: it flies for `fly`, then fades for 0.15
+			local t = math.min(s / fly, 1)
+			stick(bolt, muzzle:Lerp(to, math.max(t - 0.25, 0)), muzzle:Lerp(to, t), 0.22)
+			bolt.Transparency = 0.1 + 0.9 * math.clamp((s - fly) / 0.15, 0, 1)
+		end)
+		Fx.glint(muzzle, 1.6, color, 0.07)
+		task.delay(fly, function()
+			if landed then
+				Fx.glint(to, 3, color, 0.12)
+				Fx.sparks(to, 10, 3, color, -aimCf.LookVector, 0.45)
+			else
+				Fx.sparks(to, 6, 1.5, Color3.fromRGB(170, 175, 185), -aimCf.LookVector, 0.3)
+			end
+		end)
+	end
+end
+COMIC_SHOTS.RiftGun = riftBolt(Color3.fromRGB(28, 232, 255))
+COMIC_SHOTS.RiftGunB = riftBolt(Color3.fromRGB(179, 59, 255))
+
 function COMIC_SHOTS.GrenadeLauncher(muzzle: Vector3, _, aimCf: CFrame)
 	Fx.glint(muzzle, 2.4, FLAME[2], 0.07)
 	local puff = part(Enum.PartType.Ball, Color3.fromRGB(225, 222, 215), Enum.Material.SmoothPlastic)
@@ -1254,7 +1314,7 @@ local HIT_STRENGTH = {
 	BoxingGloves = 1, BoxingHeavy = 2.4, Pan = 2.2, Sledgehammer = 2.6, Bat = 1.8, Axe = 1.8, Crowbar = 1.3,
 	Katana = 1.5, KnifeSlash = 1, Spear = 1.4, Lightsaber = 1.6, Baton = 1.3,
 	Sniper = 2.4, Revolver = 1.2, Shotgun = 1.1, Harpoon = 1.4, Knife = 1.2,
-	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, NailGun = 0.4, BalloonGun = 0, LeafBlower = 0,
+	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, NailGun = 0.4, BalloonGun = 0, LeafBlower = 0, ShrinkRay = 0, GrowRay = 0, RiftGun = 0, RiftGunB = 0,
 	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, Binoculars = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
 	-- (the throwables' blasts shake on their own; the grapple's kick has its own)
 	Grenade = 0, Molotov = 0, TNT = 0, C4 = 0, Landmine = 0, Rocket = 0, Bandage = 0, Cast = 0, Balloon = 0, HealSyringe = 0,
