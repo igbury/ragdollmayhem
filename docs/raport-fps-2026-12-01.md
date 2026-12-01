@@ -138,6 +138,27 @@ Efekt „slow motion” (tempo < 0,9x) zniknął wszędzie poza Tsunami i Meteor
 
 ### Co zostało
 
-- **Tsunami i Meteorytowe Tsunami**: koszt Lua 10–20 ms na klatkę i zacięcia 400–650 ms. Profiler: `Map.sweep` (shatter/split, Clone, Parent, Destroy, `pair`) zajmuje ~100–190 ms na sekundę fali. Wynik bardzo zależy od tego, czy fala trafi w duże budynki (33 → 52 Hz między przebiegami). Do zrobienia osobno, np. rozłożenie zamiatania na kilka klatek albo tańsze rozbijanie całych budynków.
+- ~~Tsunami i Meteorytowe Tsunami~~: naprawione, patrz niżej.
 - **Trzęsienie ziemi** nadal ~39 Hz w ostatnim przebiegu (w innych 47–57 Hz): fizyka gruzu na podłodze.
 - Każdy wynik to 1 przebieg losowej katastrofy, rozrzut sięga ±10 Hz. Studio Play Solo, 1 gracz, PC.
+
+## Tsunami (ten sam dzień, `src/server/Map.luau`)
+
+### Przyczyna (zmierzona liczniki w `Map.sweep`)
+
+Fala woła `Map.sweep` co 0,2 s (~50 razy na falę). Na świeżej arenie jedna fala wybijała **17 385 cegieł** (~370 na wywołanie). Każda była odkotwiczona, replikowana do klienta i po chwili usuwana przez limit `MAX_DEBRIS`, bo kolejne wywołanie dorzucało następne. Do tego `shatter` dzielił każdy budynek na kawałki, klonował i łączył (`pair`) te, które zostają, choć następne wywołanie 0,2 s później i tak je ścinało.
+
+### Zmiany
+
+1. `SWEEP_FLYING = 40`: jedno wywołanie rzuca najwyżej 40 cegieł (`shatter` z `flyCap`, `knock` z `flyLeft`). Reszta znika od razu, zamiast lecieć i być sprzątana.
+2. „Połknięcie” (`swallow`): mały blok (promień ≤ 6 studów) w całości w szerokości i wysokości fali idzie w całości. Nie jest dzielony, klonowany ani łączony. Z niego leci kilka losowych cegieł.
+
+### Wyniki (świeża arena, ten sam kierunek fali, 35 dummies, 18 s)
+
+| Wersja | Serwer Hz | Tempo | Klatki > 100 ms | Czas `Map.sweep` na falę | Wybite cegły |
+|---|---|---|---|---|---|
+| Przed | 43,9 | 0,89x | 20 | 2 775 ms | 17 385 |
+| Limit 40 cegieł | 52,1–53,6 | 0,98x | — | 1 486–1 693 ms | — |
+| + połknięcie (2 przebiegi) | **55,9 / 57,2** | **0,99x** | **4 / 2** | **864 / 837 ms** | 7 432 / 7 373 |
+
+W `shatter` tworzenie kawałków spadło z 460 do 171–178 ms na falę, a łączenie z 339 do 27–34 ms. Klient: 55,9 i 57,2 FPS. Meteorytowe Tsunami (arena już zniszczona przez poprzednią falę, więc tylko kontrolnie): 50 Hz, 0,99x, brak błędów w konsoli. Spychacz (`server/MegaDozer`) używa tego samego `Map.sweep`; nie testowany osobno.

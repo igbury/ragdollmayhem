@@ -31,6 +31,11 @@ local SLIDE = 8 -- studs a rebuilt brick slides in from
 local MAX_CHUNKS = 140 -- flying cubes per blast
 local MAX_DEBRIS = 250 -- loose cubes alive at once across all blasts, past it the oldest are removed
 local MAX_FLYING = 160 -- loose bricks one hit throws out of split blocks (shatter)
+-- Bricks one sweep (the tsunami's face, every 0.2 s) throws; the rest of what it breaks just goes. It
+-- broke ~370 a sweep, past MAX_DEBRIS each was swept a moment after flying: 17k bricks unanchored,
+-- replicated and destroyed per wave, most of its lag.
+local SWEEP_FLYING = 40
+local SWALLOW = 6 -- studs (bounding radius): a block this small that a sweep reaches goes whole (shatter)
 local GRASS = { Color3.fromRGB(40, 170, 80), Color3.fromRGB(34, 150, 70) }
 local DIRT = Color3.fromRGB(120, 85, 60)
 local STONE = Color3.fromRGB(190, 182, 170)
@@ -458,7 +463,9 @@ end
 -- only where the hit reaches, so a 90-stud wall turns into a few big blocks plus the bricks round the
 -- hole (all of it at once would be tens of thousands of parts). The big blocks keep their "Piece" and
 -- split the same way when a later hit reaches them.
-local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart) -> boolean, reach: (CFrame, Vector3, boolean) -> boolean): { BasePart }
+-- `swallow(cf, size)` (optional, the sweep): that box goes whole. It is not split (no pieces left to
+-- clone and relink, only to be cut again by the next sweep 0.2 s later): a few random bricks of it fly.
+local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart) -> boolean, reach: (CFrame, Vector3, boolean) -> boolean, flyCap: number?, swallow: ((CFrame, Vector3) -> boolean)?): { BasePart }
 	local out, plans, flying = {}, {}, 0
 	for _, whole in hits do
 		local piece, parent = whole:GetAttribute("Piece"), whole.Parent
@@ -502,8 +509,14 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 		else
 			local function split(cf: CFrame, count: Vector3)
 				local size = count * unit
+				local total = count.X * count.Y * count.Z
+				if swallow and total > 1 and swallow(cf, size) then
+					table.insert(cells, { cf, true, size, count, true }) -- [5]: goes whole, bricks picked below
+					flying += total
+					return
+				end
 				local hit = reach(cf, size, false)
-				if not hit or count.X * count.Y * count.Z == 1 then
+				if not hit or total == 1 then
 					table.insert(cells, { cf, hit, size, count })
 					flying += hit and 1 or 0
 					return
@@ -520,19 +533,40 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 		end
 		table.insert(plans, { whole, parent, floor, cells })
 	end
-	local keep = math.min(1, MAX_FLYING / math.max(flying, 1))
+	local keep = math.min(1, (flyCap or MAX_FLYING) / math.max(flying, 1))
 	for _, plan in plans do
 		local whole, parent, floor, cells = table.unpack(plan)
 		local piece = whole:GetAttribute("Piece")
 		local stay = {}
+		local list = {}
 		for _, c in cells do
+			if not c[5] then
+				table.insert(list, c)
+				continue
+			end
+			-- swallowed whole: as many of its bricks as `keep` lets fly, from random spots in it
+			local count = c[4]
+			local unit = c[3] / count
+			local total = count.X * count.Y * count.Z
+			local picked = {}
+			for _ = 1, math.floor(total * keep + math.random()) do
+				local x, y, z = math.random(count.X), math.random(count.Y), math.random(count.Z)
+				local key = x + (y - 1) * count.X + (z - 1) * count.X * count.Y
+				if not picked[key] then
+					picked[key] = true
+					local cf = c[1] * CFrame.new((Vector3.new(x, y, z) - (count + Vector3.one) / 2) * unit)
+					table.insert(list, { cf, true, unit, Vector3.one, false, true }) -- [6]: already picked to fly
+				end
+			end
+		end
+		for _, c in list do
 			local size = c[3]
 			if c[2] and floor then
 				size -= Vector3.new(0, FLOOR_DIG, 0)
 				if size.Y <= 0.05 then
 					continue
 				end
-			elseif c[2] and math.random() >= keep then
+			elseif c[2] and not c[6] and math.random() >= keep then
 				continue
 			end
 			local p = whole:Clone() -- keeps colour, material, surfaces, shadow
@@ -846,10 +880,18 @@ end
 
 -- Knock one brick out of its structure: only what the hit reaches breaks off.
 Map.broken = 0 -- bricks knocked out since the server started (server/Disasters counts a disaster's)
+local flyLeft: number? = nil -- set by Map.sweep: how many more knocked bricks may fly; past it they just go
 local function knock(cube: BasePart, from: Vector3, power: number)
 	Map.broken += 1
 	local offset = cube.Position - from
 	unlink(cube)
+	if flyLeft then
+		if flyLeft <= 0 then
+			cube:Destroy()
+			return
+		end
+		flyLeft -= 1
+	end
 	cube.Parent = workspace -- out of the structure (and out of later blasts)
 	cube.CollisionGroup = "Debris"
 	cube.Anchored = false
@@ -1122,12 +1164,21 @@ function Map.sweep(cf: CFrame, size: Vector3, velocity: Vector3)
 			unskin(p.Parent :: Model) -- a model in reach turns into its cubes, which this sweep then breaks
 		end
 	end
+	-- within the wave's width and height, and small (it is gone a moment early, at most this far ahead)
+	local function swallow(piece: CFrame, extent: Vector3): boolean
+		local at, r = cf:PointToObjectSpace(piece.Position), extent.Magnitude / 2 -- (its bounding sphere)
+		return r <= SWALLOW and math.abs(at.X) + r <= size.X / 2 and math.abs(at.Y) + r <= size.Y / 2
+	end
 	local hits = shatter(workspace:GetPartBoundsInBox(cf, size, params), true, function()
 		return false
-	end, reach)
+	end, reach, SWEEP_FLYING, swallow)
+	flyLeft = SWEEP_FLYING
 	local broken = hitStructures(hits, cf.Position, 0)
+	flyLeft = nil
 	for _, cube in broken do
-		cube.AssemblyLinearVelocity = velocity * (0.6 + math.random() * 0.6) + Vector3.yAxis * math.random() * 18
+		if cube.Parent then -- (not one that just went)
+			cube.AssemblyLinearVelocity = velocity * (0.6 + math.random() * 0.6) + Vector3.yAxis * math.random() * 18
+		end
 	end
 	dropUnbuilt(cf.Position, size.Magnitude / 2)
 	breakSounds(broken, cf.Position)
