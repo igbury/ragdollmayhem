@@ -736,8 +736,7 @@ do
 	mv.hud = { wallBack = back, wall = fill }
 end
 -- Vitals panel, bottom right, for the dummy you last looked at: a body diagram seen from the front
--- (grey = fine, yellow = hurt, orange = broken, dark = cut off), its condition, pulse, blood and
--- how awake it is. Filled in from the dummy's attributes in the per-frame block.
+-- (grey = fine, yellow = hurt, orange = broken), its condition, HP and how awake it is. Filled in from the dummy's attributes in the per-frame block.
 do
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(1, 1)
@@ -793,7 +792,7 @@ do
 		return fill
 	end
 	-- The chart note beside it: what was done to the dummy (its newest injuries, server "Injuries"),
-	-- then "Name · Status · 87% blood". It flashes white when the note changes.
+	-- then "Name · Status". It flashes white when the note changes.
 	local note = Instance.new("Frame")
 	note.AnchorPoint = Vector2.new(1, 1)
 	note.Position = UDim2.new(1, -174, 1, -160) -- left of the panel, bottoms level
@@ -821,11 +820,10 @@ do
 		detail = detail,
 		panel = panel,
 		cells = cells,
-		status = line(156, 13, Color3.fromRGB(255, 160, 60)),
-		pulse = line(172, 12, Color3.fromRGB(120, 230, 150)),
-		blood = bar(194, "Blood", Color3.fromRGB(198, 30, 40)),
+		status = line(164, 14, Color3.fromRGB(255, 160, 60)),
+		hp = bar(194, "HP", Color3.fromRGB(255, 90, 80)),
 		awake = bar(205, "Awake", Color3.fromRGB(120, 230, 150)),
-		colors = { [0] = Color3.fromRGB(150, 150, 155), Color3.fromRGB(240, 200, 70), Color3.fromRGB(255, 120, 40), Color3.fromRGB(45, 30, 70) },
+		colors = { [0] = Color3.fromRGB(150, 150, 155), Color3.fromRGB(240, 200, 70), Color3.fromRGB(255, 120, 40) },
 	}
 end
 gui.Parent = player:WaitForChild("PlayerGui")
@@ -1577,41 +1575,6 @@ if RunService:IsStudio() then
 		elseif cmd == "hold" then -- the trigger held (auto weapons, the minigun's spin, the chainsaw)
 			punching = arg == true
 			return punching
-		elseif cmd == "hangTest" then -- (seconds): a dummy's arm copied onto our crowbar's claw, as after a rip
-			local src -- a dummy streamed in whole (a far one may have no arms here yet)
-			for _, m in dummyFolder:GetChildren() do
-				if m:FindFirstChild("LeftUpperArm") and m:FindFirstChild("LeftLowerArm") and m:FindFirstChild("LeftHand") then
-					src = m
-					break
-				end
-			end
-			local gib = Instance.new("Model")
-			for _, name in { "LeftUpperArm", "LeftLowerArm", "LeftHand" } do
-				local p = src and src:FindFirstChild(name)
-				if p then
-					local c = p:Clone()
-					c.Anchored, c.CanCollide = true, false
-					c.Parent = gib
-				end
-			end
-			local arm = gib:FindFirstChild("LeftUpperArm") :: BasePart?
-			if not arm then
-				return false
-			end
-			gib.Parent = workspace
-			local dur = arg or 6
-			Fx.hookAt = os.clock() - 3.05 -- the claw just tore it free: held up (both views)
-			weaponVisual.hookSeen = Fx.hookAt
-			local rip = weaponVisual.animTracks.Rip_Crowbar
-			if rip then
-				rip:Play(0)
-				rip.TimePosition = 3.4
-				rip:AdjustSpeed(0)
-				task.delay(dur, rip.Stop, rip, 0.2)
-			end
-			Fx.play("Hang", player.Character, gib, arm, dur)
-			task.delay(dur + 0.2, gib.Destroy, gib)
-			return true
 		elseif cmd == "face" then -- (Vector3 | nil): the third-person body faces this way, not the camera's
 			weaponVisual.testFace = arg
 			return arg
@@ -4424,7 +4387,7 @@ RunService.RenderStepped:Connect(function(dt)
 	vitals.panel.Visible = seen ~= nil
 	vitals.note.Visible = seen ~= nil
 	if seen then
-		local blood = seen:GetAttribute("Blood") or 100
+		local hp = seen:GetAttribute("HP") or 100
 		local pain = seen:GetAttribute("Pain") or 0
 		local status = seen:GetAttribute("Status") or ""
 		local levels = {}
@@ -4435,8 +4398,9 @@ RunService.RenderStepped:Connect(function(dt)
 			cell.BackgroundColor3 = vitals.colors[levels[name] or 0]
 		end
 		local dead = status:sub(1, 4) == "Dead"
-		-- the heart races with pain and with blood loss
-		local bpm = dead and 0 or math.floor(72 + pain * 0.7 + (100 - blood) * 1.6 + math.sin(os.clock() * 3) * 2)
+		if dead then
+			status = "KO!"
+		end
 		vitals.status.Text = status
 		-- the server lists them oldest first; newest first here, so a cut-off note loses the old ones
 		local injuries = (seen:GetAttribute("Injuries") or ""):lower():split(", ")
@@ -4444,7 +4408,7 @@ RunService.RenderStepped:Connect(function(dt)
 			injuries[i], injuries[#injuries + 1 - i] = injuries[#injuries + 1 - i], injuries[i]
 		end
 		local list = table.concat(injuries, ", ")
-		local headline = if list ~= "" then list:sub(1, 1):upper() .. list:sub(2) else "No injuries yet"
+		local headline = if list ~= "" then list:sub(1, 1):upper() .. list:sub(2) else "Not a scratch"
 		if vitals.headline.Text ~= headline then
 			if vitals.noteOf == seen then -- a new injury on the same dummy, not a new dummy looked at
 				vitals.headline.TextColor3 = Color3.new(1, 1, 1)
@@ -4455,10 +4419,8 @@ RunService.RenderStepped:Connect(function(dt)
 			vitals.note.Size = UDim2.fromOffset(280, 5 + math.min(vitals.headline.TextBounds.Y, 30) + 24)
 		end
 		vitals.noteOf = seen
-		vitals.detail.Text = `{seen.Name} · {status} · {math.floor(blood)}% blood`
-		vitals.pulse.Text = bpm .. " bpm"
-		vitals.pulse.TextColor3 = (dead or bpm > 140) and Color3.fromRGB(255, 120, 60) or Color3.fromRGB(120, 230, 150)
-		vitals.blood.Size = UDim2.fromScale(blood / 100, 1)
+		vitals.detail.Text = `{seen.Name} · {status}`
+		vitals.hp.Size = UDim2.fromScale(math.clamp(hp / 100, 0, 1), 1)
 		local awake = (dead or status == "Out cold") and 0 or status == "Drowsy" and 0.35 or 1 - pain / 250
 		vitals.awake.Size = UDim2.fromScale(awake, 1)
 	end

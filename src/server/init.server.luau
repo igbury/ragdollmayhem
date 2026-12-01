@@ -2,7 +2,6 @@ if not require(game:GetService("ReplicatedStorage"):WaitForChild("WhichBuild"))(
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 
 local Attacks = require(ReplicatedStorage.Shared.Attacks)
@@ -53,9 +52,9 @@ local NAMES = { "Noemi", "Jia", "Kofi", "Ruth", "Dot", "Fatima", "Wanda", "Thand
 	"Dmitri", "Lulu", "Pablo", "Agnes", "Kwame", "Bea", "Igor", "Sunny", "Moses", "Greta", "Raj", "Fern", "Duke", "Vera" }
 local ZONES = {
 	Head = { damage = 24, daze = 20, lines = { "My head!", "Ow, I see stars...", "Not the face!", "Who turned off the lights?",
-		"I think I bit my tongue.", "Ow! I needed those brain cells!", "Everything's spinning..." } },
-	Chest = { damage = 10, daze = 14, lines = { "My chest!", "Oof!", "Can't... breathe...", "Right in the lunch!",
-		"I felt that in my spine.", "That's where my heart is!" } },
+		"I think I bit my tongue.", "Hey! I was thinking!", "Everything's spinning..." } },
+	Chest = { damage = 10, daze = 14, lines = { "My chest!", "Oof!", "There goes my posture!", "Right in the lunch!",
+		"I felt that in my spine.", "That was a brand new shirt!" } },
 	Stomach = { damage = 8, daze = 12, lines = { "Oof, my stomach!", "Hey, cut it out!", "I just ate!", "Not the belly!",
 		"That's going to bruise." } },
 	Arm = { damage = 5, daze = 5, lines = { "Why the arm?", "Ow, my arm!", "I use that arm!", "My elbow!",
@@ -64,7 +63,7 @@ local ZONES = {
 		"Right in the shin!" } },
 }
 local IDLE_LINES = { "I could really go for a sandwich.", "Who is winning? I can't tell.", "Back off a bit, will you?", "Nice weather today.",
-	"Did I leave the oven on?", "I feel like someone is watching me.", "My knees still hurt from last time.", "Is it Friday yet?" }
+	"Did I leave the oven on?", "I feel like someone is watching me.", "My knees are made of rubber.", "Is it Friday yet?" }
 local GRAB_LINES = { "Put me down!", "I said put me down!", "Whoa, whoa!" }
 local STATE_RANK = { Awake = 0, ["Knocked down"] = 1, Held = 1, ["Out cold"] = 2, Dead = 3 }
 
@@ -175,7 +174,7 @@ local KINDS = {
 		brave = 0.3 }, -- share that stand up to a hooligan whatever their trait (weakly: WEAK)
 	-- law: hunts a wanted player (Wanted); a cop carries the baton until 3 stars, then its handgun
 	Cop = { weight = 15, shirt = 8166622899, pants = 4944607821, hat = "15752686682", gear = "Baton", traits = { "Tough" }, law = true },
-	Hooligan = { weight = 5, shirt = 9672050492, pants = 4944607821, hat = "8268195375", gear = "Bat", -- black shirt, ski mask
+	Hooligan = { weight = 5, shirt = 9672050492, pants = 4944607821, gear = "Bat", -- black shirt
 		traits = { "Berserk" } },
 	-- weight 0: only ever sent by Wanted (4 and 5 stars). `outfit`: the uniform Outfits welds on,
 	-- `colors`: body colours under it (torso and arms, legs), `armor`: what a blow is worth on them.
@@ -183,7 +182,7 @@ local KINDS = {
 		colors = { Color3.fromRGB(96, 108, 70), Color3.fromRGB(120, 110, 80) } },
 	Heavy = { weight = 0, gear = "Rocket", traits = { "Tough" }, law = true, outfit = "Heavy", armor = 0.3,
 		colors = { Color3.fromRGB(34, 36, 42), Color3.fromRGB(34, 36, 42) } },
-	-- medic: the only ones that dress a stump (Body.bandage); teal scrubs, a red cross on the chest
+	-- medic: the only ones that set broken bones (Body.help); teal scrubs, a red cross on the chest
 	Medic = { weight = 6, traits = { "Calm" }, medic = true,
 		colors = { Color3.fromRGB(70, 150, 160), Color3.fromRGB(56, 128, 138) } },
 	-- the boxing ring's (server/BoxingRing): bare torso, trunks in their corner's colour
@@ -210,9 +209,9 @@ end
 -- Zombies (KINDS.Zombie, d.zombie). They feel no pain: no daze, no flinch, no fear, no running, no
 -- words, and their HP never drops. They shamble at the nearest living thing (a player or a dummy
 -- that is not one of them) with both arms straight out in front (updatePose) and bring them down on
--- it (ZOMBIE.swing). A broken arm hangs for good and does not hit; a broken leg (or one gone) puts
+-- it (ZOMBIE.swing). A broken arm hangs for good and does not hit; a broken leg puts
 -- them down for good, and they drag themselves at it instead. Only the head kills them: a bullet
--- through it or a blade taking it off (hit). The functions come further down (Brain: fighting).
+-- or a blade to it (hit). No blood, no purple, no limb ever comes off one (the maturity rating). The functions come further down (Brain: fighting).
 local ZOMBIE: any = {
 	speed = 4, -- walk speed (a dummy's is 8)
 	crawl_push = 30, -- each heave on the ground (a dummy's 11 drags it at a fifth of a stud a second)
@@ -270,28 +269,15 @@ local function setState(d, state: string)
 end
 
 -- Injuries --------------------------------------------------------------------
--- Every body part keeps its own damage. Hard blunt hits leave a bruise where they land and then break
--- the bone under it, bullets and blades open wounds that bleed, the axe takes limbs off. Blood
--- runs out through the wounds: under BLOOD_DROWSY the dummy slows down, under BLOOD_OUT it
--- passes out, under BLOOD_DEAD it has bled out. The client draws all of it (client/Fx.luau: blood,
--- puddles, the X-ray of the bone that was hit) from the "Wound" event, the "Bleeder" tag and the
--- attributes set in syncAttributes.
-local BLOOD_DROWSY, BLOOD_OUT, BLOOD_DEAD = 60, 48, 40
-local MAX_BLEED = 2 -- % of blood per second, however many holes there are: one that has lost a limb lives a while (hops, crawls, gets tended)
--- Bruises laid on the skin by markAt, each one blotch in a padded 1024 tile (assets/fx/make_bruise.py).
--- No blood in uploaded images: Roblox moderation strikes the account for it.
-local BRUISE_IMAGES = { "rbxassetid://94993582040943", "rbxassetid://109249822084070", "rbxassetid://103002851312300" }
-local BRUISE_PAD = 6.4 -- a tile is this many times wider than its blotch (PAD in make_bruise.py)
-local BRUISE_RECT = Vector2.new(432, 160) -- where the blotch sits in the 1024 tile: offset, size (px)
-local RASH = Color3.fromRGB(206, 146, 146) -- skin scraped raw along the ground
-local BRUISE_AT = 1.5 -- blunt power that leaves a mark: a jab or a light punch does not, a haymaker, kick or bat does
-local MAX_MARKS = 6 -- bruises per part
-local STUMP = Color3.fromRGB(65, 12, 18)
-local WOUND = Color3.fromRGB(104, 14, 22)
-local TORN = Color3.fromRGB(178, 24, 35) -- an exit wound: raw, the colour of the blood
+-- Every body part keeps its own damage. What hits it turns the whole part purple (paint), more with
+-- every blow; heavy ones break the bone under it. Nothing ever comes off a body, no wounds are drawn and
+-- nobody bleeds out, limps or begs: they pop back up, or vanish in a puff of smoke (the maturity rating).
+-- The client draws the rest (client/Fx.luau: blood, the X-ray of the bone that was hit) from the
+-- "Wound" event and the attributes set in syncAttributes.
+local BLOOD_DROWSY = 60 -- only the boilgun takes it (d.blood)
+local PURPLE = Color3.fromRGB(104, 30, 168) -- a battered part
+local PURPLE_AT = 5 -- power taken that turns a part fully purple
 local CHAR = Color3.fromRGB(58, 50, 52) -- burnt skin
-local exitParams = RaycastParams.new()
-exitParams.FilterType = Enum.RaycastFilterType.Include
 
 -- [part name] = zone (ZONES), area (what a bruise is called), label (the part itself),
 -- breakAt (blunt damage that turns the bruise full colour; the bone takes BONE_TOUGH times that),
@@ -314,18 +300,22 @@ for _, side in { "Left", "Right" } do
 	end
 end
 
-local gibFolder = Instance.new("Folder") -- cut-off limbs
+local gibFolder = Instance.new("Folder") -- loose bits (nothing comes off a body any more; SlowMo and the rays still know the folder)
 gibFolder.Name = "Gibs"
 gibFolder.Parent = workspace
 
 local function addInjury(d, text: string)
-	if not table.find(d.injuries, text) then
+	if not d.zombie and not table.find(d.injuries, text) then
 		table.insert(d.injuries, text)
 	end
 end
 
--- How bad the legs are to stand on: 1 per broken leg, 0.4 per leg that is only hurt.
+-- How bad a zombie's legs are to stand on: 1 per broken leg, 0.4 per leg that is only hurt. Anyone else
+-- shrugs it off.
 local function legHurt(d): number
+	if not d.zombie then
+		return 0
+	end
 	local total = 0
 	for _, side in { "Left", "Right" } do
 		local worst = 0
@@ -340,31 +330,25 @@ local function legHurt(d): number
 	return total
 end
 
--- Body: what is left of a dummy's limbs and how it gets about on it (one table: the script is at
--- Luau's 200-locals limit; its functions that need the rest of the script come further down).
--- Limbs wear away under fire: every bullet or blade that lands on one adds to its `wear`
--- (WEAR by kind, times the blow's power), and past its TOUGH the piece comes off (hit), with
--- everything below it. The axe and the katana (CHOP) take a limb off at once. Blunt blows and
--- arrows never take one off: they break bones and bleed.
+-- Body: lines, medics and casts (one table: the script is at Luau's 200-locals limit; its functions
+-- that need the rest of the script come further down). Limbs wear away under fire: every bullet or
+-- blade that lands on one adds to its `wear` (WEAR by kind, times the blow's power), and past its TOUGH
+-- the bone breaks (hit). The axe, the katana and the lightsaber (CHOP) break it at once.
 local Body: any = {
 	-- what a dummy says about what just happened to it, beyond the blow itself: a hard landing after
 	-- flying (landImpact), catching fire and being caught in a blast (harm)
 	LANDING_LINES = { "I can fly! ...No, I can't.", "Who put the ground there?", "I'd like to get off now.",
 		"That's not how stairs work!", "I've seen better landings.", "Did anyone get my good side?" },
-	FIRE_LINES = { "Hot! HOT!", "Is something burning? Oh, it's me.", "Stop, drop and... AAH!", "Water! Anyone?",
-		"I smell like barbecue!" },
+	FIRE_LINES = { "Hot! HOT!", "Is something burning? Oh, it's me.", "Stop, drop and roll!", "Water! Anyone?",
+		"I smell like toast!" },
 	BLAST_LINES = { "What was THAT?!", "My ears are ringing!", "I can't hear anything!", "Who brought dynamite?!",
-		"I'm in pieces! ...Wait." },
+		"Again! Again!" },
 	TOUGH = { Hand = 3, Foot = 3, LowerArm = 5, LowerLeg = 6, UpperArm = 7, UpperLeg = 8 },
 	WEAR = { bullet = 1, blade = 1.2 },
 	CHOP = { Axe = true, Katana = true, Lightsaber = true },
 	ARROW = 0.5, -- an arrow wears a limb this much of a blade
-	CRAWL_SPEED = 1.6,
-	HOP_SPEED = 4.5,
-	HOP_FALL = 0.12, -- chance a second of going over while it hops along
-	CRUTCH_SPEED = 4,
 }
--- F, a click by a wall (grab "wallsmash"): HURT the blow, at most once per GAP s; the head bursts on it
+-- F, a click by a wall (grab "wallsmash"): HURT the blow, at most once per GAP s; a head shot on it is a KO
 -- and the wall cracks there a little (Map.blast, BLAST studs across at BLAST_POWER: the punt's is 2.4 / 55)
 Body.SMASH = { HURT = 1.6, GAP = 0.3, BLAST = 1.6, BLAST_POWER = 40 }
 -- A line from `list` other than the one the dummy said last, so a beating does not loop one line.
@@ -376,64 +360,9 @@ function Body.fresh(d, list: { string }): string
 	end
 	return text
 end
--- A limb ("Left" / "Right", "Arm" / "Leg") is gone once its upper or lower part is.
-function Body.gone(d, side: string, limb: string): boolean
-	return d.lost[side .. "Upper" .. limb] == true or d.lost[side .. "Lower" .. limb] == true
-end
 function Body.isMedic(d): boolean
 	local kind = KINDS[d.model:GetAttribute("Kind")]
 	return kind ~= nil and kind.medic == true
-end
--- A Medic's dressing over every stump left on the body (sever's caps on the parts it still has): the
--- Blender kit's Bandage_Stump on a limb end, Bandage_Socket where the limb went at the torso. Both are
--- modelled 1 stud across with the cut at the origin and +Y out of it (assets/army/build.py bandages),
--- so they are scaled to the part here and any arm or leg fits.
-function Body.bandage(d)
-	for _, cap in d.model:GetDescendants() do
-		Body.dress(cap)
-	end
-end
--- One stump (sever's cap, on a part still on the body), unless it is dressed already. True: it was.
-function Body.dress(cap: Instance): boolean
-	local kit = game:GetService("ReplicatedStorage"):FindFirstChild("ArmyKit")
-	do
-		local on = cap.Parent
-		if cap.Name ~= "Stump" or not on or not on:IsA("BasePart") or cap:GetAttribute("Bandaged") then
-			return false
-		end
-		cap:SetAttribute("Bandaged", true)
-		local torso = on.Name:find("Torso") ~= nil
-		local out = cap.CFrame.XVector -- the cap faces out along X (stump)
-		local across = if math.abs(on.CFrame.RightVector:Dot(out)) > 0.8 then on.CFrame.LookVector else on.CFrame.RightVector
-		local at = CFrame.fromMatrix(cap.Position, (across - out * across:Dot(out)).Unit, out)
-		local w = cap.Size.Y
-		local scale = if torso then Vector3.one * w * 1.1 else Vector3.new(on.Size.X, (on.Size.X + on.Size.Z) / 2, on.Size.Z)
-		local folder = kit and kit:FindFirstChild(if torso then "Bandage_Socket" else "Bandage_Stump")
-		local parts = {}
-		if folder then
-			for _, mesh in folder:GetChildren() do
-				local p = mesh:Clone() :: BasePart
-				local place = p:GetAttribute("Place") or CFrame.identity
-				p.Size *= scale
-				p.CFrame = at * CFrame.new(place.Position * scale) * place.Rotation
-				table.insert(parts, p)
-			end
-		else -- the place has no kit yet (Bandages.glb not imported): a plain gauze cap
-			local p = Instance.new("Part")
-			p.Shape, p.Color, p.Material = Enum.PartType.Ball, Color3.fromHex("F1EDE3"), Enum.Material.Fabric
-			p.Size = scale * Vector3.new(1.08, 0.9, 1.08)
-			p.CFrame = at * CFrame.new(0, -0.1 * scale.Y, 0)
-			table.insert(parts, p)
-		end
-		for _, p in parts do
-			p.Name = "Bandage"
-			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, false, true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1, weld.Parent = on, p, p
-			p.Parent = on
-		end
-	end
-	return true
 end
 -- Plaster casts (assets/army/build.py casts: a long cast, one kit piece per body part of the limb,
 -- textured with what friends wrote on it). Limbs ("Left" / "Right", "Arm" / "Leg") with a broken bone,
@@ -449,18 +378,15 @@ function Body.needsCast(d): { { string } }
 				broken = broken or (part ~= nil and part:GetAttribute("Broken") == true)
 				cast = cast or (part ~= nil and part:GetAttribute("Cast") == true)
 			end
-			if broken and not cast and not Body.gone(d, side, limb) then
+			if broken and not cast then
 				table.insert(out, { side, limb })
 			end
 		end
 	end
 	return out
 end
--- Puts `side` `limb` in a cast: the kit's Cast_<part> pieces on each of its parts still on the body
--- (modelled in the part's space on the dummy's own body mesh, so they go on as they are), and the cast
--- holds it stiff for good (Body.splint): an arm goes in a sling across the chest (Body.sling: it hits
--- with it no more, it was broken), a leg is held straight and it gets about on crutches (Body.crutches,
--- Anims.crutch). False: nothing to cast there.
+-- Puts `side` `limb` in a cast: the kit's Cast_<part> pieces on each of its parts (modelled in the
+-- part's space on the dummy's own body mesh, so they go on as they are). False: nothing to cast there.
 function Body.cast(d, side: string, limb: string): boolean
 	local need = false
 	for _, l in Body.needsCast(d) do
@@ -481,23 +407,6 @@ function Body.cast(d, side: string, limb: string): boolean
 			p.CFrame = body.CFrame
 			Body.stick(body, p, "Cast")
 		end
-	end
-	if limb == "Arm" then
-		if d.limpJoints[side:lower()] then
-			d.limpJoints[side:lower()] = 0
-		end
-		Body.sling(d, side)
-	else
-		for name, joint in { LowerLeg = "Knee", Foot = "Ankle" } do -- straight, as the cast set it
-			local part = d.model:FindFirstChild(side .. name) :: BasePart?
-			local motor = part and part:FindFirstChild(side .. joint)
-			if part and motor and motor:IsA("Motor6D") and motor.Part0 then
-				Body.splint(part, motor.Part0, motor.C0, motor.C1)
-			elseif part and motor and motor:IsA("AnimationConstraint") and motor.Attachment0 and motor.Attachment1 then -- the dummies' rig
-				Body.splint(part, motor.Attachment0.Parent :: BasePart, motor.Attachment0.CFrame, motor.Attachment1.CFrame)
-			end
-		end
-		Body.crutches(d, side)
 	end
 	d.morale = math.min(d.baseMorale, d.morale + 20)
 	addInjury(d, `{side:lower()} {limb:lower()} in a cast`)
@@ -524,69 +433,6 @@ function Body.stick(on: BasePart, p: BasePart, label: string)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1, weld.Parent = on, p, p
 	p.Parent = on
-end
--- `part`'s joint (its Motor6D and the ragdoll's stand-in for it, Ragdoll.setup) lets go for good and a
--- weld holds it to `to` instead: no animation bends it, and limp or ragdolled it does not flop (Ragdoll
--- leaves anything marked "Splint" alone). revive undoes it. Its joint lives in the part (R15).
-function Body.splint(part: BasePart, to: BasePart, c0: CFrame, c1: CFrame)
-	for _, j in part:GetChildren() do
-		if j:IsA("Motor6D") or j:IsA("AnimationConstraint") or j.Name == "RagJoint" then
-			j.Enabled = false
-			j:SetAttribute("Splint", true)
-		end
-	end
-	local weld = Instance.new("Weld")
-	weld.Name, weld.Part0, weld.Part1, weld.C0, weld.C1 = "Splint", to, part, c0, c1
-	weld.Parent = part
-end
--- The arm in a sling: bent across the belly, each of its parts welded to the chest where assets/army
--- build.py sling_pose puts it (printed by its sling_luau(): the same pose the Sling_ piece was made on).
-Body.SLING = {
-	Left = { UpperArm = CFrame.new(-1.0477, 0.2074, -0.1721, 0.5883, -0.1685, -0.7909, -0.0711, 0.9635, -0.2582, 0.8055, 0.2081, 0.5548), LowerArm = CFrame.new(-0.9909, -0.2664, -0.3827, 0.3681, -0.9259, -0.0850, -0.3691, -0.0616, -0.9274, 0.8534, 0.3727, -0.3644), Hand = CFrame.new(-0.3600, -0.1047, -0.6669, 0.3681, -0.9259, -0.0850, -0.3691, -0.0616, -0.9274, 0.8534, 0.3727, -0.3644) },
-	Right = { UpperArm = CFrame.new(1.0477, 0.2074, -0.1721, 0.5883, 0.1685, 0.7909, 0.0711, 0.9635, -0.2582, -0.8055, 0.2081, 0.5548), LowerArm = CFrame.new(0.9909, -0.2664, -0.3827, 0.3681, 0.9259, 0.0850, 0.3691, -0.0616, -0.9274, -0.8534, 0.3727, -0.3644), Hand = CFrame.new(0.3600, -0.1047, -0.6669, 0.3681, 0.9259, 0.0850, 0.3691, -0.0616, -0.9274, -0.8534, 0.3727, -0.3644) },
-}
-function Body.sling(d, side: string)
-	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-	if not torso then
-		return
-	end
-	for name, at in Body.SLING[side] do
-		local part = d.model:FindFirstChild(side .. name) :: BasePart?
-		if part then
-			Body.splint(part, torso, at, CFrame.identity)
-		end
-	end
-	Body.kitOn(torso, "Sling_" .. side, "Sling")
-	d.slung = side
-	local hand = d.model:FindFirstChild(side .. "Hand")
-	for _, p in if hand then hand:GetChildren() else {} do
-		if p.Name == "Crutch" then -- on crutches already: that hand lets go of its one
-			p:Destroy()
-		end
-	end
-	if side == "Right" then -- the hand it held its weapon in
-		d.gear = nil
-		d.model:SetAttribute("Gear", nil)
-	end
-end
--- A leg in a cast: a crutch in each hand it can hold one in (not one in a sling, not one it lost), and
--- it walks on them (Body.gait: Anims.crutch); its weapon goes, its hands are full (Body.usable).
-function Body.crutches(d, side: string)
-	if d.crutch then
-		return
-	end
-	d.crutch = side:lower()
-	d.gear = nil
-	d.model:SetAttribute("Gear", nil)
-	for _, s in { "Left", "Right" } do
-		local hand = d.model:FindFirstChild(s .. "Hand") :: BasePart?
-		if hand and not hand:GetAttribute("Cast") and not Body.kitOn(hand, "Crutch", "Crutch") then
-			local p = Instance.new("Part") -- no kit yet: a plain grey pole
-			p.Size, p.Color, p.Material = Vector3.new(0.14, 2.6, 0.14), Color3.fromHex("B8BEC8"), Enum.Material.Metal
-			p.CFrame = hand.CFrame * CFrame.new(0, -1, 0.28)
-			Body.stick(hand, p, "Crutch")
-		end
-	end
 end
 -- The player's Cast (shared/Weapons): the arm or leg the crosshair is on (within the item's reach), when a
 -- bone in it is broken and it is not in a cast yet, goes in one (client MedicAim lights up the same limb).
@@ -624,58 +470,15 @@ function Body.medicMarks(model: Model)
 		p.Parent = torso
 	end
 end
--- Arms it can still pull itself along or hit with: there, and not broken.
-function Body.arms(d): number
-	local n = 0
-	for _, side in { "Left", "Right" } do
-		if not Body.gone(d, side, "Arm") then
-			local broken = false
-			for _, name in { "UpperArm", "LowerArm" } do
-				local p = d.parts[side .. name]
-				broken = broken or (p ~= nil and p.broken)
-			end
-			n += if broken then 0 else 1
-		end
-	end
-	return n
-end
--- How it gets about now: "walk"; "limp" (a leg broken or a foot gone); "hop" (one leg gone, the
--- other sound); "crawl" (nothing to stand on, an arm to pull with); "down" (nothing to move with).
-function Body.mobility(d): string
-	local legs, bad = 0, 0 -- legs still there; of those, broken or footless
-	for _, side in { "Left", "Right" } do
-		if not Body.gone(d, side, "Leg") then
-			legs += 1
-			local hurt = d.lost[side .. "Foot"] == true
-			for _, name in { "UpperLeg", "LowerLeg", "Foot" } do
-				local p = d.parts[side .. name]
-				hurt = hurt or (p ~= nil and p.broken)
-			end
-			bad += if hurt then 1 else 0
-		end
-	end
-	if legs == 2 then
-		return if bad == 0 then "walk" elseif bad == 1 then "limp" elseif Body.arms(d) > 0 then "crawl" else "down"
-	elseif legs == 1 and bad == 0 then
-		return "hop"
-	end
-	return if Body.arms(d) > 0 then "crawl" else "down"
-end
-
--- No leg to stand on: it stays down (and crawls, if it has an arm; Heartbeat). A zombie: one leg
--- broken or gone is enough, and it drags itself (ZOMBIE.crawl).
+-- A zombie with a broken leg stays down, and drags itself (ZOMBIE.crawl). Nobody else does.
 local function grounded(d): boolean
-	if d.zombie then
-		return d.legless or legHurt(d) >= 1
-	end
-	local how = Body.mobility(d)
-	return how == "crawl" or how == "down"
+	return d.zombie and legHurt(d) >= 1
 end
 
 -- What the HUD calls the dummy's condition; the rules run on d.state.
 local function statusOf(d): string
 	if d.state == "Dead" then
-		return d.cause or "Dead"
+		return "Dead" -- (the client shows KO!)
 	elseif d.state == "Out cold" or d.state == "Held" then
 		return d.state
 	elseif d.state == "Knocked down" then
@@ -686,15 +489,11 @@ local function statusOf(d): string
 		elseif d.wakeAt - os.clock() < 0.8 then
 			return "Getting up"
 		end
-		return d.daze >= 30 and "Writhing" or "On the ground"
-	elseif d.crawling then
-		return "Crawling"
-	elseif not d.zombie and Body.mobility(d) == "hop" then
-		return "Hopping"
+		return d.daze >= 30 and "Seeing stars" or "On the ground"
 	elseif d.blood < BLOOD_DROWSY then
 		return "Drowsy"
 	end
-	return #d.injuries > 0 and "Injured, upright" or "Awake"
+	return #d.injuries > 0 and "Bonked" or "Awake"
 end
 
 local function syncAttributes(d)
@@ -703,285 +502,19 @@ local function syncAttributes(d)
 	model:SetAttribute("Blood", math.ceil(d.blood))
 	model:SetAttribute("Pain", d.state == "Dead" and 0 or math.min(100, math.floor(d.daze * 1.4)))
 	model:SetAttribute("Status", statusOf(d))
-	-- the newest few, like a chart note: "Right arm artery, right upper arm bone, broken right arm"
+	-- the newest few, like a chart note: "Bonked head, broken right arm"
 	local text = table.concat(d.injuries, ", ", math.max(1, #d.injuries - 3))
 	model:SetAttribute("Injuries", text:sub(1, 1):upper() .. text:sub(2))
-	-- per part for the body diagram: 1 hurt, 2 broken, 3 gone
+	-- per part for the body diagram: 1 hurt, 2 broken
 	local body = {}
 	for name, p in d.parts do
-		if not d.lost[name] then
-			table.insert(body, `{name}:{p.broken and 2 or 1}`)
-		end
-	end
-	for name in d.lost do
-		table.insert(body, name .. ":3")
+		table.insert(body, `{name}:{p.broken and 2 or 1}`)
 	end
 	model:SetAttribute("Body", table.concat(body, ";"))
 end
 
-local function bleed(d, from: BasePart, rate: number)
-	d.bleed = math.min(d.bleed + rate, MAX_BLEED)
-	CollectionService:AddTag(from, "Bleeder")
-end
-
-local function stopBleeding(d)
-	d.bleed = 0
-	for _, part in d.model:GetDescendants() do
-		CollectionService:RemoveTag(part, "Bleeder")
-	end
-end
-
--- The dark cap that closes a cut, on either side of it.
-local function stump(on: BasePart, position: Vector3, facing: Vector3, size: number?): Part
-	local width = size or math.min(on.Size.X, on.Size.Z) * 0.95
-	local cap = Instance.new("Part")
-	cap.Name = "Stump"
-	cap.Shape = Enum.PartType.Cylinder
-	cap.Size = Vector3.new(0.12, width, width)
-	cap.Color = STUMP
-	cap.Material = Enum.Material.SmoothPlastic
-	cap.CanCollide, cap.CanQuery, cap.CanTouch, cap.Massless = false, false, false, true
-	cap.CFrame = CFrame.lookAt(position, position + facing) * CFrame.Angles(0, math.pi / 2, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = on
-	weld.Part1 = cap
-	weld.Parent = cap
-	cap.Parent = on
-	return cap
-end
-
--- Where `point` (about on `part`, the blow travelling along `dir`) really is on the skin, and which
--- way the skin faces there. The body's MeshParts collide as boxes (CollisionFidelity Box), so a ray
--- onto the part itself stops at its box, off the rounded skin, and a mark put there hangs in the air
--- by the shoulders and hips. So the ray goes onto a probe instead: an invisible copy of the part's
--- mesh that collides as its hull (made once per mesh, far out of the map, sized to the part), and
--- the hit comes back to the part. Until a probe is ready (or for a plain part, the head), the part's
--- box does. Rays: from just outside along `dir`, else straight in toward the middle.
-local skinAt: (BasePart, Vector3, Vector3) -> (Vector3?, Vector3?)
-do
-	local PROBE_AT = CFrame.new(0, 5000, 0)
-	local probes = {} -- [MeshId] = MeshPart, false while it is being made (or could not be)
-	local probeParams = RaycastParams.new()
-	probeParams.FilterType = Enum.RaycastFilterType.Include
-	local folder: Folder? = nil
-	local function probeFor(part: BasePart): MeshPart?
-		if not part:IsA("MeshPart") or part.MeshId == "" then
-			return nil
-		end
-		local id = part.MeshId
-		if probes[id] == nil then
-			probes[id] = false
-			task.spawn(function()
-				local ok, made = pcall(function()
-					return game:GetService("AssetService"):CreateMeshPartAsync(id, { CollisionFidelity = Enum.CollisionFidelity.Hull })
-				end)
-				if not ok or not made then
-					warn("skin probe for", id, made)
-					return
-				end
-				if not folder then
-					folder = Instance.new("Folder")
-					folder.Name = "SkinProbes"
-					folder.Parent = workspace
-				end
-				made.Name, made.Transparency, made.Anchored = "Probe", 1, true
-				made.CanCollide, made.CanTouch, made.CanQuery, made.CastShadow = false, false, true, false
-				made.CFrame, made.Parent = PROBE_AT, folder
-				probes[id] = made
-			end)
-		end
-		return probes[id] or nil
-	end
-	skinAt = function(part: BasePart, point: Vector3, dir: Vector3): (Vector3?, Vector3?)
-		if dir.Magnitude < 0.05 then
-			dir = part.Position - point
-			dir = if dir.Magnitude > 0.05 then dir else -Vector3.yAxis
-		end
-		dir = dir.Unit
-		local probe = probeFor(part)
-		local params, toProbe = exitParams, CFrame.identity -- the part itself, else its probe
-		if probe then
-			probe.Size = part.Size
-			params, toProbe = probeParams, PROBE_AT * part.CFrame:Inverse()
-			probeParams.FilterDescendantsInstances = { probe }
-		else
-			exitParams.FilterDescendantsInstances = { part }
-		end
-		local function cast(from: Vector3, along: Vector3)
-			return workspace:Raycast(toProbe * from, toProbe:VectorToWorldSpace(along), params)
-		end
-		local hit = cast(point - dir * 3, dir * 6)
-		if not hit then
-			local out = point - part.Position
-			out = if out.Magnitude > 0.05 then out.Unit else -dir
-			hit = cast(part.Position + out * 6, -out * 6)
-		end
-		if not hit then
-			return nil, nil
-		end
-		local back = toProbe:Inverse()
-		return back * hit.Position, back:VectorToWorldSpace(hit.Normal)
-	end
-end
-
--- A wound lying flat on the skin where it was hit: a thin disc `size` across (a hole), or with
--- `length` a strip at a random slant (a cut), turned to the skin (not to the shot) and sunk to half
--- its thickness, so it sits on the body like paint instead of standing off it. nil: no skin found.
-local MARK_THICK = 0.04
-local function woundAt(part: BasePart, point: Vector3, dir: Vector3, size: number, color: Color3, length: number?): Part?
-	local at, normal = skinAt(part, point, dir)
-	if not at or not normal then
-		return nil
-	end
-	local mark = Instance.new("Part")
-	mark.Name, mark.Color, mark.Material = "Wound", color, Enum.Material.SmoothPlastic
-	mark.CanCollide, mark.CanQuery, mark.CanTouch, mark.Massless, mark.CastShadow = false, false, false, true, false
-	-- a cut is narrow, so a long one on a thin limb would overhang: never longer than the part is
-	length = length and math.min(length, part.Size.Y * 0.8, math.max(part.Size.X, part.Size.Z) * 0.9)
-	-- kept off the part's edges, so it does not hang past a corner: across the face it lies on, the
-	-- middle stays half a mark in from each side
-	local here, facing = part.CFrame:PointToObjectSpace(at), part.CFrame:VectorToObjectSpace(normal)
-	local reach, half = (length or size) / 2, part.Size / 2
-	local function keep(c: number, h: number, n: number): number
-		return if math.abs(n) > 0.7 then c else math.clamp(c, -math.max(h - reach, 0), math.max(h - reach, 0))
-	end
-	local kept = part.CFrame:PointToWorldSpace(Vector3.new(keep(here.X, half.X, facing.X), keep(here.Y, half.Y, facing.Y), keep(here.Z, half.Z, facing.Z)))
-	if (kept - at).Magnitude > 0.01 then -- moved in: back onto the skin there
-		local again, againNormal = skinAt(part, kept, -normal)
-		if again and againNormal then
-			at, normal = again, againNormal
-		end
-	end
-	-- X (the cylinder's axis, the block's thin side) along the skin's normal. A cut runs along the
-	-- part, give or take a slant: round a rounded limb a straight strip would stand off at its ends,
-	-- along it the skin is straight. A hole is round, any spin will do.
-	local along = part.CFrame.UpVector - normal * part.CFrame.UpVector:Dot(normal)
-	along = if along.Magnitude > 0.1 then along.Unit else normal:Cross(part.CFrame.RightVector).Unit
-	along = CFrame.fromAxisAngle(normal, (math.random() - 0.5) * 0.9):VectorToWorldSpace(along)
-	local function lay(piece: Part, center: Vector3, up: Vector3)
-		piece.CFrame = CFrame.fromMatrix(center, up, (along - up * along:Dot(up)).Unit)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1, weld.Parent = part, piece, piece
-		piece.Parent = part
-	end
-	if not length then
-		mark.Shape = Enum.PartType.Cylinder
-		mark.Size = Vector3.new(MARK_THICK, size, size)
-		lay(mark, at, normal)
-		return mark
-	end
-	-- a cut: short pieces end to end, each laid onto the skin where it lies, so the whole bends
-	-- with the body (one long straight strip only touches a rounded chest in the middle)
-	local pieces = math.max(1, math.ceil(length / 0.22))
-	local step = length / pieces
-	mark.Shape = Enum.PartType.Block
-	local template = mark:Clone() -- before the first piece is welded on
-	for i = 1, pieces do
-		local piece = if i == 1 then mark else template:Clone()
-		piece.Size = Vector3.new(MARK_THICK, step * 1.12, size) -- a hair long: no gaps where it bends
-		local center = at + along * ((i - 0.5) * step - length / 2)
-		local on, up = skinAt(part, center + normal * 0.3, -normal)
-		if on and up and up:Dot(normal) > 0.6 then
-			lay(piece, on, up)
-		elseif i == 1 then
-			lay(piece, at, normal) -- the first piece always shows (it is the one returned, it bleeds)
-		end -- else: round the end of the part (a knee, an ankle): the cut stops short there
-	end
-	return mark
-end
-
--- A mark (a bruise, one of `images`) laid straight onto the skin of `part` as a Texture: on the face of
--- the part that looks toward `toward` (the point the blow landed), or the side the blow came from
--- (`dir` is the way it travels), centred on the hit, `size` studs across. A Texture on a MeshPart
--- is projected onto the mesh itself, so it follows the body's curves. Each image is one blotch in a
--- big transparent tile (assets/fx/make_bruise.py), tiled so large that only that one copy shows.
--- A face's texture is centred on the face's middle, seen from outside: U to the right, V down, where
--- "up" is +Y on the sides and +Z on the top and bottom; the offset slides the image toward -U / -V
--- (measured in Studio on a block and on an R15 torso).
-local function markAt(p, part: BasePart, toward: Vector3, dir: Vector3, size: number, images: { string })
-	if (p.marks or 0) >= MAX_MARKS or dir.Magnitude < 0.05 then
-		return
-	end
-	-- where the blow really met the skin: along its own path onto the part (no contact point, as with
-	-- fists: the side it came from)
-	if (toward - part.Position).Magnitude < 0.05 then
-		toward = part.Position - dir.Unit * 2
-	end
-	local surfaceAt, surfaceNormal = skinAt(part, toward, dir.Unit)
-	if not surfaceAt or not surfaceNormal then
-		return
-	end
-	-- the face: the local axis the surface normal points along most
-	local n = part.CFrame:VectorToObjectSpace(surfaceNormal)
-	local ax, ay, az = math.abs(n.X), math.abs(n.Y), math.abs(n.Z)
-	local normal, face
-	if ax >= ay and ax >= az then
-		normal, face = Vector3.new(math.sign(n.X), 0, 0), n.X > 0 and Enum.NormalId.Right or Enum.NormalId.Left
-	elseif ay >= az then
-		normal, face = Vector3.new(0, math.sign(n.Y), 0), n.Y > 0 and Enum.NormalId.Top or Enum.NormalId.Bottom
-	else
-		normal, face = Vector3.new(0, 0, math.sign(n.Z)), n.Z > 0 and Enum.NormalId.Back or Enum.NormalId.Front
-	end
-	local head = part.Name == "Head"
-	if head and face == Enum.NormalId.Bottom then
-		return -- under the chin, against the neck: nothing shows
-	end
-	p.marks = (p.marks or 0) + 1
-	local up = normal.Y ~= 0 and Vector3.zAxis or Vector3.yAxis
-	local right = (-normal):Cross(up)
-	local half = part.Size / 2
-	local width, height = math.abs(right:Dot(half)) * 2, math.abs(up:Dot(half)) * 2
-	local at = part.CFrame:PointToObjectSpace(surfaceAt)
-	-- never so small the next copy of the tile reaches the face, never wider than the face itself
-	size = math.clamp(size, math.max(width, height) / (BRUISE_PAD * 0.8 - 0.7), math.max(math.min(width, height) * 0.7, math.max(width, height) / (BRUISE_PAD * 0.8 - 0.7)))
-	-- kept well off the face's edges: the body is rounded, its skin turns away from the face well
-	-- before the box ends, and there the projected image smears round the side of the mesh
-	local inset = size * 0.5 + math.min(width, height) * 0.15
-	local u = math.clamp(at:Dot(right), -math.max(width / 2 - inset, 0), math.max(width / 2 - inset, 0))
-	local v = math.clamp(at:Dot(up), -math.max(height / 2 - inset, 0), math.max(height / 2 - inset, 0))
-	at = right * u + up * v + normal * at:Dot(normal)
-	local stretchU, stretchV = 0.8 + math.random() * 0.4, 0.8 + math.random() * 0.4 -- a little longer one way
-	local image = images[math.random(#images)]
-	if head then
-		-- the dynamic head's mesh draws no Texture, so the bruise goes on a SurfaceGui like the face
-		-- (Looks.buildFace), cropped to the blotch. A SurfaceGui's canvas runs from its top-left seen
-		-- from outside, +Y up on the sides; on the top its x runs along -Z and its y along +X.
-		local across, down = right, -up
-		if face == Enum.NormalId.Top then
-			across, down = -Vector3.zAxis, Vector3.xAxis
-		end
-		local gui = Instance.new("SurfaceGui")
-		gui.Name = "Bruise"
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 100
-		gui.LightInfluence = 1
-		gui.ZOffset = -1 -- under the drawn face
-		local w, h = math.abs(across:Dot(half)) * 2, math.abs(down:Dot(half)) * 2
-		local label = Instance.new("ImageLabel")
-		label.BackgroundTransparency = 1
-		label.Image = image
-		label.ImageRectOffset = Vector2.one * BRUISE_RECT.X
-		label.ImageRectSize = Vector2.one * BRUISE_RECT.Y
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(at:Dot(across) / w + 0.5, at:Dot(down) / h + 0.5)
-		label.Size = UDim2.fromScale(size * stretchU / w, size * stretchV / h)
-		label.Rotation = math.random(0, 359)
-		label.Parent = gui
-		gui.Parent = part
-		return
-	end
-	local tileU, tileV = size * BRUISE_PAD * stretchU, size * BRUISE_PAD * stretchV
-	local mark = Instance.new("Texture")
-	mark.Name = "Bruise"
-	mark.Texture = image
-	mark.Face = face
-	mark.StudsPerTileU, mark.StudsPerTileV = tileU, tileV
-	mark.OffsetStudsU, mark.OffsetStudsV = tileU / 2 - at:Dot(right), tileV / 2 + at:Dot(up)
-	mark.Parent = part
-end
-
--- A part's skin colour from what it has been through: scraping rubs it raw, fire chars it.
+-- A part's skin colour from what it has been through: blows turn it purple, fire chars it. A Shirt or
+-- Pants hide the skin, so the purple lies over the clothes too, a see-through layer on each face.
 local function paint(d, part: BasePart)
 	local info, p = PARTS[part.Name], d.parts[part.Name]
 	if not info then
@@ -990,112 +523,48 @@ local function paint(d, part: BasePart)
 	-- from the part's own colour as it was born (a zombie's green, a soldier's olive), not plain skin
 	local base = part:GetAttribute("BaseColor") or part.Color
 	part:SetAttribute("BaseColor", base)
-	local skin = base
-	if p and p.rash then
-		skin = skin:Lerp(RASH, math.min(p.rash / info.breakAt, 1))
-	end
+	local much = math.min((p and p.purple or 0) / PURPLE_AT, 1) * 0.85
+	local skin = base:Lerp(PURPLE, much)
 	if d.burn > 0 then
 		skin = skin:Lerp(CHAR, math.min(d.burn / 8, 0.85))
 	end
 	part.Color = skin
 	part:SetAttribute("Skin", skin ~= base and skin or nil) -- the client puts this back after an X-ray
-end
-
-local function jointParts(j: Instance): (Instance?, Instance?)
-	if j:IsA("Motor6D") or j:IsA("NoCollisionConstraint") or j:IsA("WeldConstraint") then
-		return (j :: any).Part0, (j :: any).Part1
-	end
-	local a0, a1 = (j :: any).Attachment0, (j :: any).Attachment1
-	return a0 and a0.Parent, a1 and a1.Parent
-end
-
--- Cut `part` off the body, with everything that hangs from it (an upper arm takes the forearm
--- and the hand along). The piece becomes one stiff loose model in workspace.Gibs.
-local function sever(d, part: BasePart, dir: Vector3): Model
-	local model = d.model
-	local kids, joints = {}, {}
-	for _, j in model:GetDescendants() do
-		if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
-			local p0, p1 = jointParts(j)
-			if p0 and p1 then
-				kids[p0] = kids[p0] or {}
-				table.insert(kids[p0], p1)
+	if much == 0 then -- clean again (the Bandage, a revive)
+		for _, layer in part:GetChildren() do
+			if layer:IsA("Decal") and layer.Name:match("^Purple") then
+				layer:Destroy()
 			end
 		end
-		if j:IsA("JointInstance") or j:IsA("Constraint") or j:IsA("NoCollisionConstraint") or j:IsA("WeldConstraint") then
-			table.insert(joints, j)
-		end
 	end
-	local set, list = {}, {}
-	local function take(p)
-		if set[p] then
-			return
-		end
-		set[p] = true
-		table.insert(list, p)
-		for _, kid in kids[p] or {} do
-			take(kid)
-		end
+	if much == 0 or part.Name == "Head" or not d.model:FindFirstChildWhichIsA("Clothing") then
+		return -- bare: the skin is all there is
 	end
-	take(part)
-	local function inside(p: Instance): boolean -- the piece's parts and what is stuck on them (stumps)
-		return set[p] or set[p.Parent] or false
+	for _, face in Enum.NormalId:GetEnumItems() do
+		local name = "Purple" .. face.Name
+		local layer = part:FindFirstChild(name) :: Decal?
+		if not layer then
+			layer = Instance.new("Decal")
+			layer.Name, layer.Face, layer.Color3 = name, face, PURPLE
+			layer.Texture = "rbxasset://textures/ui/InGameMenu/WhiteSquare.png"
+			layer.Parent = part
+		end
+		layer.Transparency = 1 - much
 	end
+end
 
-	local cut: Vector3?, parent: BasePart? = nil, nil
-	for _, j in joints do
-		local p0, p1 = jointParts(j)
-		if not (p0 and p1) then
-			continue
-		end
-		local in0, in1 = inside(p0), inside(p1)
-		if in0 ~= in1 then
-			if j:IsA("Motor6D") then
-				cut, parent = (j.Part0.CFrame * j.C0).Position, in0 and p1 or p0
-			elseif not cut and j:IsA("Constraint") and j.Attachment0 then
-				cut, parent = j.Attachment0.WorldPosition, in0 and p1 or p0
-			end
-			j:Destroy()
-		elseif in0 and not j:IsA("WeldConstraint") and not j:IsA("NoCollisionConstraint") then
-			j:Destroy() -- joints inside the piece: welded stiff below
-		end
+-- `part` took `power` more: that much purpler.
+local function batter(d, part: BasePart, power: number)
+	if d.zombie then
+		return
 	end
-
-	local gib = Instance.new("Model")
-	gib.Name = "Gib"
-	for i, p in list do
-		d.lost[p.Name] = true
-		CollectionService:RemoveTag(p, "Bleeder")
-		p:SetAttribute("RagCollide", nil)
-		p.CanCollide = true
-		p.Parent = gib
-		if i > 1 then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = part
-			weld.Part1 = p
-			weld.Parent = p
-		end
+	local p = d.parts[part.Name]
+	if not p then
+		p = { trauma = 0, broken = false }
+		d.parts[part.Name] = p
 	end
-	gib.Parent = gibFolder
-	if not part.Anchored then -- anchored while time is stopped (Sandbox.freeze): no owner to set
-		part:SetNetworkOwner(nil)
-	end
-	Debris:AddItem(gib, 60)
-
-	cut = cut or part.Position
-	local out = part.Position - cut
-	out = out.Magnitude > 0.05 and out.Unit or dir
-	stump(part, cut, -out)
-	if parent and parent:IsA("BasePart") then
-		bleed(d, stump(parent, cut, out), 1.6) -- slow enough to crawl or hop off on it for a while (or be tended, Body.help)
-		-- where the hands go once it is back up (see Poses): just off the stump
-		d.wound = { part = parent, at = parent.CFrame:PointToObjectSpace(cut + out * 0.3), untilTime = os.clock() + 14 }
-		d.lastWound = d.wound
-	end
-	part:ApplyImpulse((dir + Vector3.yAxis * 0.6) * part.AssemblyMass * 22)
-	part:ApplyAngularImpulse(Random.new():NextUnitVector() * part.AssemblyMass * 6)
-	d.legless = d.legless or PARTS[part.Name].limb == "leg"
-	return gib
+	p.purple = (p.purple or 0) + power
+	paint(d, part)
 end
 
 local function dropPose(d) -- see Poses
@@ -1104,12 +573,10 @@ local function dropPose(d) -- see Poses
 	end
 	table.clear(d.poses)
 	d.poseKey = ""
-	d.pressing = false
 end
 
 local function knockDown(d, seconds: number, state: string)
 	dropPose(d) -- a limp body holds no pose
-	d.crawling = false -- flat out: it crawls again once it comes round (Heartbeat)
 	d.risingUntil = 0
 	for _, t in d.tracks do
 		t:Stop(0)
@@ -1209,17 +676,8 @@ local function revive(d)
 	if d.heldBy or d.looseOwner then -- the server moves it: it has to own it
 		release(d, Vector3.zero)
 	end
-	if next(d.lost) then -- limbs do not grow back: a whole new body, same name, same spot
-		local cf = CFrame.new(d.model:GetPivot().Position + Vector3.yAxis * 3)
-		local name = d.model.Name
-		local kind, look = d.model:GetAttribute("Kind"), d.model:GetAttribute("Look") -- same person, same clothes
-		d.model:Destroy()
-		task.spawn(spawnDummy, cf, name, kind, d.trait, look)
-		return
-	end
-	stopBleeding(d)
 	d.hp, d.daze, d.injuries, d.wakeAt = MAX_HP, 0, {}, 0
-	d.blood, d.parts, d.cause, d.limp, d.burn, d.hurtUntil, d.calmAt = 100, {}, nil, false, 0, 0, 0
+	d.blood, d.parts, d.burn, d.hurtUntil, d.calmAt = 100, {}, 0, 0, 0
 	for _, part in d.model:GetChildren() do
 		if part:IsA("BasePart") then
 			paint(d, part) -- clean skin again
@@ -1228,25 +686,18 @@ local function revive(d)
 	for key in d.limpJoints do
 		d.limpJoints[key] = 0 -- the Heartbeat drives them again
 	end
-	d.wound, d.lastWound, d.scaredUntil, d.attackerAt = nil, nil, 0, nil
+	d.scaredUntil, d.attackerAt = 0, nil
 	for _, mark in d.model:GetDescendants() do
-		if mark.Name == "Wound" or mark.Name == "Bruise" or mark.Name == "Cast" or mark.Name == "Sling" or mark.Name == "Crutch"
-			or (mark.Name == "Splint" and mark:IsA("Weld")) then
+		if mark.Name == "Cast" then
 			mark:Destroy()
-		elseif mark:GetAttribute("Splint") then -- a joint the cast held: free, as the rest of the body is
-			mark:SetAttribute("Splint", nil)
-			mark.Enabled = (mark.Name == "RagJoint") == (d.model:GetAttribute("Ragdolled") == true)
 		elseif mark:IsA("BasePart") then
 			mark:SetAttribute("Broken", nil)
 			mark:SetAttribute("Cast", nil)
 		end
 	end
-	d.speed, d.limpSide, d.risingUntil = d.zombie and ZOMBIE.speed or 8, nil, 0
-	d.crutch, d.slung = nil, nil
-	-- a fresh start for the mind too: it used to come back still fighting, or bent over a wound it
-	-- no longer has
-	d.target, d.legless = nil, false
-	d.crawling = false
+	d.speed, d.risingUntil = d.zombie and ZOMBIE.speed or 8, 0
+	-- a fresh start for the mind too: it used to come back still fighting
+	d.target = nil
 	if d.helping then
 		Body.stopHelping(d)
 	end
@@ -1376,14 +827,15 @@ end
 
 local BLAME_FOR = 300 -- seconds a player answers for a death they set going (shot, thrown, set on fire: Wanted)
 -- Respawning: a dummy that dies is replaced at once by a new one somewhere behind the player who
--- killed it (else the nearest player), where they are not looking. The bodies stay where they fell;
--- only past MAX_BODIES do the oldest go (bodies do not count toward MAX_DUMMIES, the living, see
+-- killed it (else the nearest player), where they are not looking. A knocked-out body
+-- vanishes in a puff of smoke POOF s later (RESPAWN.poof; R or the healing syringe brings it back until then);
+-- past MAX_BODIES the oldest go at once (bodies do not count toward MAX_DUMMIES, the living, see
 -- trimDummies). The tutorial's dummies are its own business (server/Tutorial). `run` is below, by trimDummies.
-local RESPAWN: any = { MAX_BODIES = 20, BEHIND = { 30, 22, 14 } }
+local RESPAWN: any = { MAX_BODIES = 20, POOF = 5, BEHIND = { 30, 22, 14 } }
 
 -- Who did what is happening to `d` now: whoever's action this thread is running (Wanted.act: their
 -- attack, their rocket, their grenade's fuse, their molotov's fire, their arrow; false for a soldier's
--- rocket), else the last one who hurt, threw, dropped or carried it (a landing, a bleed-out, a machine
+-- rocket), else the last one who hurt, threw, dropped or carried it (a landing, a machine
 -- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself.
 local function blameOf(d): (Player?, string?)
 	local by, weapon = Wanted.culprit(), Wanted.weapon()
@@ -1393,7 +845,7 @@ local function blameOf(d): (Player?, string?)
 	return by or nil, weapon
 end
 
-local function kill(d, cause: string)
+local function kill(d)
 	if d.state ~= "Dead" then
 		local by, weapon = blameOf(d)
 		if by and not d.zombie and not d.model:GetAttribute("TutorialFor") then -- no crime: a zombie, the tutorial's dummies
@@ -1411,10 +863,13 @@ local function kill(d, cause: string)
 		if head then
 			Sfx.play(Sfx.ZOMBIE_DEATH, head.Position)
 		end
-		d.diedAt = os.clock() -- the oldest bodies go first (RESPAWN)
+		local diedAt = os.clock()
+		d.diedAt = diedAt -- the oldest bodies go first (RESPAWN)
 		task.defer(RESPAWN.run, d, by)
+		task.delay(RESPAWN.POOF, function()
+			RESPAWN.poof(d, diedAt)
+		end)
 	end
-	d.cause = cause
 	d.deadSynced = false -- one last HUD update (the Heartbeat), then it rests
 	knockDown(d, math.huge, "Dead")
 	if not d.dragging and not d.gravgun then -- (let go of, it gets there by itself: release)
@@ -1423,14 +878,9 @@ local function kill(d, cause: string)
 end
 
 -- Poses -------------------------------------------------------------------------
--- IKControls on the Humanoid bend the animated body: a hand held on the wound, both hands up at
--- gunpoint. The hand goes to a point just off the skin, so it does not sink into the body. IK only
--- moves driven joints: the pose is dropped when the body goes limp (knockDown) and worked out
--- again from d.wound / d.scaredUntil once it is back on its feet (updatePose, from the Heartbeat).
-local HAND_CLEAR = 0.38 -- how far off the skin a hand rests: half a hand thick, so the palm lies on the body
-local REACH_ACROSS = 0.3 -- of the chest width: how far past the middle a hand gets with the elbow in front
-local CLUTCHABLE = { Head = true, UpperTorso = true, LowerTorso = true, LeftUpperLeg = true, RightUpperLeg = true }
-
+-- IKControls on the Humanoid bend the animated body: a zombie's arms, held straight out in front. IK
+-- only moves driven joints: the pose is dropped when the body goes limp (knockDown) and worked out again
+-- once it is back on its feet (updatePose, from the Heartbeat).
 local function armFree(d, side: string): boolean
 	return not d.limpJoints[side:lower()]
 		and d.model:FindFirstChild(side .. "UpperArm") ~= nil
@@ -1468,22 +918,9 @@ local function reach(d, side: string, target: Attachment, elbow: Vector3)
 	table.insert(d.poses, ik)
 end
 
--- Remember where it hurts; the hands go there while the dummy is up. `seconds` is how long.
-local function clutch(d, part: BasePart, point: Vector3, seconds: number)
-	local at = part.CFrame:PointToObjectSpace(point)
-	if at.Z > 0 and PARTS[part.Name].zone ~= "Head" then
-		-- hit in the back: no hand gets there (the solver flails), so it holds the same spot in front
-		at = Vector3.new(at.X * 0.6, at.Y, -part.Size.Z / 2)
-	end
-	-- off the surface, away from the middle of the part (a hit dead centre: out the front)
-	local out = at.Magnitude > 0.05 and at.Unit or -Vector3.zAxis
-	d.wound = { part = part, at = at + out * HAND_CLEAR, untilTime = os.clock() + seconds }
-	d.lastWound = d.wound
-end
-
 local function updatePose(d)
 	if d.zombie then
-		-- both arms straight out in front, whatever hurts; a broken or lost arm hangs (armFree).
+		-- both arms straight out in front, whatever hurts; a broken arm hangs (armFree).
 		-- ZOMBIE.swing moves these same targets to hit.
 		local key = "zombie" .. (armFree(d, "Left") and "L" or "") .. (armFree(d, "Right") and "R" or "")
 		local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
@@ -1495,73 +932,6 @@ local function updatePose(d)
 					local sx = side == "Left" and -1 or 1
 					reach(d, side, spot(torso, "ZombieReach" .. side, ZOMBIE.rest(sx)), Vector3.new(sx * 2, 0.6, -1))
 				end
-			end
-		end
-		return
-	end
-	local now = os.clock()
-	local wound = d.wound
-	if wound and (now >= wound.untilTime or wound.part.Parent ~= d.model) then
-		wound, d.wound = nil, nil
-	end
-	local scared = now < d.scaredUntil and not (wound and d.bleed > 0) -- bleeding: the hands stay on the wound
-	-- the hand that holds a weapon keeps hold of it: only the free hand clutches a wound or goes up
-	-- (a bat or a gun pressed to the face went through the head)
-	local function free(side: string): boolean
-		return armFree(d, side) and not (side == "Right" and d.gear)
-	end
-	local key = (scared and "up" or wound and wound.part.Name .. tostring(wound.at) or "")
-		.. (free("Left") and "L" or "") .. (free("Right") and "R" or "")
-	if key == d.poseKey then
-		return
-	end
-	dropPose(d)
-	d.poseKey = key
-	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-	if scared and torso then
-		for _, side in { "Left", "Right" } do
-			if free(side) then
-				local sx = side == "Left" and -1 or 1
-				-- elbows out to the sides, forearms straight up
-				reach(d, side, spot(torso, "HandsUp" .. side, Vector3.new(sx * 1.5, 1.9, -0.5)), Vector3.new(sx * 2.6, 0.2, 0.2))
-			end
-		end
-	elseif wound and torso then
-		local info = PARTS[wound.part.Name]
-		local onTorso = wound.part == torso or wound.part.Name == "LowerTorso"
-		local front = -(torso.Size.Z / 2 + HAND_CLEAR) -- the palm lies on the chest, not in it
-		-- an arm is held with the other hand, the chest with both, the rest with whichever is free
-		local sides = info.side == "left" and { "Right" } or info.side == "right" and { "Left" } or { "Right", "Left" }
-		for _, side in sides do
-			if not free(side) then
-				continue
-			end
-			local sx = side == "Left" and -1 or 1
-			local on, at = torso, nil
-			if info.limb == "arm" then
-				-- the hurt arm hangs out of reach: the other hand comes across the front of the chest
-				-- to that shoulder, as far over as its own shoulder lets it
-				at = Vector3.new(-sx * torso.Size.X * REACH_ACROSS, torso.Size.Y * 0.2, front)
-			elseif wound.part == torso then
-				-- a wound on the chest (or the stump of a whole arm): each hand goes as near to it as
-				-- it can get, the two side by side rather than through each other
-				local x = math.clamp(wound.at.X, -torso.Size.X * REACH_ACROSS, torso.Size.X * REACH_ACROSS)
-				at = Vector3.new(x + sx * 0.28, wound.at.Y, front)
-			else
-				on, at = wound.part, wound.at
-			end
-			-- elbow forward and down on the hand's own side: upper arm along the ribs, forearm across
-			-- the front. For the head it goes up and out instead.
-			local elbow = Vector3.new(sx * 1.5, -1.0, -1.6)
-			if wound.part.Name == "Head" then
-				elbow = Vector3.new(sx * 2.2, 0.6, -0.8)
-			elseif not onTorso and info.limb ~= "arm" then
-				elbow = Vector3.new(sx * 1.8, -0.6, 0.6) -- reaching down to a leg: elbow back
-			end
-			reach(d, side, spot(on, "ClutchAt" .. side, at), elbow)
-			d.pressing = true
-			if not onTorso or wound.part.Name == "LowerTorso" then
-				break -- one hand is enough
 			end
 		end
 	end
@@ -1578,14 +948,10 @@ local function express(d)
 		face = "dead"
 	elseif d.state == "Out cold" then
 		face = "out"
-	elseif now < d.hurtUntil or (ragdolled and d.daze >= 30) or d.state == "Held" then
-		face = "hurt"
-	elseif now < d.scaredUntil or d.calmAt > 0 then
-		face = "scared"
-	elseif d.blood < BLOOD_DROWSY then
-		face = "dizzy"
+	elseif now < d.hurtUntil or (ragdolled and d.daze >= 30) or d.blood < BLOOD_DROWSY then
+		face = "dizzy" -- seeing stars
 	elseif ragdolled or #d.injuries > 0 then
-		face = "angry" -- hurt and not happy about it
+		face = "angry" -- bonked and not happy about it
 	end
 	if d.zombie and d.state ~= "Dead" then
 		face = "zombie" -- dead-eyed, the jaw hanging open (Looks)
@@ -1595,25 +961,8 @@ local function express(d)
 		return -- the spine is limp; the lean is put back on the way up
 	end
 	local pose, key = {}, ""
-	local wound = d.wound
-	local ribs = d.parts.UpperTorso and d.parts.UpperTorso.broken
 	if d.zombie then
 		pose, key = { Waist = Vector3.new(-0.18, 0, 0.06), Neck = Vector3.new(-0.2, 0, 0.25) }, "zombie" -- hunched, head lolling
-	elseif now < d.scaredUntil and not (wound and d.bleed > 0) then
-		pose, key = { Waist = Vector3.new(0.14, 0, 0), Neck = Vector3.new(0.1, 0, 0) }, "scared" -- leaning away
-	elseif wound and (wound.part.Name == "UpperTorso" or wound.part.Name == "LowerTorso") then
-		pose, key = { Waist = Vector3.new(-0.45, 0, 0), Neck = Vector3.new(-0.3, 0, 0) }, "doubled" -- over the wound
-	elseif wound and PARTS[wound.part.Name].side then
-		local lean = PARTS[wound.part.Name].side == "left" and 0.14 or -0.14
-		pose, key = { Waist = Vector3.new(-0.12, 0, lean), Neck = Vector3.new(-0.18, 0, lean) }, "favour" .. lean
-	elseif wound and wound.part.Name == "Head" then
-		pose, key = { Waist = Vector3.new(-0.15, 0, 0), Neck = Vector3.new(-0.35, 0, 0.2) }, "head"
-	elseif d.blood < BLOOD_DROWSY then
-		pose, key = { Waist = Vector3.new(-0.18, 0, 0.06), Neck = Vector3.new(-0.5, 0, 0) }, "drowsy" -- head hanging
-	elseif ribs then
-		pose, key = { Waist = Vector3.new(-0.22, 0, 0), Neck = Vector3.new(-0.1, 0, 0) }, "sore"
-	elseif d.limp then
-		pose, key = { Waist = Vector3.new(-0.08, 0, 0.12) }, "limp"
 	end
 	if key ~= d.postureKey then
 		d.postureKey = key
@@ -1623,10 +972,9 @@ end
 
 -- Other dummies see and hear what happens: they shout, run from it, now and then run to help.
 local WITNESS_LINES = {
-	shot = { "That's a real gun!", "Get down!", "Who's shooting?!" },
-	hit = { "Hey! Leave them alone!", "Stop that!", "Get that one!" },
-	death = { "Oh no...", "They're not moving!", "I saw that!" },
-	cut = { "Is that a leg?!", "I'm going to be sick.", "Not the axe!" },
+	shot = { "Loud noises!", "Duck and cover!", "Is it fireworks?" },
+	hit = { "Ooh, good one!", "Nice form!", "Get that one!" },
+	death = { "And that's a KO!", "Ten out of ten!", "I saw that!" },
 }
 local function pace(d): number
 	if d.zombie then
@@ -1636,14 +984,7 @@ local function pace(d): number
 	if hyper then
 		return hyper
 	end
-	if d.crawling then
-		return Body.CRAWL_SPEED
-	elseif Body.mobility(d) == "hop" then
-		return Body.HOP_SPEED
-	elseif d.crutch then
-		return Body.CRUTCH_SPEED
-	end
-	return (d.limp or d.blood < BLOOD_DROWSY) and 3.5 or 8
+	return d.blood < BLOOD_DROWSY and 3.5 or 8
 end
 local function playTrack(d, animation: Animation): AnimationTrack
 	local track = d.tracks[animation]
@@ -1778,8 +1119,7 @@ local function walkStraight(d, at: Vector3)
 	d.humanoid:MoveTo(at)
 end
 
--- Run from `from`, carrying what hurts: a hand stays on a wound that still bleeds, a broken leg
--- drags (the Heartbeat). A hooligan never runs, however badly it is hurt, nor does a zombie.
+-- Run from `from`, A hooligan never runs, however badly it is hurt, nor does a zombie.
 local function flee(d, from: Vector3, distance: number)
 	local root = d.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root or d.gear == "Bat" or d.zombie then
@@ -1791,18 +1131,13 @@ local function flee(d, from: Vector3, distance: number)
 	d.speed = pace(d) * 1.7
 	walkTo(d, root.Position + away * distance)
 	d.nextWander, d.calmAt = now + 4, now + 4
-	local wound = d.lastWound
-	if d.bleed > 0 and wound and wound.part.Parent == d.model then
-		wound.untilTime = math.max(wound.untilTime, now + 4)
-		d.wound = wound
-	end
 end
 
 -- Personalities ------------------------------------------------------------------------------
 -- Every dummy is born with one. None ever starts on a player: a player only gets hit back by the dummy it hit.
 -- Berserk goes for the nearest dummy on sight, Tough hits back and
 -- keeps at it however badly it is hurt, Hothead hits back but gives up once something is broken
--- or it bleeds hard, Calm never hits back (it tends the hurt, Body.cope), Coward runs at the very sight of a player.
+-- or it is boiled through, Calm never hits back (it tends the hurt, Body.cope), Coward runs at the very sight of a player.
 local TRAITS = { { "Berserk", 5 }, { "Tough", 20 }, { "Hothead", 20 }, { "Calm", 50 }, { "Coward", 5 } }
 local MORALE = { Berserk = 100, Tough = 90, Hothead = 60, Calm = 40, Coward = 15 } -- starting morale
 local function rollTrait(): string
@@ -1816,14 +1151,14 @@ local function rollTrait(): string
 	return "Calm"
 end
 
--- Broken bones, a bad bleed or not much blood left: a Hothead has had enough.
+-- Broken bones, or boiled through: a Hothead has had enough.
 local function badlyHurt(d): boolean
 	for _, p in d.parts do
 		if p.broken then
 			return true
 		end
 	end
-	return d.bleed >= 2 or d.blood < BLOOD_DROWSY or next(d.lost) ~= nil
+	return d.blood < BLOOD_DROWSY
 end
 
 -- The player whose head is at `from` (where hit() says the blow came from).
@@ -1878,8 +1213,8 @@ local function alarm(victim, position: Vector3, kind: string, from: Vector3?)
 		end
 		-- never piles in on a player: a dummy only fights a player who hit it
 		d.nextWander, d.calmAt = now + 4, now + 4
-		if victim and victim.state ~= "Dead" and kind ~= "shot" and not d.limp and math.random() < 0.2 then
-			say(d, "Hang on, I'm coming!")
+		if victim and victim.state ~= "Dead" and kind ~= "shot" and math.random() < 0.2 then
+			say(d, "Ooh, can I join in?")
 			d.speed = 12
 			walkTo(d, position)
 			continue
@@ -1891,14 +1226,12 @@ local function alarm(victim, position: Vector3, kind: string, from: Vector3?)
 	end
 end
 
-local ANGRY_LINES = { "That's it!", "You want a fight?!", "Come here!", "Oh, you're dead now!" }
+local ANGRY_LINES = { "That's it!", "You want a fight?!", "Come here!", "Oh, it is ON now!" }
 local BERSERK_LINES = { "YOU!", "Get over here!", "I've been waiting for this." }
 local GIVE_UP_LINES = { "Okay, okay, I'm done!", "Not worth it!", "I give up!" }
-local COWARD_LINES = { "Nope, nope, nope!", "Stay away from me!", "Help!" }
-local LEG_LINES = { "My leg won't hold me!", "Whoa-", "Ow, the leg!" }
-local WAKE_LINES = { "That's the last time you do that.", "I'm okay. I think.", "Ow. Ow. Ow.", "Stay away from me!" }
-local LOSS_LINES = { arm = { "My arm!", "That was my good arm!" }, leg = { "My leg!", "I needed that!" }, hand = { "My hand!" }, foot = { "My foot!" } }
-local SHOT_LINES = { "I felt that in my teeth.", "Is it meant to move like that?", "That's a real gun!" }
+local COWARD_LINES = { "Nope, nope, nope!", "Gotta run!", "I left the oven on!" }
+local WAKE_LINES = { "Best nap ever.", "I'm okay!", "Good as new!", "Who turned the floor sideways?" }
+local SHOT_LINES = { "That tickled!", "Hey, that stings!", "Missed! ...No, you didn't." }
 
 -- `scale` multiplies the zone damage and `push` is the knockback speed (weapons); a punch is 1 / 30.
 -- `kind` is the weapon's `hurt` (blunt when left out), `pos` the point that was hit.
@@ -1952,7 +1285,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 
 	-- what the client shows: `bone` X-rays the part ("broken" draws the break), `blood` sprays
 	local bone, blood, line = nil, 0, nil
-	local cutOff, burst = false, false
+	local cutOff, burst = false, false -- a limb's worth of damage (breaks the bone), a head's (a KO)
 	local function breakBone()
 		if not p.broken then
 			p.broken = true
@@ -1964,102 +1297,44 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 			end
 			Sfx.play(Sfx.BONE, point)
 			addInjury(d, info.broken)
-			d.limp = d.limp or info.limb == "leg"
-			if info.limb == "leg" then
-				d.limpSide = d.limpSide or info.side -- the leg it drags (Anims.limp)
-			end
 			line = part.Name == "UpperTorso" and "Right in the ribs!" or nil
 			bone = "broken" -- the X-ray and the CRACK! only when it goes, not on every later hit to it
 		end
 	end
-	-- the mark a bullet or a blade leaves; the blood comes out of it. A few per part, then the
-	-- part itself stands in (a rifle would cover it in discs).
-	-- Each weapon leaves its own: a bullet a small hole going in (and a torn, wider one coming out
-	-- the far side when it is a heavy round), a knife a short slit, the axe a long gash.
-	local mark: BasePart? = nil
-	local function hole(): BasePart
-		if not mark then
-			p.holes = (p.holes or 0) + 1
-			mark = part
-			if p.holes <= 5 then
-				if kind == "blade" then
-					mark = woundAt(part, point, dir, power >= 4 and 0.16 or 0.08, WOUND, power >= 4 and 1 or 0.45) or part
-				else
-					mark = woundAt(part, point, dir, power >= 4 and 0.3 or 0.2, WOUND) or part
-					-- where it comes out: back along the shot from beyond the part, onto the part alone
-					exitParams.FilterDescendantsInstances = { part }
-					local far = power >= 4 and workspace:Raycast(point + dir * 6, -dir * 6, exitParams)
-					if far and (far.Position - point).Magnitude > 0.15 then
-						local out = woundAt(part, far.Position, -dir, 0.46, TORN)
-						if out then
-							bleed(d, out, 0.8)
-						end
-					end
-				end
-			end
-		end
-		return mark :: BasePart
-	end
+	batter(d, part, power)
+	addInjury(d, "bonked " .. info.area)
 
 	if kind == "bullet" then
 		local heavy = power >= 4
 		blood = heavy and 2 or 1
 		line = pick(SHOT_LINES)
 		if info.zone == "Head" then
-			if heavy or dead or d.zombie then -- any bullet takes a zombie's head off
+			if heavy or dead or d.zombie then -- any bullet to the head kills a zombie
 				burst = true
 			else
-				addInjury(d, "head wound")
-				bleed(d, hole(), 2)
 				d.hp -= MAX_HP * math.max(harmScale, 1) -- a bullet to the head kills, whatever the DAMAGE slider says
 				bone = "ok"
 			end
-		elseif info.limb then
-			if heavy then
-				addInjury(d, `{info.side} {info.limb == "arm" and "arm" or "femoral"} artery`)
-				bleed(d, hole(), 1.4)
-			else
-				addInjury(d, info.label .. " wound")
-				bleed(d, hole(), 0.8)
-			end
-			if heavy or p.trauma >= SHOT_BREAK / brittle then
-				addInjury(d, info.label .. " bone")
-				breakBone()
-			else
-				bone = "ok"
-			end
+		elseif heavy or p.trauma >= SHOT_BREAK / brittle then
+			breakBone()
 		else
-			addInjury(d, info.label)
-			bleed(d, hole(), heavy and 2 or 1)
-			if heavy or p.trauma >= SHOT_BREAK / brittle then
-				breakBone()
-			else
-				bone = "ok"
-			end
+			bone = "ok"
 		end
 	elseif kind == "blade" then
 		local heavy = power >= 4
 		blood = heavy and 3 or 1
-		-- the axe or the katana (Body.CHOP; any heavy blade but an arrow, from a dummy): a limb comes
-		-- off at once, the head on a second blow or off a dead body
+		-- the axe or the katana (Body.CHOP; any heavy blade but an arrow, from a dummy): a limb's bone goes
+		-- at once, and a second blow to the head is a KO
 		local chop = heavy and (Body.CHOP[Wanted.weapon() or ""] or (Wanted.weapon() == nil and from ~= nil))
 		if chop and (info.limb or (info.zone == "Head" and (dead or p.trauma > power))) then
 			cutOff = true
 		elseif info.zone == "Head" then
-			addInjury(d, "head wound")
-			bleed(d, hole(), 2)
 			d.hp -= MAX_HP * 0.9 * math.max(harmScale, 1) -- a blade to the head: almost always the end
 			bone = "ok"
 		elseif heavy then
-			addInjury(d, info.label)
-			bleed(d, hole(), 2)
 			breakBone()
-		else
-			addInjury(d, "stab wound, " .. info.label)
-			bleed(d, hole(), 1.2)
 		end
 	else
-		addInjury(d, "bruised " .. info.area)
 		if d.crush and info.zone == "Head" then
 			burst = true -- smashed into a wall (grab "wallsmash")
 		end
@@ -2068,12 +1343,8 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 		if p.trauma >= info.breakAt * (weapon and BONE_TOUGH_WEAPON or BONE_TOUGH) / brittle then
 			breakBone()
 		end
-		if power >= BRUISE_AT then
-			-- from a small knock to a big blotch
-			markAt(p, part, point, dir, (0.3 + math.random() * 0.45) * (0.7 + power * 0.25), BRUISE_IMAGES)
-		end
 	end
-	-- a limb wears away under bullets and blades: past its TOUGH it comes off, all below it too (Body)
+	-- a limb wears away under bullets and blades: past its TOUGH the bone goes (Body)
 	if info.limb and not cutOff and Body.WEAR[kind or ""] then
 		p.wear = (p.wear or 0) + Body.WEAR[kind] * power * (if Wanted.weapon() == "Bow" then Body.ARROW else 1)
 		local tough = Body.TOUGH[part.Name:match("^%u%l+(%u.+)$") or ""]
@@ -2082,13 +1353,23 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 		end
 	end
 
+	local headGone = info.zone == "Head" and (burst or cutOff)
+	if cutOff and info.limb then
+		breakBone() -- nothing ever comes off a body
+	end
+	if cutOff or headGone then
+		Progress.sticker((blameOf(d)), if headGone then "headshot" else "limb")
+	end
+	if d.zombie then
+		blood, bone = 0, nil
+	end
 	if not dead and d.zombie then
 		-- no pain: HP, daze and nerve stay put and it does not flinch. Only what breaks stops it.
 		d.hp, d.daze, d.morale = MAX_HP, 0, d.baseMorale
-		if info.zone == "Head" and (burst or cutOff) then
-			kill(d, "Dead")
-		elseif cutOff or grounded(d) then
-			knockDown(d, 1.6, "Knocked down") -- a broken or lost leg keeps it down for good (grounded)
+		if headGone then
+			kill(d)
+		elseif grounded(d) then
+			knockDown(d, 1.6, "Knocked down") -- a broken leg keeps it down for good (grounded)
 		elseif info.limb == "arm" and p.broken then
 			limp(d, info.side, math.huge)
 		end
@@ -2105,8 +1386,8 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 			-- still on its feet: the blow shoves it back a step
 			root.AssemblyLinearVelocity += dir * Vector3.new(1, 0, 1) * math.min(6 + power * 5, 20)
 		end
-		if d.hp <= 0 or burst or (cutOff and part.Name == "Head") then
-			kill(d, "Dead")
+		if d.hp <= 0 or headGone then
+			kill(d)
 		elseif d.daze >= 75 then
 			knockDown(d, 8, "Out cold")
 		elseif d.daze >= 45 or d.model:GetAttribute("Ragdolled") then
@@ -2116,17 +1397,11 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 		elseif info.limb == "leg" or cutOff or (kind and kind ~= "blunt" and power >= 4) or (power >= 2.5 and info.limb ~= "arm") then
 			knockDown(d, 1.6, "Knocked down") -- legs taken out, a heavy bullet or a bat to the body: down they go
 		elseif info.limb == "arm" then
-			-- only the arm that was hit goes limp and swings; a broken one never comes back
-			limp(d, info.side, p.broken and math.huge or 1.6)
-			if p.broken and info.side == "right" and d.gear then
-				-- a broken weapon arm hangs: it cannot hold the bat or the gun any more (setGear, below)
-				d.gear = nil
-				d.model:SetAttribute("Gear", nil)
-			end
+			limp(d, info.side, 1.6) -- only the arm that was hit goes limp and swings
 		elseif info.zone == "Head" then
 			limp(d, "neck", 0.5) -- the head snaps back
 		else
-			limp(d, "waist", 0.35) -- doubles over for a moment
+			limp(d, "waist", 0.35) -- folds for a moment
 		end
 		if d.state == "Awake" and not d.model:GetAttribute("Ragdolled") and os.clock() >= d.risingUntil then
 			-- still up: the blow rocks it back, and a fight it is in loses a beat
@@ -2138,37 +1413,18 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 		end
 	end
 
-	-- the body is limp by now (knockDown or dead), so the joints can be cut
-	if burst or cutOff then
-		Progress.sticker((blameOf(d)), if burst then "headshot" else "limb")
-	end
-	if burst then
-		addInjury(d, "head burst")
-		sever(d, part, dir):Destroy()
-		fxRemote:FireAllClients("Burst", nil, point, dir)
-	else
-		if cutOff then
-			addInjury(d, info.label .. (if kind == "bullet" then " shot off" else " cut off"))
-			line = pick(LOSS_LINES[part.Name:match("Hand") and "hand" or part.Name:match("Foot") and "foot" or info.limb] or zone.lines)
-			sever(d, part, dir)
-			Body.lost(d, part)
-		end
-		fxRemote:FireAllClients("Wound", nil, part, point, dir, blood, bone, cutOff and "cut" or kind or "blunt")
-		if not cutOff and (CLUTCHABLE[part.Name] or info.limb == "arm") then
-			clutch(d, part, point, p.broken and 12 or 6)
-		end
-	end
+	fxRemote:FireAllClients("Wound", nil, part, point, dir, blood, bone, not d.zombie and kind or "blunt")
 	express(d)
 
 	if d.state == "Awake" or d.state == "Knocked down" or d.state == "Held" then
 		say(d, line or d.nextLine or Body.fresh(d, zone.lines))
 	end
 	syncAttributes(d)
-	alarm(d, point, (not dead and d.state == "Dead") and "death" or cutOff and "cut" or kind == "bullet" and "shot" or "hit", from)
+	alarm(d, point, (not dead and d.state == "Dead") and "death" or kind == "bullet" and "shot" or "hit", from)
 	local hooligan = attacker and typeof(attacker) ~= "Instance" and attacker.gear == "Bat"
 	local teammate = attacker and typeof(attacker) ~= "Instance" and d.team and attacker.team == d.team
 	if attacker and not dead and not teammate and not Progress.isNew(attacker) and d.state ~= "Dead" and d.target ~= attacker
-		and not grounded(d) and Body.mobility(d) ~= "hop" and Body.usable(d, "jab") -- nothing left to fight with: no threats
+		and not grounded(d)
 		and (d.trait == "Tough" or d.trait == "Berserk" or (d.trait == "Hothead" and not badlyHurt(d)) or (hooligan and d.brave)) then
 		d.target = attacker -- it hits back (behave), on its feet again if it went down
 		say(d, Body.fresh(d, ANGRY_LINES))
@@ -2177,7 +1433,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 		flee(d, from, 24)
 	end
 
-	if part.Parent and not cutOff then
+	if part.Parent then
 		part:ApplyImpulse((dir + Vector3.yAxis * 0.3) * part.AssemblyMass * (push or 30))
 		part:ApplyAngularImpulse(Random.new():NextUnitVector() * part.AssemblyMass * 12)
 	end
@@ -2190,11 +1446,6 @@ function spawnDummy(cf: CFrame, as: string?, forceKind: string?, forceTrait: str
 	local kind = KINDS[kindName]
 	local wear = look and KINDS[look] or kind
 	local model = Players:CreateHumanoidModelFromDescription(wear.description, Enum.HumanoidRigType.R15)
-	for _, part in model:GetChildren() do -- the skin probes (skinAt) start building now, not on the first hit
-		if part:IsA("MeshPart") then
-			skinAt(part, part.Position, -Vector3.yAxis)
-		end
-	end
 	local name = as or pick(NAMES)
 	model.Name = name
 	model:SetAttribute("Kind", kindName)
@@ -2256,9 +1507,7 @@ function spawnDummy(cf: CFrame, as: string?, forceKind: string?, forceTrait: str
 		daze = 0,
 		injuries = {},
 		blood = 100, -- %
-		bleed = 0, -- % per second
 		parts = {}, -- [part name] = { trauma = number, broken = boolean }
-		lost = {}, -- [part name] = true, cut off
 		poses = {}, -- IKControls of the pose it holds (see Poses)
 		poseKey = "",
 		postureKey = "", -- the lean it has (express)
@@ -2266,8 +1515,7 @@ function spawnDummy(cf: CFrame, as: string?, forceKind: string?, forceTrait: str
 		burn = 0, -- times the fire has had it
 		animator = animator,
 		tracks = {}, -- [Animation] = its loaded track (playTrack)
-		speed = kind.zombie and ZOMBIE.speed or 8, -- walk speed it wants; the Heartbeat sets WalkSpeed from it (and the limp)
-		limpSide = nil :: string?, -- "left" / "right": the broken leg it drags
+		speed = kind.zombie and ZOMBIE.speed or 8, -- walk speed it wants; the Heartbeat sets WalkSpeed from it
 		risingUntil = 0, -- getting up (Anims): it does not move or pose until then
 		trait = trait, -- its character (Personalities)
 		baseMorale = MORALE[trait] or 50, -- how much fight it has in it (Brain: fighting)
@@ -2278,18 +1526,12 @@ function spawnDummy(cf: CFrame, as: string?, forceKind: string?, forceTrait: str
 		target = nil :: Player?, -- the player it is going for
 		nextLook = 0, -- next look round for players (behave)
 		nextSwing = 0, -- next punch at its target
-		wound = nil :: any, -- { part, at, untilTime }: where the hands go
-		lastWound = nil :: any, -- the newest wound, kept after the hands leave it (gunpoint)
-		pressing = false, -- a hand is on the wound: it bleeds slower
-		scaredUntil = 0, -- a gun is on it: hands up
+		scaredUntil = 0, -- a gun is on it: it stands and stares
 		nextReact = 0, -- to what happens around it (alarm)
 		calmAt = 0, -- stops running then
-		nextTwitch = 0, -- writhing / crawling on the ground
+		nextTwitch = 0, -- a zombie crawling on the ground
 		attackerAt = nil :: Vector3?,
-		limpJoints = {}, -- [LIMP key] = os.clock() it is driven again (math.huge = broken arm)
-		legless = false, -- lost part of a leg: cannot stand again
-		limp = false, -- broken leg
-		cause = nil :: string?, -- shown once dead
+		limpJoints = {}, -- [LIMP key] = os.clock() it is driven again (math.huge = a zombie's broken arm)
 		wakeAt = 0,
 		nextWander = os.clock() + math.random() * 4,
 		nextTalk = os.clock() + math.random(10, 30),
@@ -2377,6 +1619,24 @@ local function trimDummies(limit: number?) -- `limit`: a lower cap than MAX_DUMM
 		return a.born < b.born
 	end)
 	living[1].model:Destroy()
+end
+
+-- Knocked out at `diedAt`: gone in a puff of smoke, unless it is back up by now. Not out of someone's
+-- hands, off the crowbar's claw or while time stands still: a moment after.
+function RESPAWN.poof(d, diedAt: number)
+	if d.state ~= "Dead" or d.diedAt ~= diedAt or d.boxer or not d.model.Parent then -- (server/BoxingRing clears its own)
+		return
+	end
+	if d.heldBy or d.ripping or Sandbox.frozen then
+		task.delay(1, RESPAWN.poof, d, diedAt)
+		return
+	end
+	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
+	if torso then
+		fxRemote:FireAllClients("Poof", nil, torso.Position)
+		Sfx.play({ Sfx.ROCKET_JUMP_POP, 1.2, 0.4 }, torso.Position)
+	end
+	d.model:Destroy()
 end
 
 function RESPAWN.run(d, by)
@@ -2493,18 +1753,14 @@ punchRemote.OnServerEvent:Connect(function(player, part)
 end)
 
 -- A gun pointed at a dummy: the client reports who it is aiming at a few times a second. The
--- dummy stops, begs and holds its hands up (updatePose) for as long as the reports keep coming.
+-- dummy stops and turns to look for as long as the reports keep coming.
 local aimRemote = Instance.new("RemoteEvent")
 aimRemote.Name = "Aim"
 aimRemote.Parent = remotes
-local SCARED_LINES = { "Don't shoot!", "Whoa, easy!", "I give up!", "Not me, not me!" }
-local BLEEDING_LINES = { "I'm already bleeding!", "Please, I need a doctor!", "Haven't you done enough?", "It won't stop bleeding!" }
-local DRAW_LINES = { "Drop the weapon!", "Gun! Gun!", "That's it!", "You asked for it!" }
+local SCARED_LINES = { "Say cheese!", "Is that thing on?", "Not the face!", "Ooh, shiny!" }
+local DRAW_LINES = { "Drop the weapon!", "Gun! Gun!", "That's it!", "Draw!" }
 -- what a dummy holds (gear): DummyGear on the clients swaps the model in its hand
 local function setGear(d, gear)
-	if d.crutch or d.slung == "Right" then -- the hand it would hold it in is on a crutch or in a sling
-		gear = nil
-	end
 	if d.gear ~= gear then
 		d.gear = gear
 		d.model:SetAttribute("Gear", gear)
@@ -2543,14 +1799,8 @@ aimRemote.OnServerEvent:Connect(function(player, part)
 			end)
 		end
 	end
-	local wound = d.lastWound
-	local bleeding = d.bleed > 0 and wound and wound.part.Parent == d.model
-	if bleeding then -- hurt comes first: it presses on the wound instead of putting its hands up
-		wound.untilTime = math.max(wound.untilTime, now + 1.5)
-		d.wound = wound
-	end
 	if now >= d.scaredUntil then
-		say(d, pick(bleeding and BLEEDING_LINES or SCARED_LINES))
+		say(d, pick(SCARED_LINES))
 		walkStraight(d, d.model:GetPivot().Position) -- stand still
 		local root = d.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local to = (head.Position - d.model:GetPivot().Position) * Vector3.new(1, 0, 1)
@@ -2977,7 +2227,7 @@ local function flat(root: BasePart, dir: Vector3?): CFrame
 end
 
 -- `kind` says what did it: "fire" chars the skin a little more each time, "blast" (an explosion at
--- `from`) peppers the body with shrapnel and, close in, takes a limb off. Left out = plain force
+-- `from`) batters the body all over. Left out = plain force
 -- (attacks, machines).
 local BLAST_LIMBS = { "LeftLowerArm", "RightLowerArm", "LeftHand", "RightHand", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot", "LeftUpperArm", "RightUpperLeg" }
 local function harm(d, damage: number, kind: string?, from: Vector3?)
@@ -2990,7 +2240,7 @@ local function harm(d, damage: number, kind: string?, from: Vector3?)
 	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
 	if kind == "fire" then
 		d.burn += 1
-		addInjury(d, d.burn >= 5 and "severe burns" or "burns")
+		addInjury(d, d.burn >= 5 and "extra crispy" or "toasted")
 		Progress.sticker(if culprit ~= nil then culprit else (blameOf(d)), "fire")
 		for _, part in d.model:GetChildren() do
 			if part:IsA("BasePart") then
@@ -3008,7 +2258,7 @@ local function harm(d, damage: number, kind: string?, from: Vector3?)
 			d.hp, d.daze = MAX_HP, 0 -- thrown about, burned, crushed: never killed (only the head does that, hit)
 			knockDown(d, 1.5, "Knocked down")
 		elseif d.hp <= 0 then
-			kill(d, kind == "fire" and "Dead: burned" or kind == "blast" and "Dead: blown up" or "Dead")
+			kill(d)
 		else
 			knockDown(d, 4, "Knocked down")
 		end
@@ -3017,27 +2267,14 @@ local function harm(d, damage: number, kind: string?, from: Vector3?)
 		local away = torso.Position - from
 		local dist = away.Magnitude
 		away = dist > 0.1 and away.Unit or UP
-		addInjury(d, "blast injuries")
-		-- caught in a blast is enough: a blast alone seldom kills (a rocket left one alive with two limbs gone)
+		addInjury(d, "blown sky high")
+		-- caught in a blast is enough: a blast alone seldom kills
 		Progress.sticker((blameOf(d)), "boom")
 		for _ = 1, 3 do -- shrapnel
 			local part = (d.model:FindFirstChild(BLAST_LIMBS[math.random(#BLAST_LIMBS)]) or torso) :: BasePart
-			local out = Random.new():NextUnitVector()
-			local mark = woundAt(part, part.Position + out * 2, -out, 0.18, WOUND)
-			if mark then
-				bleed(d, mark, 0.5)
-			end
+			batter(d, part, 3)
 		end
-		for _ = 1, if dist < 4 then 2 elseif dist < 7 then 1 else 0 do -- close up: a limb or two goes
-			local limb = d.model:FindFirstChild(BLAST_LIMBS[math.random(#BLAST_LIMBS)]) :: BasePart?
-			if limb then
-				addInjury(d, PARTS[limb.Name].label .. " blown off")
-				Progress.sticker((blameOf(d)), "limb")
-				sever(d, limb, away)
-				Body.lost(d, limb)
-			end
-		end
-		fxRemote:FireAllClients("Wound", nil, torso, torso.Position, away, dist < 7 and 3 or 2, nil, "blast")
+		fxRemote:FireAllClients("Wound", nil, torso, torso.Position, away, if d.zombie then 0 elseif dist < 7 then 3 else 2, nil, "blast")
 	end
 	-- a word about it, if it can still talk: a blast once, a fire on catching and every third burn after
 	if d.state == "Knocked down" and not d.zombie then
@@ -3666,7 +2903,7 @@ end
 require(script.Specials).init({
 	dummies = dummies, dummyOf = dummyOf, hit = hit, harm = harm, knockDown = knockDown, release = release,
 	setOwner = setOwner, setGroup = setGroup, smash = smash, explode = explode, setGear = setGear, say = say,
-	kill = kill, addInjury = addInjury, sync = syncAttributes, sever = sever, Body = Body,
+	kill = kill, addInjury = addInjury, sync = syncAttributes, Body = Body,
 	Monsters = Monsters, Map = Map, Sfx = Sfx, fx = fxRemote,
 })
 require(script.Serums).init({
@@ -3747,7 +2984,7 @@ weaponRemote.OnServerEvent:Connect(function(player, id, dir, from, aimed, swing)
 		task.delay(0.45, Sfx.play, { Sfx.SHOTGUN_PUMP, 1, 0.7 }, origin)
 	end
 	if weapon.kind == "bandage" then
-		Body.playerBandage(player, origin, dir, weapon.range)
+		Body.playerBandage(origin, dir, weapon.range)
 		return
 	elseif weapon.kind == "cast" then
 		Body.playerCast(origin, dir, weapon.range)
@@ -3851,7 +3088,7 @@ weaponRemote.OnServerEvent:Connect(function(player, id, dir, from, aimed, swing)
 				hit(d, result.Instance, blow, weapon.dmg and weapon.dmg * dmgScale, weapon.push and weapon.push * pushScale, weapon.hurt, target, origin)
 				local zone = PARTS[result.Instance.Name] and PARTS[result.Instance.Name].zone
 				if weapon.torsoKill and d.state ~= "Dead" and (zone == "Chest" or zone == "Stomach") then
-					kill(d, "Dead") -- the sniper: a body shot is as final as a head shot
+					kill(d) -- the sniper: a body shot is as final as a head shot
 				end
 			end
 			if id == "Bat" and d.model.Parent then
@@ -4043,7 +3280,7 @@ local GUN = {
 local DRAWN_AIM = 0.5 -- a cop that drew on someone aiming at it (d.drawn): its hit chance times this
 local TAUNT_LINES = { "Come on then!", "Your turn's coming.", "Is that all you've got?", "I'm next, I'm next!", "Get them!" }
 local DODGE_LINES = { "Too slow!", "Missed me!", "Ha!", "Nope." }
-local BREAK_LINES = { "I'm out!", "Nope, not today!", "This isn't worth it!", "I want my mom!" }
+local BREAK_LINES = { "I'm out!", "Nope, not today!", "This isn't worth it!", "I have a dentist appointment!" }
 local WHIFF_LINES = { "Hold still!", "Where'd you go?", "Get back here!" }
 
 local playerWake = setmetatable({}, { __mode = "k" }) -- [character] = token of its latest knock-down
@@ -4374,7 +3611,7 @@ end
 function tryDodge(d, player: Player): boolean
 	local b = d.brain
 	local now = os.clock()
-	if not b or d.target ~= player or d.state ~= "Awake" or d.limp or d.zombie or d.model:GetAttribute("Ragdolled")
+	if not b or d.target ~= player or d.state ~= "Awake" or d.zombie or d.model:GetAttribute("Ragdolled")
 		or now < b.nextDodge or now < b.busyUntil or now < d.risingUntil then
 		return false
 	end
@@ -4484,15 +3721,7 @@ local function fight(d, root: BasePart, now: number)
 		b.lastPos, b.movedAt = root.Position, now
 	end
 	if dist < ((d.gear == "Bat" or d.gear == "Baton") and 7 or 5.5) and math.abs(other.Position.Y - root.Position.Y) < 4 and now >= b.swingAt then
-		-- only what it still has to hit with (Body.usable): no jab without a left arm, no kick on one leg
-		local move = Body.usable(d, table.remove(b.queue, 1) or pickMove(d, b))
-		if not move then
-			stopFighting(d)
-			say(d, pick(GIVE_UP_LINES))
-			flee(d, other.Position, 28)
-			return
-		end
-		strike(d, b, move, target, now)
+		strike(d, b, table.remove(b.queue, 1) or pickMove(d, b), target, now)
 	end
 end
 
@@ -4647,26 +3876,18 @@ function ZOMBIE.crawl(d, torso: BasePart, now: number)
 	end
 end
 
--- Body: what losing a limb does to a dummy, and how it carries on without it ------------------------
-Body.BEG = { "Please, no more!", "I have a family!", "Stay back! Stay back!", "Okay, you win! You win!", "Not again, please!" }
-Body.HURT = { "Somebody... help...", "I can't feel my legs.", "Where's my arm?", "So cold...", "Is anyone there?" }
-Body.HELP = { "Hold on, I've got you!", "Don't move, I'm coming!", "Stay with me!" }
-Body.THANKS = { "Thank you...", "I owe you one.", "You saved me." }
-Body.HELP_TIME = 4 -- s it holds someone's wounds before the bleeding stops
-Body.BANDAGE_TIME = 6 -- s a Medic takes to dress a stump
+-- Body: medics, casts, the player's medical items ------------------------------------------------
+Body.GRABBED = { "Is this a hug?", "I'm not a snack!", "Nice view from up here!", "Do you floss?" } -- by a boss
+Body.THANKS = { "Good as new!", "I owe you one.", "Wow, thanks!" }
 Body.CAST_TIME = 8 -- s a Medic takes to set a broken arm or leg in plaster
-Body.MEDIC_RANGE = 120 -- studs a Medic looks for the hurt (anyone else: 50)
-Body.MEDIC_LINES = { "Medic! Coming through!", "Hang on, I'm a medic!", "Keep pressure on it, I'm coming!" }
--- The player's Bandage (shared/Weapons): the undressed stump nearest the crosshair's line, within the
--- item's reach and BANDAGE_AIM studs of the line (client MedicAim lights up the same one), is
--- dressed and stops bleeding; the rest of the body's wounds bleed on.
-Body.BANDAGE_AIM = 1.4
+Body.MEDIC_RANGE = 120 -- studs a Medic looks for broken bones
+Body.MEDIC_LINES = { "Medic! Coming through!", "Who ordered a cast?", "I brought the plaster!" }
 -- The player's syringes (shared/Weapons): the dummy the crosshair is on, within the item's reach, gets the jab.
--- DeathSyringe: poison; it staggers, then drops dead POISON_TIME later (the kill is the player's, as a
--- blow's would be). HealSyringe: a full heal (revive: wounds, bones, blood), the dead brought back too,
--- and it cures a poisoning still working.
+-- DeathSyringe: it staggers, then it is a KO POISON_TIME later (the kill is the player's, as a
+-- blow's would be). HealSyringe: a full heal (revive), the knocked-out brought back too,
+-- and it undoes a KO syringe still working.
 Body.POISON_TIME = 1.6
-Body.POISONED = { "Ugh... what was in that?!", "I don't feel so good...", "My... my heart..." }
+Body.POISONED = { "Ooh, what was in that?!", "Suddenly very sleepy...", "Is it bedtime?" }
 function Body.playerSyringe(player: Player, id: string, origin: Vector3, dir: Vector3, range: number)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -4692,178 +3913,38 @@ function Body.playerSyringe(player: Player, id: string, origin: Vector3, dir: Ve
 		d.poisonedAt = at
 		d.blame, d.blameAt, d.blameWeapon = player, at, id
 		say(d, pick(Body.POISONED), "shout")
-		Sfx.play(Sfx.POISON_CHOKE, hit.Position)
 		knockDown(d, Body.POISON_TIME + 1, "Knocked down")
 		task.delay(Body.POISON_TIME, function()
 			if d.poisonedAt == at and d.model.Parent and d.state ~= "Dead" then
 				d.poisonedAt, d.hp = nil, 0
-				kill(d, "Poison")
+				kill(d)
 			end
 		end)
 	end
 end
-function Body.playerBandage(player: Player, origin: Vector3, dir: Vector3, range: number)
-	local best, bestOff, owner = nil, Body.BANDAGE_AIM, nil
-	for model, d in dummies do
-		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
-		if not torso or (torso.Position - origin).Magnitude > range + 6 then
-			continue
-		end
-		for _, cap in model:GetDescendants() do
-			if cap.Name == "Stump" and cap:IsA("BasePart") and not cap:GetAttribute("Bandaged") then
-				local to = cap.Position - origin
-				local along = to:Dot(dir)
-				local off = (to - dir * along).Magnitude
-				if along > 0 and along <= range and off < bestOff then
-					best, bestOff, owner = cap, off, d
-				end
-			end
-		end
-	end
-	if not best or not Body.dress(best) then
+-- The player's Bandage (shared/Weapons): the purple body part the crosshair is on (within the item's reach;
+-- client MedicAim lights up the same one) is patched up: its own colour again, and a little HP back.
+Body.BANDAGE_HEAL = 25
+function Body.playerBandage(origin: Vector3, dir: Vector3, range: number)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { dummyFolder }
+	local hit = workspace:Raycast(origin, dir * range, params)
+	local part = hit and hit.Instance :: BasePart?
+	local d = part and part.Parent and dummies[part.Parent]
+	local p = d and d.parts[part.Name]
+	if not p or (p.purple or 0) <= 0 then
 		return
 	end
-	CollectionService:RemoveTag(best, "Bleeder")
-	owner.bleed = math.max(owner.bleed - 1.6, 0) -- what the stump bled (sever)
-	local still = false
-	for _, part in owner.model:GetDescendants() do
-		still = still or CollectionService:HasTag(part, "Bleeder")
-	end
-	if not still then
-		owner.bleed = 0
-	end
-	if owner.state ~= "Dead" and owner.state ~= "Out cold" then
-		say(owner, pick(Body.THANKS))
-	end
-	syncAttributes(owner)
-end
-
--- An arm it can still hit with: there, hand and all, and not broken.
-function Body.armOk(d, side: string): boolean
-	if Body.gone(d, side, "Arm") or d.lost[side .. "Hand"] then
-		return false
-	end
-	for _, name in { "UpperArm", "LowerArm" } do
-		local p = d.parts[side .. name]
-		if p and p.broken then
-			return false
+	p.purple = 0
+	paint(d, part)
+	if d.state ~= "Dead" then
+		d.hp = math.min(MAX_HP, d.hp + Body.BANDAGE_HEAL)
+		if d.state ~= "Out cold" then
+			say(d, pick(Body.THANKS))
 		end
 	end
-	return true
-end
-
--- The blow it means to throw, or the next best one it still can (a jab is the left hand, a
--- haymaker or a swing of its weapon the right, a kick takes two good legs); nil: nothing left.
-function Body.usable(d, name: string): string?
-	if d.crutch then -- both hands on its crutches
-		return nil
-	end
-	local can = {
-		jab = Body.armOk(d, "Left"),
-		haymaker = Body.armOk(d, "Right"),
-		bat = Body.armOk(d, "Right"),
-		baton = Body.armOk(d, "Right"),
-		kick = Body.mobility(d) == "walk",
-	}
-	if can[name] then
-		return name
-	end
-	for _, other in { "jab", "haymaker", "kick" } do
-		if can[other] then
-			return other
-		end
-	end
-	return nil
-end
-
--- A piece came off (hit, a blast): the shock of it, the weapon it can no longer hold, and no more
--- fighting if it cannot stand or has no arm left to hit with.
-function Body.lost(d, part: BasePart)
-	local info = PARTS[part.Name]
-	if not info or d.state == "Dead" or d.zombie then
-		return
-	end
-	if info.limb == "arm" and info.side == "right" and d.gear then
-		setGear(d, nil) -- the hand it held its weapon in is gone
-	end
-	if part.Name:match("Foot$") then
-		d.limpSide = d.limpSide or info.side -- it walks on the stump
-	end
-	d.morale -= if d.trait == "Tough" or d.trait == "Berserk" then 15 else 45
-	d.daze += 25
-	local how = Body.mobility(d)
-	if d.target and (how == "hop" or how == "crawl" or how == "down" or Body.usable(d, "jab") == nil) then
-		stopFighting(d)
-	end
-	if d.helping then
-		Body.stopHelping(d)
-	end
-end
-
--- Comes round on the ground with no leg to stand on but an arm to pull with: it lies flat and
--- crawls from now on (Anims.crawl), facing where its head was.
-function Body.startCrawl(d, now: number)
-	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-	local headward = torso and torso.CFrame.UpVector * XZ or Vector3.zero
-	dropPose(d)
-	Ragdoll.set(d.model, false)
-	-- re-joined, the body is a new assembly that the nearest player's client takes on its own, and
-	-- only the owner can stand a humanoid up: the server takes it back, then stands it up
-	setOwner(d.model, nil)
-	d.humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-	local root = d.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root and headward.Magnitude > 0.3 then
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + headward)
-	end
-	d.crawling = true
-	setState(d, "Awake")
-	d.speed = pace(d)
-	d.nextWander = now + 4
-	playTrack(d, Anims.crawl):Play(0)
-	for key in d.limpJoints do -- a broken arm stays limp: it pulls with the other
-		Ragdoll.joints(d.model, LIMP[key], true)
-	end
-	if math.random() < 0.7 then
-		say(d, pick(Body.HURT))
-	end
-end
-
--- The clip for how it gets about now (Body.mobility), played as fast as it really goes: the
--- limp, the hop on the leg it has left or the crawl. Hopping along it now and then goes over.
-function Body.gait(d, rising: boolean, dt: number)
-	local how = Body.mobility(d)
-	local root = d.model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local speed = root and (root.AssemblyLinearVelocity * XZ).Magnitude or 0
-	local moving = not rising and speed > 0.25
-	local function drive(animation: Animation?, on: boolean, full: number)
-		if not animation then
-			return
-		end
-		local track = playTrack(d, animation)
-		if on then
-			if not track.IsPlaying then
-				track:Play(0.18)
-			end
-			track:AdjustSpeed(if moving then math.clamp(speed / full, 0.3, 2) else 0)
-		elseif track.IsPlaying then
-			track:Stop(0.2)
-		end
-	end
-	for side, animation in Anims.limp do
-		drive(animation, how == "limp" and d.limpSide == side and not d.crawling and not d.crutch, 3.5)
-	end
-	for side, animation in Anims.crutch do -- the leg in a cast held stiff off the ground, swung through on the crutches
-		drive(animation, how == "limp" and d.crutch == side and not d.crawling, Body.CRUTCH_SPEED)
-	end
-	local stand = if Body.gone(d, "Left", "Leg") then "right" else "left"
-	for side, animation in Anims.hop do
-		drive(animation, how == "hop" and side == stand and not d.crawling, Body.HOP_SPEED)
-	end
-	drive(Anims.crawl, d.crawling == true, Body.CRAWL_SPEED)
-	if how == "hop" and moving and math.random() < Body.HOP_FALL * dt then
-		say(d, pick(LEG_LINES))
-		knockDown(d, 1.2, "Knocked down")
-	end
+	syncAttributes(d)
 end
 
 function Body.stopHelping(d)
@@ -4877,16 +3958,12 @@ function Body.stopHelping(d)
 	end
 end
 
--- Kneels by `d.helping` and holds its wounds: after HELP_TIME the bleeding stops.
+-- A Medic kneels by `d.helping`: after CAST_TIME its broken limbs are in plaster.
 function Body.help(d, root: BasePart, now: number): boolean
 	local other = d.helping
 	local torso = other.model:FindFirstChild("UpperTorso") :: BasePart?
-	local casts = if Body.isMedic(d) and dummies[other.model] then Body.needsCast(other) else {} -- (only a Medic sets bones)
-	if not dummies[other.model] or other.state == "Dead" or (other.bleed <= 0 and #casts == 0) or not torso or other.heldBy
-		or (next(other.lost) and not Body.isMedic(d)) then -- a limb gone since: that wants a Medic
-		if other.state == "Dead" then
-			say(d, "No, no, no...")
-		end
+	local casts = if dummies[other.model] then Body.needsCast(other) else {}
+	if not dummies[other.model] or other.state == "Dead" or #casts == 0 or not torso or other.heldBy then
 		Body.stopHelping(d)
 		return false
 	end
@@ -4906,11 +3983,7 @@ function Body.help(d, root: BasePart, now: number): boolean
 		if Anims.dig then
 			playTrack(d, Anims.dig):Play(0.3)
 		end
-	elseif now - d.helpSince >= math.max(if next(other.lost) then Body.BANDAGE_TIME else Body.HELP_TIME, if #casts > 0 then Body.CAST_TIME else 0) then
-		stopBleeding(other)
-		if next(other.lost) then
-			Body.bandage(other) -- (only a Medic gets this far with a stump: cope, above)
-		end
+	elseif now - d.helpSince >= Body.CAST_TIME then
 		for _, limb in casts do
 			Body.cast(other, limb[1], limb[2])
 		end
@@ -4918,76 +3991,34 @@ function Body.help(d, root: BasePart, now: number): boolean
 		if other.state ~= "Out cold" then
 			say(other, pick(Body.THANKS))
 		end
-		say(d, if #casts > 0 then "There, all set. Six weeks in that cast!" elseif next(other.lost) then "All wrapped up. Keep it still." else "There. You'll make it.")
+		say(d, "There, all set. Six weeks in that cast!")
 		Body.stopHelping(d)
 	end
 	return true
 end
 
--- Before anything else it would do (behave): a dummy that cannot stand, or has no arm left, does
--- not fight on; it begs a player who comes near and gets away from them as best it can, and lies
--- moaning otherwise. A whole, calm one may go and tend a badly hurt one that is bleeding (a Calm
--- one always, the brave ones too). True: it is busy with that.
+-- Before anything else it would do (behave): a Medic goes and puts a broken bone in plaster.
+-- True: it is busy with that.
 function Body.cope(d, root: BasePart, now: number): boolean
-	local how = Body.mobility(d)
-	if how == "hop" or how == "crawl" or how == "down" or Body.usable(d, "jab") == nil then
-		if d.target then
-			stopFighting(d)
-		end
-		if d.helping then
-			Body.stopHelping(d)
-		end
-		if now < (d.nextCope or 0) then
-			return true
-		end
-		d.nextCope = now + 0.5
-		local _, other = nearestPlayer(d, root)
-		local near = other and (other.Position - root.Position) * XZ
-		if near and near.Magnitude < 16 then
-			if now >= (d.nextBeg or 0) then
-				d.nextBeg = now + 4 + math.random() * 3
-				say(d, pick(Body.BEG), "shout")
-			end
-			d.speed = pace(d) * 1.4
-			walkTo(d, root.Position - (if near.Magnitude > 0.1 then near.Unit else root.CFrame.LookVector) * 12)
-			d.nextWander = now + 6
-			return true
-		end
-		if now >= (d.nextMoan or 0) then
-			d.nextMoan = now + 10 + math.random() * 10
-			say(d, pick(Body.HURT), "think")
-		end
-		d.speed = pace(d)
-		d.nextWander = math.max(d.nextWander, now + 12) -- like this it does not wander about
-		return true
-	end
 	if d.helping then
 		return Body.help(d, root, now)
 	end
-	if d.target or d.calmAt > 0 or d.team or now < (d.nextHelpLook or 0)
-		or not (d.trait == "Calm" or d.brave) then
+	if not Body.isMedic(d) or d.target or d.calmAt > 0 or d.team or now < (d.nextHelpLook or 0) then
 		return false
 	end
 	d.nextHelpLook = now + 1.5
-	local medic = Body.isMedic(d)
-	local best, bestDist = nil, if medic then Body.MEDIC_RANGE else 50
+	local best, bestDist = nil, Body.MEDIC_RANGE
 	for _, other in dummies do
 		local torso = other.model:FindFirstChild("UpperTorso") :: BasePart?
 		local dist = torso and (torso.Position - root.Position).Magnitude or math.huge
-		local cut = next(other.lost) ~= nil -- a limb gone: a Medic's job, and the first one it takes
-		if medic and cut then
-			dist -= 60
-		end
-		local casts = medic and other ~= d and dist < bestDist and #Body.needsCast(other) > 0 -- a broken bone: a Medic's too
-		if other ~= d and dist < bestDist and (medic or not cut) and other.state ~= "Dead" and not other.zombie and not other.helpedBy
-			and not other.heldBy and (other.bleed > 0 or casts)
-			and (cut or casts or other.crawling or other.state ~= "Awake" or other.blood < BLOOD_DROWSY or Body.mobility(other) ~= "walk") then
+		if other ~= d and dist < bestDist and other.state ~= "Dead" and not other.zombie and not other.helpedBy
+			and not other.heldBy and #Body.needsCast(other) > 0 then
 			best, bestDist = other, dist
 		end
 	end
 	if best then
 		d.helping, best.helpedBy = best, d
-		say(d, pick(if medic then Body.MEDIC_LINES else Body.HELP), "shout")
+		say(d, pick(Body.MEDIC_LINES), "shout")
 		d.speed = pace(d) * 1.5
 		return true
 	end
@@ -5002,7 +4033,7 @@ local function behave(d, now: number): boolean
 	if d.zombie then
 		return ZOMBIE.fight(d, root, now)
 	end
-	if Body.cope(d, root, now) then -- crippled, or tending someone (Body)
+	if Body.cope(d, root, now) then -- a Medic tending someone (Body)
 		return true
 	end
 	if d.target then
@@ -5089,7 +4120,7 @@ function landImpact(d, part: BasePart, dir: Vector3, lost: number, skip: Player?
 	-- pays off: a wall is where the kicker saw it strike something standing (`at`), or anything it hit
 	-- going more sideways than down (a landing comes from above)
 	if d.state ~= "Dead" and d.model:GetAttribute("TutorialFor") and (at ~= nil or dir.Y > -0.6) then
-		kill(d, "Dead")
+		kill(d)
 		syncAttributes(d)
 	end
 end
@@ -5103,7 +4134,7 @@ local function impacts(d, dt: number)
 end
 
 -- Held by the chest (F) and ground into the floor on a sprint: it scrapes along the ground. Dust and a grind where it
--- rubs, and the skin there goes raw (a bruise that builds up, "road rash") - no HP, no broken bones.
+-- rubs, and the skin there turns purple ("road rash") - no HP, no broken bones.
 local SCRAPE_SPEED = 6 -- studs/s the body has to be going
 local SCRAPE_EVERY = 0.2
 -- raked (the holder looks down with the mouse held): it ploughs from a slower walk, more often, and
@@ -5161,13 +4192,7 @@ local function scrape(d, now: number)
 	for _, name in { "UpperTorso", "Head" } do
 		local part = d.model:FindFirstChild(name) :: BasePart?
 		if part then
-			local p = d.parts[name]
-			if not p then
-				p = { trauma = 0, broken = false }
-				d.parts[name] = p
-			end
-			p.rash = (p.rash or 0) + (d.raking and 0.08 or 0.06)
-			paint(d, part)
+			batter(d, part, d.raking and 0.08 or 0.06)
 		end
 	end
 	addInjury(d, "road rash")
@@ -5203,23 +4228,8 @@ RunService.Heartbeat:Connect(function(dt)
 		if d.dragging and d.heldBy then
 			scrape(d, now)
 		end
-		if d.bleed > 0 then
-			-- a hand pressed on the wound halves the loss
-			d.blood = math.max(0, d.blood - d.bleed * (d.pressing and 0.5 or 1) * dt)
-			if d.blood <= 0 then
-				stopBleeding(d) -- nothing left to drip
-				d.deadSynced = false -- the HUD still has to show the empty gauge
-			end
-			if d.state ~= "Dead" and not d.zombie then -- a zombie runs dry and keeps coming
-				if d.blood < BLOOD_DEAD then
-					kill(d, "Dead: bled out")
-				elseif d.blood < BLOOD_OUT and d.state ~= "Out cold" then
-					knockDown(d, 6, "Out cold")
-				end
-			end
-		end
-		-- a dead body that has stopped bleeding has nothing new to show; hit() and harm() sync it
-		if sync and (d.state ~= "Dead" or d.bleed > 0 or not d.deadSynced) then
+		-- a dead body has nothing new to show; hit() and harm() sync it
+		if sync and (d.state ~= "Dead" or not d.deadSynced) then
 			d.deadSynced = d.state == "Dead"
 			syncAttributes(d)
 			express(d)
@@ -5250,12 +4260,6 @@ RunService.Heartbeat:Connect(function(dt)
 			if down and d.state == "Out cold" and not d.heldBy and now >= d.wakeAt then
 				setState(d, "Knocked down") -- comes round, but stays down
 			end
-			-- no leg to stand on but an arm to pull with: it comes round and crawls (Body)
-			if down and not d.zombie and d.state == "Knocked down" and not d.heldBy and not d.looseOwner
-				and now >= d.wakeAt and Body.mobility(d) == "crawl" then
-				Body.startCrawl(d, now)
-				continue
-			end
 			if not down and not d.heldBy and d.state ~= "Dead" and now >= d.wakeAt then
 				-- it gets up the way it lies: face down it pushes up and ends facing where its head
 				-- was, on its back it sits up and ends facing its feet
@@ -5263,7 +4267,7 @@ RunService.Heartbeat:Connect(function(dt)
 				local faceUp = torso ~= nil and torso.CFrame.LookVector.Y > 0
 				local headward = torso and torso.CFrame.UpVector * Vector3.new(1, 0, 1) or Vector3.zero
 				Ragdoll.set(d.model, false)
-				setOwner(d.model, nil) -- re-joined it is a new assembly a nearby client would take (Body.startCrawl)
+				setOwner(d.model, nil) -- re-joined it is a new assembly a nearby client would take , and only the owner can stand it up
 				d.humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 				local root = d.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root and headward.Magnitude > 0.3 then
@@ -5279,44 +4283,30 @@ RunService.Heartbeat:Connect(function(dt)
 				setState(d, "Awake")
 				d.speed = pace(d)
 				d.nextWander = now + rise + 2
-				for key in d.limpJoints do -- standing up drives every joint again: broken arms stay limp
+				for key in d.limpJoints do -- standing up drives every joint again: the ones still limp stay so
 					Ragdoll.joints(d.model, LIMP[key], true)
 				end
-				-- back on its feet: a word about it, and away from whoever did it. On a broken leg it
-				-- may stand for a moment before the leg gives and it goes down again.
-				local gives = hurt >= 1 and math.random() < 0.6
-				if not gives and math.random() < 0.6 then
-					say(d, (d.limpJoints.left or d.limpJoints.right) and "I can't feel my arm." or pick(WAKE_LINES))
+				-- back on its feet: a word about it, and away from whoever did it
+				if math.random() < 0.6 then
+					say(d, pick(WAKE_LINES))
 				end
-				task.delay((rise + (gives and 0.2 + math.random() * 0.5 or 0)) / Sandbox.time.scale, function()
-					if not d.model.Parent or d.state ~= "Awake" or d.model:GetAttribute("Ragdolled") then
-						return
-					end
-					if gives then
-						say(d, pick(LEG_LINES))
-						knockDown(d, 1, "Knocked down")
-					elseif not d.target and d.attackerAt and root and (root.Position - d.attackerAt).Magnitude < 40 then
+				task.delay(rise / Sandbox.time.scale, function()
+					if d.model.Parent and d.state == "Awake" and not d.model:GetAttribute("Ragdolled")
+						and not d.target and d.attackerAt and root and (root.Position - d.attackerAt).Magnitude < 40 then
 						flee(d, d.attackerAt, 18)
 					end
 				end)
-			elseif d.state == "Knocked down" and not d.heldBy and now >= d.nextTwitch then
-				-- awake on the ground: in pain it writhes, without a leg it drags itself away
+			elseif down and d.state == "Knocked down" and not d.heldBy and now >= d.nextTwitch then
+				-- a zombie with no leg to stand on drags itself at its prey
 				d.nextTwitch = now + 0.25 + math.random() * 0.3
 				local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-				if torso and (down or d.daze >= 30) then
+				if torso then
 					local names = { "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg", "Head" }
 					local limb = d.model:FindFirstChild(names[math.random(#names)]) :: BasePart?
 					if limb then
 						limb:ApplyImpulse(Random.new():NextUnitVector() * limb.AssemblyMass * 22)
 					end
-					if down and d.zombie then
-						ZOMBIE.crawl(d, torso, now)
-					elseif down then
-						local away = (torso.Position - (d.attackerAt or torso.Position + torso.CFrame.UpVector)) * Vector3.new(1, 0, 1)
-						if away.Magnitude > 0.1 then
-							torso:ApplyImpulse((away.Unit + Vector3.yAxis * 0.25) * torso.AssemblyMass * 11)
-						end
-					end
+					ZOMBIE.crawl(d, torso, now)
 				end
 			end
 			continue
@@ -5325,17 +4315,12 @@ RunService.Heartbeat:Connect(function(dt)
 			continue
 		end
 		local rising = now < d.risingUntil
-		if not rising and not d.crawling then -- crawling, the arms pull: no hand to a wound
+		if not rising then
 			updatePose(d)
 		end
 		if d.calmAt > 0 and now >= d.calmAt then -- done running (flee)
 			d.calmAt = 0
 			d.speed = pace(d)
-		end
-		-- how it gets about on what it has left: the limp, the hop or the crawl, each clip's cadence
-		-- matched to how fast it really goes (Body.gait)
-		if not d.zombie then
-			Body.gait(d, rising, dt)
 		end
 		d.humanoid.WalkSpeed = if rising then 0 else d.speed * Sandbox.time.scale
 		for key, untilTime in d.limpJoints do
@@ -5357,7 +4342,7 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		if now >= d.nextTalk then
 			d.nextTalk = now + math.random(20, 45)
-			say(d, pick(if d.crawling or next(d.lost) or d.bleed > 0 then Body.HURT else IDLE_LINES), "think") -- hurt: no small talk
+			say(d, pick(IDLE_LINES), "think")
 		end
 	end
 end)
@@ -5440,14 +4425,14 @@ Monsters.start(remotes, {
 		end
 		release(d, Vector3.zero)
 		knockDown(d, 30, "Out cold")
-		say(d, pick(Body.BEG), "shout")
+		say(d, pick(Body.GRABBED), "shout")
 		return true
 	end,
 	held = function(model): boolean
 		local d = dummies[model]
 		return d ~= nil and d.heldBy ~= nil
 	end,
-	bite = function(model, from: Vector3) -- a crunch on a limb; now and then it comes off, swallowed
+	bite = function(model, from: Vector3) -- a crunch on a limb
 		local d = dummies[model]
 		if not d then
 			return
@@ -5464,18 +4449,13 @@ Monsters.start(remotes, {
 		end
 		local dir = part.Position - from
 		dir = dir.Magnitude > 0.1 and dir.Unit or UP
-		Sfx.play(Sfx.ARM_RIP, part.Position)
+		Sfx.play(Sfx.PUNCH, part.Position)
 		hit(d, part, dir, 6, 0, "blunt", part.Position)
-		if PARTS[part.Name].limb and math.random() < 0.4 and part.Parent == model then
-			addInjury(d, PARTS[part.Name].label .. " bitten off")
-			sever(d, part, dir):Destroy()
-			Body.lost(d, part)
-		end
 	end,
-	eat = function(model) -- swallowed whole: dead and gone (RESPAWN runs first, it needs the body)
+	eat = function(model) -- swallowed whole: gone (RESPAWN runs first, it needs the body)
 		local d = dummies[model]
 		if d then
-			kill(d, "Dead: eaten")
+			kill(d)
 			task.defer(model.Destroy, model)
 		end
 	end,
@@ -5555,7 +4535,7 @@ require(script.Admin).start(remotes, {
 	spawn = spawnDummy,
 	revive = revive,
 	kill = function(d)
-		kill(d, "Dead")
+		kill(d)
 		syncAttributes(d)
 	end,
 	trim = trimDummies,

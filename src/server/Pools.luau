@@ -54,7 +54,7 @@ type Visit = { seen: number, nextTick: number, melt: number, going: boolean }
 local function dissolve(d, kind: string, visit: Visit)
 	visit.going = true
 	if d.state ~= "Dead" then
-		K.kill(d, "Dead: dissolved")
+		K.kill(d)
 	end
 	if d.heldBy then
 		K.release(d, Vector3.zero)
@@ -70,15 +70,12 @@ end
 
 local DUMMY = {} -- [kind] = fn(d, visit) -> seconds to the next tick
 function DUMMY.Acid(d, visit: Visit): number
-	K.addInjury(d, "acid burns")
+	K.addInjury(d, "all slimy")
 	for _, part in bodyParts(d.model) do
 		part.Color = part.Color:Lerp(GREEN, 0.16)
 	end
 	if d.state ~= "Dead" then
 		K.harm(d, ACID_DAMAGE, "acid")
-		if d.state == "Dead" then
-			d.cause = "Dead: dissolved"
-		end
 	end
 	if d.state == "Dead" or d.zombie then
 		visit.melt += 1
@@ -105,11 +102,8 @@ function DUMMY.Electric(d): number
 		K.release(d, Vector3.zero)
 	end
 	if d.state ~= "Dead" then
-		K.addInjury(d, "electric shock")
+		K.addInjury(d, "frizzled hair")
 		K.harm(d, SHOCK_DAMAGE, "shock")
-		if d.state == "Dead" then
-			d.cause = "Dead: electrocuted"
-		end
 	end
 	if d.state ~= "Dead" then
 		K.knockDown(d, 2.5, "Knocked down")

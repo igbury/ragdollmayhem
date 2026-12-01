@@ -1,7 +1,7 @@
 -- The medical items in hand (shared/Weapons), showing what a click would treat; the click itself is the
 -- ordinary weapon use and the server picks the same thing by the same rule:
---  * Bandage (server Body.playerBandage): the stump of a torn-off limb that the line from the head toward
---    what the crosshair is on passes closest to, at most AIM studs off it and the item's range out.
+--  * Bandage (server Body.playerBandage): the purple body part the crosshair is on ("Skin"),
+--    within range.
 --  * Cast (server Body.playerCast): the arm or leg the crosshair is on, within range, when a bone in it is
 --    broken ("Broken" on a part) and it is not in a cast yet ("Cast"): its upper part, lower part and
 --    hand / foot all light up.
@@ -16,7 +16,6 @@ local Weapons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("W
 
 local MedicAim = {}
 
-local AIM = 1.4 -- studs off the line (server Body.BANDAGE_AIM)
 local RANGE = {}
 for _, w in Weapons do
 	if w.kind == "bandage" or w.kind == "cast" or w.kind == "balloon" then
@@ -48,26 +47,9 @@ function MedicAim.start(dummyFolder: Instance)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 
-	-- the stump nearest the line, or nil
-	local function stumpOn(head: BasePart, dir: Vector3, range: number): BasePart?
-		local best, bestOff = nil, AIM
-		for _, model in dummyFolder:GetChildren() do
-			local torso = model:FindFirstChild("UpperTorso") :: BasePart?
-			if not torso or (torso.Position - head.Position).Magnitude > range + 6 then
-				continue
-			end
-			for _, cap in model:GetDescendants() do
-				if cap.Name == "Stump" and cap:IsA("BasePart") and not cap:GetAttribute("Bandaged") then
-					local to = cap.Position - head.Position
-					local along = to:Dot(dir)
-					local off = (to - dir * along).Magnitude
-					if along > 0 and along <= range and off < bestOff then
-						best, bestOff = cap, off
-					end
-				end
-			end
-		end
-		return best
+	-- the purple body part the crosshair is on, or nil
+	local function purple(hit: Instance): BasePart?
+		return if hit:IsA("BasePart") and hit.Parent and hit.Parent.Parent == dummyFolder and hit:GetAttribute("Skin") then hit else nil
 	end
 	-- the parts of the broken, uncast limb `hit` belongs to, or nil
 	local function limbOf(hit: Instance): { BasePart }?
@@ -123,14 +105,10 @@ function MedicAim.start(dummyFolder: Instance)
 			local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
 			params.FilterDescendantsInstances = { char, camera }
 			local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
-			local dir = ((if hit then hit.Position else ray.Origin + ray.Direction * 300) - head.Position).Unit
-			if dir:Dot(ray.Direction) < 0.5 then
-				dir = (ray.Origin + ray.Direction * 300 - head.Position).Unit
-			end
 			if item == "Bandage" then
-				local cap = stumpOn(head, dir, range)
-				show = if cap then { cap } else {}
-				label.Text = "CLICK TO BANDAGE"
+				local part = hit and (hit.Position - head.Position).Magnitude <= range and purple(hit.Instance)
+				show = if part then { part } else {}
+				label.Text = "CLICK TO PATCH UP"
 			elseif item == "Balloon" then
 				local part = hit and (hit.Position - head.Position).Magnitude <= range and partOf(hit.Instance)
 				show = if part then { part } else {}

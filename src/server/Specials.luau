@@ -31,8 +31,8 @@
 --  * Burning (alight): any fire (flamethrower, molotov, burning floor) sets a dummy alight: flames on
 --    its body (client Fx, the "Burning" attribute), burns on for BURN s and catches the ones close by.
 --    The BURNING DUMMIES setting (shared/Settings, the host's) turns it off.
---  * Boilgun: its water boils the blood in the body (boilBlood): the blood gauge drains, steam and
---    bubbles come off it, and boiled dry it dies.
+--  * Boilgun: its water has them steaming (steamUp): they slow down, steam and bubbles come off,
+--    and steamed dry it is a KO
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -62,13 +62,12 @@ local BURN_TICK, BURN_DAMAGE = 0.5, 2.5
 local SPREAD_REACH, SPREAD_CHANCE = 4.5, 0.3 -- a burning body catches a neighbour this close, per tick
 local BURNT_OUT = 20 -- s after it burned that a neighbour cannot set it alight again (else a crowd keeps itself burning)
 local BOIL_TICKS, BOIL_TICK = 10, 0.3 -- one blast boils for 3 s
-local BOIL_BLOOD = 8 -- blood (of 100) boiled off per tick: one blast leaves it pale, two boil it dry
-local BOIL_DEAD = 10 -- blood left at which it dies of it
--- The crowbar's limb rip: a hit on an arm or a leg has a RIP_CHANCE of hooking the claw into the top of
--- that limb, tugging RIP_TUG s against the body, tearing it off and carrying it on the claw RIP_HANG s
--- before it drops. A hit on the torso or the head hooks the limb nearest the blow.
+local BOIL_LOSS = 8 -- of d.blood (100) that steams off per tick: one blast leaves it drowsy, two are a KO
+local BOIL_DEAD = 10 -- what is left of it at a KO
+-- The crowbar's hook: a hit has a RIP_CHANCE of hooking the claw into the nearest limb's sleeve, tugging
+-- at the body for RIP_TUG s and then flinging the whole of it away, RIP_FLING studs/s.
 local RIP_CHANCE = 0.8
-local RIP_TUG, RIP_HANG = 3, 1.4
+local RIP_TUG, RIP_FLING = 3, 55
 -- where the claw is, from the right hand: the grip attachment (init.client DEFAULT_GRIP when there is
 -- none), HOLD.Crowbar.grip, then the claw's tip in the crowbar mesh (assets/weapons/comic_weapons.py)
 local DEFAULT_GRIP = CFrame.new(0, -0.15, 0) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -178,10 +177,9 @@ function Specials.alight(d)
 	end)
 end
 
--- The boilgun's water boils the blood in the body: BOIL_BLOOD of it goes every tick for BOIL_TICKS
--- (another blast adds more), steam and bubbles come off (client "Boil"), and once it is down to
--- BOIL_DEAD the dummy dies of it. A zombie has no blood to lose.
-local function boilBlood(d, origin: Vector3)
+-- The boilgun's water has them steaming: BOIL_LOSS goes every tick for BOIL_TICKS (another blast adds
+-- more), bubbles come off (client "Boil"), and at BOIL_DEAD it is a KO. A zombie does not mind.
+local function steamUp(d, origin: Vector3)
 	if d.zombie then
 		return
 	end
@@ -190,19 +188,19 @@ local function boilBlood(d, origin: Vector3)
 		return
 	end
 	d.boiling = BOIL_TICKS
-	K.addInjury(d, "boiling blood")
+	K.addInjury(d, "boiling mad")
 	local torso = d.model:FindFirstChild("UpperTorso")
 	local sizzle = torso and K.Sfx.BOIL_SIZZLE and K.Sfx.loop(torso, K.Sfx.BOIL_SIZZLE, 0.6, 100)
 	task.spawn(function()
 		while d.boiling and d.boiling > 0 and d.model.Parent do
 			d.boiling -= 1
-			d.blood = math.max(0, d.blood - BOIL_BLOOD)
+			d.blood = math.max(0, d.blood - BOIL_LOSS)
 			K.fx:FireAllClients("Boil", nil, d.model)
 			if d.state ~= "Dead" then
 				if d.blood <= BOIL_DEAD then
-					K.kill(d, "Dead: blood boiled")
+					K.kill(d)
 				else
-					K.harm(d, 2, "boil", origin) -- writhing on the floor while it boils
+					K.harm(d, 2, "boil", origin) -- on the floor while it boils
 				end
 			end
 			K.sync(d)
@@ -416,7 +414,7 @@ local function boil(weapon, player: Player, char: Model, origin: Vector3, dir: V
 		end
 	end
 	for d in scalded do -- the blood in it starts to boil
-		boilBlood(d, origin)
+		steamUp(d, origin)
 	end
 end
 
@@ -1828,19 +1826,10 @@ local function clawOf(char: Model): (BasePart?, CFrame?)
 	return hand, hand.CFrame * (grip and grip.CFrame or DEFAULT_GRIP) * CROWBAR_GRIP * CLAW_TIP
 end
 
--- Where the torn arm hangs: its top (the shoulder end) speared on the claw's point, hanging straight
--- down, turned the way the crowbar faces. Fx keeps the same rule for the attacker's own view.
-local function hangCF(claw: CFrame, arm: BasePart): CFrame
-	local look = claw.LookVector * Vector3.new(1, 0, 1)
-	look = look.Magnitude > 0.05 and look.Unit or Vector3.zAxis
-	return CFrame.lookAlong(claw.Position, look) * CFrame.new(0, -arm.Size.Y * 0.4, 0)
-end
-
--- The claw hooks the shoulder nearest the blow, pulls on it while the body fights it (RIP_TUG), the
--- arm tears off at the shoulder and hangs on the claw's point RIP_HANG s, then drops.
+-- The claw hooks the sleeve nearest the blow, tugs at it (RIP_TUG) and flings the whole body away.
 -- The attacker's client simulates the body meanwhile (setOwner), so the tug follows its hand smoothly.
-local RIP_LINES = { "AAH! Let go!", "Not the arm! NOT THE ARM!", "Hey, that's attached!" }
--- the limb a body part belongs to, by the part it tears off from (nil: the torso or the head)
+local RIP_LINES = { "Hey! Let go of my sleeve!", "This is my good shirt!", "Do you mind?" }
+-- the limb a body part belongs to, by its top part, the one hooked (nil: the torso or the head)
 local LIMB_ROOT = {
 	LeftHand = "LeftUpperArm", LeftLowerArm = "LeftUpperArm", LeftUpperArm = "LeftUpperArm",
 	RightHand = "RightUpperArm", RightLowerArm = "RightUpperArm", RightUpperArm = "RightUpperArm",
@@ -1852,11 +1841,11 @@ local function ripArm(d, player: Player, char: Model, hitPart: Instance)
 		return
 	end
 	local rootName = LIMB_ROOT[hitPart.Name]
-	local arm = rootName and not d.lost[rootName] and d.model:FindFirstChild(rootName) :: BasePart?
+	local arm = rootName and d.model:FindFirstChild(rootName) :: BasePart?
 	if not arm and hitPart:IsA("BasePart") then -- the torso or the head: the limb nearest the blow
 		local best = math.huge
 		for _, name in { "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg" } do
-			local limb = not d.lost[name] and d.model:FindFirstChild(name) :: BasePart?
+			local limb = d.model:FindFirstChild(name) :: BasePart?
 			local gap = limb and (limb.Position - hitPart.Position).Magnitude
 			if gap and gap < best then
 				arm, best = limb, gap
@@ -1925,57 +1914,17 @@ local function ripArm(d, player: Player, char: Model, hitPart: Instance)
 				end
 			end)
 		end
-		if arm.Parent ~= d.model or not hand.Parent then
-			tip:Destroy()
-			settle()
-			d.ripping = nil
-			return
-		end
-		local left = arm.Name:find("Left") ~= nil
-		local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-		local gib = K.sever(d, arm, UP)
-		K.Body.lost(d, arm)
-		K.addInjury(d, (left and "left" or "right") .. (arm.Name:find("Leg") and " leg" or " arm") .. " torn off")
-		K.sync(d)
-		if torso then
-			K.fx:FireAllClients("Wound", nil, torso, arm.Position, UP, 3, nil, "cut")
-		end
-		K.fx:FireAllClients("Rip", char, arm.Position)
-		play("ARM_RIP", arm.Position)
-		settle() -- the body drops off the claw where it hung
-		-- the arm on the claw: the server holds it on the third-person crowbar's point for everyone; the
-		-- attacker's client draws it on the crowbar it actually sees (Fx "Hang", first person too)
-		local parts, rel = {}, {}
-		for _, p in gib:GetDescendants() do
-			if p:IsA("BasePart") then
-				table.insert(parts, p)
-				rel[p] = arm.CFrame:ToObjectSpace(p.CFrame)
-				p.Anchored, p.CanCollide = true, false
-			end
-		end
-		K.fx:FireAllClients("Hang", char, gib, arm, RIP_HANG)
-		local hung = os.clock()
-		while os.clock() - hung < RIP_HANG and hand.Parent and arm.Parent do
-			local _, now = clawOf(char)
-			if now then
-				local at = hangCF(now, arm)
-				for _, p in parts do
-					p.CFrame = at * rel[p]
-				end
-			end
-			task.wait()
-		end
 		tip:Destroy()
-		for _, p in parts do
-			if p.Parent then
-				p.Anchored, p.CanCollide = false, true
-			end
-		end
-		if arm.Parent then -- it slides off the claw and drops
-			pcall(arm.SetNetworkOwner, arm, nil)
-			arm.AssemblyLinearVelocity = Vector3.new(0, -6, 0)
-		end
+		settle()
 		d.ripping = nil
+		local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
+		if torso and hand.Parent and arm.Parent == d.model then -- the yank: off it goes
+			local away = (torso.Position - hand.Position) * Vector3.new(1, 0, 1)
+			away = away.Magnitude > 0.1 and away.Unit or Vector3.zAxis
+			setVelocity(d, away * RIP_FLING + UP * RIP_FLING * 0.5)
+			K.fx:FireAllClients("Rip", char, torso.Position)
+			play("CROWBAR_HIT", torso.Position, 0.6)
+		end
 	end)
 end
 
@@ -1983,7 +1932,7 @@ end
 -- aimed swing (x, y on the circle, z the charge) when there was one.
 function Specials.afterHit(weapon, d, target: Vector3, swing: Vector3?, player: Player?, char: Model?, hitPart: Instance?)
 	if weapon.id == "Crowbar" and player and char and hitPart and math.random() < RIP_CHANCE then
-		ripArm(d, player, char, hitPart) -- the limb it landed on (or the nearest one) comes off
+		ripArm(d, player, char, hitPart) -- hooked, and flung
 	end
 	if weapon.id == "Crowbar" and d.gear and d.state ~= "Dead" then
 		K.setGear(d, nil)

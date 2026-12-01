@@ -6,7 +6,7 @@
 -- dmg scales the body-zone damage of a punch, push is the knockback speed,
 -- chip is the radius of map knocked out where it lands.
 -- hurt is the kind of injury it leaves on a dummy (see hit() on the server): blunt = bruises and
--- broken bones, bullet = bleeding wounds and shattered bones, blade = deep cuts; a blade with
+-- broken bones, bullet = wounds and shattered bones, blade = deep cuts; a blade with
 -- dmg >= 4 (the axe, the katana) takes limbs off; a bullet with dmg >= 4 is a heavy round.
 -- pellets / spread: a shotgun fires that many rays, each turned off the aim by up to `spread`.
 -- hip: from the hip a shot leaves within this many radians of the crosshair; aiming (right
@@ -91,8 +91,8 @@ return {
 	{ id = "Landmine", name = "LANDMINE", tag = "thrown", short = "MINE", kind = "thrown", cd = 1.0 },
 	{ id = "Rocket", name = "ROCKET LAUNCHER", tag = "heavy", short = "RPG", kind = "rocket", cd = 2.2, range = 500, speed = 140 },
 	-- TOOLS
-	-- bandage: aim at the stump of a torn-off limb (within `range`) and click: it is dressed and stops
-	-- bleeding (server Body.playerBandage; client MedicAim shows which stump the click would take)
+	-- bandage: aim at a purple body part (within `range`) and click: it is patched up
+	-- (server Body.playerBandage; client MedicAim lights up the part)
 	{ id = "Bandage", name = "BANDAGE", tag = "tool", short = "BNDG", kind = "bandage", cd = 0.8, range = 10 },
 	-- cast: aim at an arm or a leg with a broken bone and click: it goes in a plaster cast (server
 	-- Body.playerCast; client MedicAim lights up the limb)
@@ -102,7 +102,7 @@ return {
 	{ id = "Balloon", name = "BALLOONS", tag = "tool", short = "BLNS", kind = "balloon", cd = 0.5, range = 10 },
 	-- syringes: aim at a dummy within `range` and click (server Body.playerSyringe); one mesh, the serum's
 	-- colour set per id (client/WeaponMeshes VARIANTS)
-	{ id = "DeathSyringe", name = "DEATH SYRINGE", tag = "tool", short = "DTH", kind = "syringe", cd = 1.5, range = 9 },
+	{ id = "DeathSyringe", name = "KO SYRINGE", tag = "tool", short = "KO", kind = "syringe", cd = 1.5, range = 9 },
 	{ id = "HealSyringe", name = "HEALING SYRINGE", tag = "tool", short = "HEAL", kind = "syringe", cd = 1.5, range = 9 },
 	-- the serums (server/Serums)
 	{ id = "SleepSyringe", name = "SLEEP SYRINGE", tag = "tool", short = "ZZZ", kind = "syringe", cd = 1.5, range = 9 },

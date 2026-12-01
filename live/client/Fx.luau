@@ -1953,7 +1953,7 @@ function EVENTS.Steam(_, position: Vector3)
 	end
 end
 
--- The crowbar's claw sinks into a shoulder (server/Specials ripArm), then tears the arm off: no comic
+-- The crowbar's claw sinks into a shoulder (server/Specials ripArm), then flings the body: no comic
 -- words or bursts here, only sparks off the claw and the camera's jolt.
 function EVENTS.Hook(attacker: Model?, position: Vector3)
 	Fx.sparks(position, 4, 2, TRACER, UP, 0.25)
@@ -2107,50 +2107,19 @@ function EVENTS.Rip(_, position: Vector3)
 	Fx.shake(position, 0.6, 0.25)
 end
 
--- The torn arm on the claw (server/Specials ripArm). Everyone else sees the server move it on the
--- third-person crowbar; for the attacker it goes on the crowbar they actually see (first person: the
--- viewmodel), so the server's copy is hidden here and a local copy rides the claw's point instead.
-local CLAW = Vector3.new(0, 1.37, -0.37) -- the hook's point in the Crowbar mesh (Specials CLAW_TIP)
-local function hangCF(claw: CFrame, arm: BasePart): CFrame -- Specials.hangCF
-	local look = claw.LookVector * Vector3.new(1, 0, 1)
-	look = look.Magnitude > 0.05 and look.Unit or Vector3.zAxis
-	return CFrame.lookAlong(claw.Position, look) * CFrame.new(0, -arm.Size.Y * 0.4, 0)
-end
-function EVENTS.Hang(shooter: Model?, gib: Model, arm: BasePart, dur: number)
-	if shooter ~= player.Character or not gib or not arm or not Fx.weaponPoint then
-		return
+-- A knocked-out body is gone (server RESPAWN.poof): a fat puff of smoke where it lay.
+function EVENTS.Poof(_, position: Vector3)
+	for _ = 1, 9 do
+		local puff = part(Enum.PartType.Ball, WHITE, Enum.Material.SmoothPlastic)
+		local drift = rng:NextUnitVector() * Vector3.new(2.2, 1.2, 2.2) + UP * 0.6
+		local size = rng:NextNumber(1.2, 2.2)
+		run(rng:NextNumber(0.5, 0.8), { puff }, function(a)
+			puff.Size = Vector3.one * size * (0.5 + 0.8 * out(a))
+			puff.Position = position + drift * out(a)
+			puff.Transparency = 0.1 + 0.9 * a
+		end)
 	end
-	local copies, rel, hidden = {}, {}, {}
-	for _, p in gib:GetDescendants() do
-		if p:IsA("BasePart") then
-			local c = p:Clone()
-			for _, kid in c:GetChildren() do
-				if kid:IsA("Constraint") or kid:IsA("JointInstance") or kid:IsA("WeldConstraint") then
-					kid:Destroy()
-				end
-			end
-			c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch = true, false, false, false
-			c.Parent = folder
-			rel[c] = arm.CFrame:ToObjectSpace(p.CFrame)
-			table.insert(copies, c)
-			p.LocalTransparencyModifier = 1
-			table.insert(hidden, p)
-		end
-	end
-	run(dur, copies, function(a)
-		local claw = Fx.weaponPoint("Crowbar", CLAW)
-		if claw then
-			local at = hangCF(claw, arm)
-			for _, c in copies do
-				c.CFrame = at * rel[c]
-			end
-		end
-		if a >= 1 then
-			for _, p in hidden do
-				p.LocalTransparencyModifier = 0
-			end
-		end
-	end)
+	Fx.text(position + UP * 1.5, "POOF!", WHITE, 1.1)
 end
 
 -- A frozen dummy thaws: the ice cracks off.
@@ -2168,9 +2137,9 @@ local function bodyParts(model: Model): { BasePart }
 	return parts
 end
 
--- Blood boiling in a body (the boilgun, server/Specials: one per tick while it boils): dark red
--- bubbles swell and pop on the skin, steam rolls off it.
-local BOIL_RED = Color3.fromRGB(150, 15, 25)
+-- The boilgun's water boiling on a body (server/Specials: one per tick while it boils): bubbles swell
+-- and pop on it, steam rolls off it.
+local BOIL_WATER = Color3.fromRGB(190, 232, 255)
 function EVENTS.Boil(_, model: Model?)
 	local parts = model and model.Parent and bodyParts(model) or {}
 	if #parts == 0 then
@@ -2179,7 +2148,7 @@ function EVENTS.Boil(_, model: Model?)
 	for _ = 1, 4 do
 		local p = parts[rng:NextInteger(1, #parts)]
 		local base = p.Position + rng:NextUnitVector() * math.min(p.Size.X, p.Size.Y, p.Size.Z) * 0.5
-		local bubble = part(Enum.PartType.Ball, BOIL_RED, Enum.Material.SmoothPlastic)
+		local bubble = part(Enum.PartType.Ball, BOIL_WATER, Enum.Material.SmoothPlastic)
 		local size = rng:NextNumber(0.25, 0.55)
 		run(rng:NextNumber(0.25, 0.4), { bubble }, function(a)
 			bubble.Size = Vector3.one * size * (0.3 + 0.9 * out(a))
@@ -2558,18 +2527,16 @@ function EVENTS.Fire(_, position: Vector3, radius: number, dur: number)
 end
 
 -- Injuries ----------------------------------------------------------------------
--- What the server's injury rules look like (server hit()): blood that sprays out of a wound, lands
--- and pools, wounds that keep dripping (the "Bleeder" tag), and the X-ray: the part that was hit
+-- What the server's injury rules look like (server hit()): purple blood that sprays and
+-- bursts into haze where it lands (no puddles), and the X-ray: the part that was hit
 -- turns to glass for a moment and shows its bones, the broken ones in orange.
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
-local BLOOD = Color3.fromRGB(178, 22, 32)
+local BLOOD = Color3.fromRGB(150, 50, 225)
 local BONE = Color3.fromRGB(245, 245, 235)
 local BONE_BROKEN = Color3.fromRGB(255, 140, 40)
 local GLASS = Color3.fromRGB(150, 200, 255)
 local GRAVITY = 70
-local MAX_PUDDLES = 140
-local POOL_GROW = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- blood lands on the world, not on bodies, loose limbs or other effects
 local bloodParams = RaycastParams.new()
@@ -2580,46 +2547,6 @@ local function aimBlood()
 	table.insert(skip, workspace:FindFirstChild("Gibs"))
 	table.insert(skip, player.Character)
 	bloodParams.FilterDescendantsInstances = skip
-end
-
-local puddles = {} -- oldest first
--- ponytail: a puddle stays where it fell when the floor under it is blown away; it is gone in
--- a minute anyway. Weld it to the hit part if floating puddles ever bother anyone.
--- `splat` makes it a splash rather than a neat disc: lobes round the rim and a few thin tongues
--- thrown out of it (a drop that hit the ground at speed); pools that drips fill stay round.
-local function puddle(position: Vector3, normal: Vector3, radius: number, splat: boolean?): Part
-	local p = part(Enum.PartType.Cylinder, BLOOD, Enum.Material.SmoothPlastic)
-	local up = math.abs(normal.Y) > 0.9 and Vector3.xAxis or UP
-	-- the cylinder's axis (X) along the normal; a hair of random lift so pools do not flicker in each other
-	p.CFrame = CFrame.lookAt(position + normal * rng:NextNumber(0.02, 0.06), position + normal, up) * CFrame.Angles(0, math.pi / 2, 0)
-	p.Size = Vector3.new(0.06, 0.3, 0.3)
-	p.Reflectance = 0.12
-	TweenService:Create(p, POOL_GROW, { Size = Vector3.new(0.06, radius * 2, radius * 2) }):Play()
-	if splat then
-		for _ = 1, rng:NextInteger(3, 5) do
-			local angle = rng:NextNumber(0, math.pi * 2)
-			local reach = radius * rng:NextNumber(0.7, 1.15)
-			local r = radius * rng:NextNumber(0.25, 0.55)
-			local lobe = part(Enum.PartType.Cylinder, BLOOD, Enum.Material.SmoothPlastic)
-			lobe.Reflectance = 0.12
-			lobe.CFrame = p.CFrame * CFrame.new(0, math.cos(angle) * reach, math.sin(angle) * reach)
-			lobe.Parent = p -- goes when the puddle goes
-			TweenService:Create(lobe, POOL_GROW, { Size = Vector3.new(0.06, r * 2, r * 2) }):Play()
-		end
-		for _ = 1, rng:NextInteger(2, 4) do
-			local tongue = part(Enum.PartType.Block, BLOOD, Enum.Material.SmoothPlastic)
-			local length = radius * rng:NextNumber(0.7, 1.4)
-			tongue.CFrame = p.CFrame * CFrame.Angles(rng:NextNumber(0, math.pi * 2), 0, 0) * CFrame.new(0, radius * 0.8 + length / 2, 0)
-			tongue.Parent = p
-			TweenService:Create(tongue, POOL_GROW, { Size = Vector3.new(0.05, length, radius * rng:NextNumber(0.1, 0.2)) }):Play()
-		end
-	end
-	table.insert(puddles, p)
-	if #puddles > MAX_PUDDLES then
-		table.remove(puddles, 1):Destroy()
-	end
-	Debris:AddItem(p, 60)
-	return p
 end
 
 -- The haze a drop leaves where it bursts.
@@ -2633,9 +2560,9 @@ local function mist(at: Vector3)
 	end)
 end
 
--- One drop on a ballistic arc, stretched into a tear along its flight; `onLand(position, normal)`
--- runs where and when it meets the ground.
-local function droplet(from: Vector3, velocity: Vector3, size: number, onLand: ((Vector3, Vector3) -> ())?)
+-- One drop on a ballistic arc, stretched into a tear along its flight; a haze where it
+-- meets the ground.
+local function droplet(from: Vector3, velocity: Vector3, size: number)
 	local function fall(groundY: number): number
 		local height = math.max(from.Y - groundY, 0)
 		return (velocity.Y + math.sqrt(velocity.Y ^ 2 + 2 * GRAVITY * height)) / GRAVITY
@@ -2662,19 +2589,17 @@ local function droplet(from: Vector3, velocity: Vector3, size: number, onLand: (
 		p.CFrame = CFrame.lookAt(position, position + flight)
 	end)
 	if ground then
-		task.delay(t, onLand or mist, ground.Position, ground.Normal)
+		task.delay(t, mist, ground.Position)
 	end
 end
 
--- A wound opening: `amount` 1 = a small hit, 2 = a heavy bullet, 3+ = a limb coming off. `kind`
+-- A hit that bleeds, lightly: `amount` 1 = a small hit, 2 = a heavy bullet, 3 = a blade or a blast. `kind`
 -- shapes the spray: a bullet drives most of it out the far side in a cone and splashes a little
 -- back, a blast throws it every way, anything else wells up and out.
 function Fx.blood(position: Vector3, dir: Vector3, amount: number, kind: string?)
 	aimBlood()
-	for _ = 1, math.ceil(amount) do
-		mist(position)
-	end
-	for i = 1, math.floor(6 + amount * 9) do
+	mist(position)
+	for i = 1, math.floor(2 + amount * 3) do
 		local any = rng:NextUnitVector()
 		local spray
 		if kind == "bullet" then
@@ -2684,45 +2609,9 @@ function Fx.blood(position: Vector3, dir: Vector3, amount: number, kind: string?
 		else
 			spray = Vector3.new(any.X, math.abs(any.Y) * 1.3, any.Z) * rng:NextNumber(4, 10 + amount * 5) + dir * rng:NextNumber(0, 5)
 		end
-		local pool = i % 3 == 0 and rng:NextNumber(0.35, 0.9) * (amount >= 3 and 1.5 or 1) or nil
-		droplet(position, spray, rng:NextNumber(0.18, 0.3 + amount * 0.1), pool and function(at, normal)
-			puddle(at, normal, pool, true)
-		end)
+		droplet(position, spray, rng:NextNumber(0.15, 0.3))
 	end
 end
-
--- Open wounds drip, and the drips under a body that lies still run together into one pool. A
--- stump does more than drip: it throws a jet out along the cut with every beat.
-local pools = setmetatable({}, { __mode = "k" }) -- [bleeding part] = { part = Part, at = Vector3, radius = number }
-task.spawn(function()
-	while true do
-		task.wait(0.35)
-		aimBlood()
-		for _, source in CollectionService:GetTagged("Bleeder") do
-			if not source:IsDescendantOf(workspace) or (source.Position - camera.CFrame.Position).Magnitude > 160 then
-				continue
-			end
-			local function land(at: Vector3, normal: Vector3)
-				local pool = pools[source]
-				if pool and pool.part.Parent and (pool.at - at).Magnitude < 1.3 then
-					pool.radius = math.min(pool.radius + 0.06, 2.2)
-					TweenService:Create(pool.part, POOL_GROW, { Size = Vector3.new(0.06, pool.radius * 2, pool.radius * 2) }):Play()
-				else
-					pools[source] = { part = puddle(at, normal, 0.4), at = at, radius = 0.4 }
-				end
-			end
-			local carried = source.AssemblyLinearVelocity * 0.3
-			if source.Name == "Stump" then
-				local out = source.CFrame.XVector -- the cap faces along its X (server stump())
-				for i = 1, 3 do
-					droplet(source.Position, out * rng:NextNumber(4, 10) + UP * rng:NextNumber(1, 4) + rng:NextUnitVector() * 1.5 + carried, 0.26, i == 1 and land or nil)
-				end
-			else
-				droplet(source.Position, rng:NextUnitVector() * 1.5 + carried, 0.22, land)
-			end
-		end
-	end
-end)
 
 -- The bones inside one body part, in the part's own space: { shape, size, offset, hurt? }.
 -- Boxy on purpose, like the bodies. `broken` snaps them: those pieces come back marked hurt.
@@ -2792,6 +2681,11 @@ function Fx.xray(target: BasePart, dur: number, broken: boolean)
 	local skin = target.Color
 	target.Color = GLASS
 	target.LocalTransparencyModifier = 0.72
+	for _, layer in target:GetChildren() do -- the purple over its clothes (server paint)
+		if layer:IsA("Decal") then
+			layer.LocalTransparencyModifier = 1
+		end
+	end
 	run(dur, parts, function(a)
 		local cf = target.CFrame
 		local fade = math.max(0, (a - 0.75) / 0.25)
@@ -2802,7 +2696,12 @@ function Fx.xray(target: BasePart, dur: number, broken: boolean)
 		if a >= 1 then
 			xrayed[target] = nil
 			target.LocalTransparencyModifier = 0
-			target.Color = target:GetAttribute("Skin") or skin -- the server's bruise colour, if it has one
+			for _, layer in target:GetChildren() do
+				if layer:IsA("Decal") then
+					layer.LocalTransparencyModifier = 0
+				end
+			end
+			target.Color = target:GetAttribute("Skin") or skin -- the server's purple, if it has one
 		end
 	end)
 end
@@ -2820,7 +2719,7 @@ function Fx.scan(model: Model, dur: number)
 	end
 end
 
--- `kind`: "blunt", "bullet", "blade", "cut" (a limb coming off) or "blast".
+-- `kind`: "blunt", "bullet", "blade" or "blast".
 function EVENTS.Wound(_, target: BasePart?, position: Vector3, dir: Vector3, blood: number, bone: string?, kind: string?)
 	if blood > 0 then
 		Fx.blood(position, dir, blood, kind)
@@ -2832,8 +2731,6 @@ function EVENTS.Wound(_, target: BasePart?, position: Vector3, dir: Vector3, blo
 		if bone == "broken" then
 			Fx.blood(position, dir, 0.4)
 		end
-	elseif kind == "cut" then
-		Fx.shake(position, 0.4, 0.2)
 	end
 	if bone and target and target.Parent then
 		Fx.xray(target, 1.1, bone == "broken")
@@ -2991,12 +2888,6 @@ function EVENTS.Splatted()
 			b.frame.BackgroundTransparency = 0.05 + 0.95 * math.max(0, (a - 0.35) / 0.65)
 		end
 	end)
-end
-
-function EVENTS.Burst(_, position: Vector3, dir: Vector3)
-	Fx.blood(position, dir, 4)
-	Fx.glint(position, 4, WHITE, 0.15)
-	Fx.sparks(position, 10, 5, BONE, nil, 0.35)
 end
 
 local colorOf = {}

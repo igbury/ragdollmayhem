@@ -26,7 +26,7 @@ local BOMB_FUSE = 3
 local TURN_TIME = 1.5
 
 local LINES = {
-	Speed = { "I CAN SEE SOUNDS!", "WHY IS EVERYTHING SO SLOW?!", "AAAAAAAAAH!", "I FEEL AMAZING!", "CAN'T STOP! WON'T STOP!" },
+	Speed = { "I CAN SEE SOUNDS!", "WHY IS EVERYTHING SO SLOW?!", "WHEEEEE!", "I FEEL AMAZING!", "CAN'T STOP! WON'T STOP!" },
 	Tired = { "So... tired...", "I need... a nap...", "My legs..." },
 	Jelly = { "My bones feel funny...", "Wobble wobble...", "I can't... stand..." },
 	Helium = { "Why is my voice so high?!", "I'm floating!", "Put me down!", "Wheee!" },
@@ -34,7 +34,7 @@ local LINES = {
 	Shrink = { "Hey! Down here!", "Everything got huge!", "Don't step on me!" },
 	Giant = { "I AM HUGE!", "Who's laughing now?!", "Tiny people everywhere!" },
 	Normal = { "Phew, back to normal.", "What just happened?" },
-	Fire = { "It burns inside!", "HOT HOT HOT!", "Water! WATER!" },
+	Fire = { "That is SPICY!", "HOT HOT HOT!", "Water! WATER!" },
 	Bomb = { "Is that... beeping?", "Why am I ticking?!", "Get it out! GET IT OUT!" },
 	Turn = { "I feel... hungry...", "Braaains...", "Something's wrong with me..." },
 }
@@ -257,7 +257,7 @@ local function bomb(d, player: Player, id: string)
 		local at = torso.Position
 		if d.state ~= "Dead" then
 			d.hp = 0
-			K.kill(d, "Exploded")
+			K.kill(d)
 		end
 		K.explode(at, K.Sfx.GRENADE_BOOM, 1.2)
 	end)
