@@ -22,13 +22,14 @@ tags:
 > - Analiza refki klatka po klatce (tabela niżej) i storyboard v1 (~20 s).
 > - Scena budowana kodem w Blenderze: `assets/finisher/sword_rain.py` (zapis: `sword_rain.blend`), podgląd v2: `assets/finisher/sword_rain_preview.mp4`, przejrzany i poprawiony (sekcja „Przegląd podglądu klatka po klatce”).
 > - Uwagi Agora do v2 zapisane (sekcja „Uwagi Agora do podglądu v2”). Z punktu 3 zrobiony pierwszy krok: kamera reaguje na każde z 12 trafień w 9,9–12,3 s (szarpnięcie zoomu o 10%, wstrząs, przechył 5°, wygasa w 6 klatek), widok w górę 8,4–9,9 s obraca się o 14°, ulewa ma mocniejszy najazd. Sprawdzone renderem samego fragmentu; **pełny MP4 w repo to jeszcze v2 bez tego**.
+>   - **Agor o tym fragmencie (2026-12-01):** „Jest minimalna przesada, ale o to mi chodziło.” Kierunek dobry, siłę lekko zmniejszyć (propozycja: zoom 10% → 7%, wstrząs 0,3 → 0,2 studa, przechył 5° → 3,5°; liczby w `sword_rain.py`, blok „the hits”).
 > - Skrypt umie wyrenderować sam fragment: `-- --frames DIR --from 8.4 --to 12.3`.
 >
 > **Do zrobienia (kolejność):**
 > 1. Komiksowe VFX w Blenderze: [[VFX w Blenderze - styl komiksowy (do opracowania)]]. Nic jeszcze nie zrobione, to duże zadanie na początek.
 > 2. Ustalić z Agorem nową długość, potem rozciągnąć oś czasu (`MARKS`, `SHOTS`, klucze gracza i manekina, `HITS`, czasy deszczu).
 > 3. Przejście ok. 6 s: wolniejszy zjazd z kopuły i biały rozbłysk przed profilem gracza.
-> 4. Reszta ciężaru 8–12 s: hit-stop, przerzuty kamery w rytmie trafień, kurz i odłamki przy wbiciach, mocniejsze reakcje manekina.
+> 4. Lekko ściszyć kopnięcia kamery (uwaga Agora wyżej). Reszta ciężaru 8–12 s: hit-stop, przerzuty kamery w rytmie trafień, kurz i odłamki przy wbiciach, mocniejsze reakcje manekina.
 > 5. Całość dopracować i zrobić bardziej epicko, potem przejść do gry (bake do Luau, efekty na znacznikach, wyzwalanie na najbliższym manekinie).
 >
 > **Start następnej sesji:** przeczytać ten blok i sekcję „Uwagi Agora do podglądu v2”, w Blenderze odpalić skrypt (komendy w sekcji „Blender v1”), zacząć od punktu 1.
