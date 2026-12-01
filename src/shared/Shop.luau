@@ -18,6 +18,18 @@ Shop.PASSES = {
 	{ key = "Doomsday", name = "DOOMSDAY PACK", price = 200, pass = 2099725192 }, -- these three: what Shop.PASS_ONLY lists under them
 	{ key = "Alien", name = "ALIEN PACK", price = 300, pass = 2104432347 },
 	{ key = "Military", name = "MILITARY PACK", price = 300, pass = 2105524357 },
+	-- past here: not on the menu's shop page (its 10 panels are full), sold from the Arsenal cards (Shop.offer)
+	{ key = "Vehicles", name = "VEHICLE PACK", price = 400, pass = 2107216629 }, -- every ride sold for cash (Shop.VEHICLES)
+	-- one item each: the key IS the weapon or ride id (Progression.missing, Shop.offer)
+	{ key = "Boilgun", name = "BOIL GUN", price = 99, pass = 2105806625 },
+	{ key = "Chopper", name = "HELICOPTER", price = 149, pass = 2104126631 },
+	{ key = "MegaDozer", name = "MEGA DOZER", price = 249, pass = 2107156593 },
+	{ key = "MonsterTruck", name = "MONSTER TRUCK", price = 149, pass = 2104870601 },
+	{ key = "Lightsaber", name = "ENERGY SWORD", price = 99, pass = 2104408623 },
+	{ key = "GrenadeLauncher", name = "GRENADE LAUNCHER", price = 149, pass = 2105902615 },
+	{ key = "Sniper", name = "HEAVY SNIPER", price = 149, pass = 2105764584 },
+	{ key = "Flamethrower", name = "FLAMETHROWER", price = 149, pass = 2104462630 },
+	{ key = "RiftGun", name = "RIFT GUN", price = 149, pass = 2105188630 },
 }
 
 -- Cash packs: developer products, bought again and again (server/Shop's ProcessReceipt pays them,
@@ -47,6 +59,8 @@ Shop.PASS_ONLY = {
 	UFO = "Alien", Railgun = "Alien", RiftGun = "Alien",
 	Tank = "Military", AttackHeli = "Military", Jet = "Military", Rocket = "Military", Minigun = "Military",
 }
+-- VEHICLE PACK: the rides sold for cash (shared/Progression.PRICE), not the pass-only ones
+Shop.VEHICLES = { Scooter = true, Bike = true, Moto = true, RedCoupe = true, MonsterTruck = true, Chopper = true, MegaDozer = true }
 -- 2X CASH (key DoubleKO): each kill pays this many times the cash
 Shop.KO_WORTH = 2
 -- SANDBOX +: what the Toolbox (client/Toolbox, server "spawn" / "build") keeps for the pass, and the
@@ -82,6 +96,16 @@ end
 -- The PASSES entry for `key`.
 function Shop.item(key: string)
 	return byKey[key]
+end
+
+-- true when `id` (a weapon or ride) is theirs by its own pass or the VEHICLE PACK
+function Shop.unlocks(player: Player, id: string): boolean
+	return (byKey[id] ~= nil and Shop.owns(player, id)) or (Shop.VEHICLES[id] == true and Shop.owns(player, "Vehicles"))
+end
+
+-- The pass key to offer for a locked `id`: its own pass, else the VEHICLE PACK for a ride, else its pack (PASS_ONLY); nil: cash only.
+function Shop.offer(id: string): string?
+	return if byKey[id] then id elseif Shop.VEHICLES[id] then "Vehicles" else Shop.PASS_ONLY[id]
 end
 
 return Shop

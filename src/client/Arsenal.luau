@@ -45,8 +45,8 @@ local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scoote
 -- true when `id` (a weapon, a ride, or an ability: the ANIME pass) is locked behind its game pass: the purchase is prompted instead
 local function promptPass(id: string, ability: boolean): boolean
 	local key = Shop.PASS_ONLY[id] or (if ability then "Anime" else nil)
-	if not key or not Shop.locked(player, key) or player:GetAttribute(Progression.own(id)) then return false end
-	MarketplaceService:PromptGamePassPurchase(player, Shop.item(key).pass)
+	if not key or not Shop.locked(player, key) or player:GetAttribute(Progression.own(id)) or Shop.unlocks(player, id) then return false end
+	MarketplaceService:PromptGamePassPurchase(player, Shop.item(Shop.offer(id) or key).pass)
 	return true
 end
 local TABS = { "melee", "gun", "thrown", "medical", "misc", "ride", "premium" } -- the bookmarks, top down
@@ -293,6 +293,15 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		turners[0].Visible = spread > 0 and not turning
 		turners[1].Visible = (spread + 1) * 2 < #layout and not turning
 	end
+	-- SKIP: the Robux button beside BUY on what its own pass (or the VEHICLE PACK) opens at once (shared/Shop.offer);
+	-- shown while locked, BUY narrows to make room
+	local function strip(card, locked: boolean)
+		if not card.skip then return end
+		local on = locked and not card.skipOff and not Release.waits(card.ride or card.w.id)
+		card.skip.Visible = on
+		card.button.Position = UDim2.fromScale(if on then 0.28 else 0.5, 0.95)
+		card.button.Size = UDim2.fromScale(if on then 0.46 else 0.8, 0.17)
+	end
 	local function refresh(keepPage: boolean?)
 		for _, card in order do
 			if card.ride then -- RIDES: RIDE once bought, else its price (BUY when the cash covers it)
@@ -300,6 +309,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 				local afford = need and Progression.PRICE[card.ride] and not Release.waits(card.ride) and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
 				card.button.Text = if afford then `BUY {need}` else need or "RIDE"
 				card.button.BackgroundColor3 = if afford then KINDS.medical.ink else BLACK
+				strip(card, need ~= nil)
 				local c = KINDS.ride
 				card.gradient.Color = shading(if need and not afford then c.color:Lerp(GREY, 0.65) else c.color, c.ink)
 				continue
@@ -315,6 +325,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			card.button.BackgroundColor3 = if afford then KINDS.medical.ink elseif equipped then WHITE else BLACK
 			card.button.TextColor3 = if equipped and not lock then BLACK else WHITE
 			card.glyphs.Enabled = card.button.TextColor3 == WHITE -- black on white needs no outline
+			strip(card, lock ~= nil and lock ~= false)
 			-- locked out of reach: the panel fades toward grey; equipped: a heavy frame
 			local c = KINDS[card.kind]
 			local dim = lock and not afford
@@ -550,7 +561,10 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			if promptPass(w.id, kindOf(w) == "ability") then return end -- its pass is not owned
 			if e.ride and Progression.missing(player, e.ride) then -- not theirs yet: buy it (short: the cash pack that covers it)
 				local short = Progression.PRICE[e.ride] - (player:GetAttribute(Progression.CASH) or 0)
-				if short > 0 then
+				local offer = Shop.offer(e.ride) -- its own pass or the VEHICLE PACK opens it at once
+				if short > 0 and offer then
+					MarketplaceService:PromptGamePassPurchase(player, Shop.item(offer).pass)
+				elseif short > 0 then
 					MarketplaceService:PromptProductPurchase(player, Shop.packFor(short).product)
 				else
 					ReplicatedStorage.Remotes.Action:FireServer("buy", e.ride) -- stays open: the card turns to RIDE (refresh)
@@ -574,7 +588,33 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			end
 			choose(i); setOpen(false)
 		end)
-		local card = { i = i, kind = if e.ride then "ride" else kindOf(w), tab = if e.ride then "ride" else TAB_OF[kindOf(w)] or kindOf(w), ride = e.ride, glyphs = glyphs, frame = frame, button = equip, stroke = stroke, gradient = gradient, vp = vp, w = w, turn = turnIcon, hover = false, unhover = nil :: any, holder = nil :: Frame? }
+		local id = e.ride or w.id
+		local skipKey = (Shop.item(id) or Shop.VEHICLES[id]) and Shop.offer(id)
+		local skip = skipKey and letters(frame, `SKIP R$ {Shop.item(skipKey).price}`, {
+			AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromScale(0.4, 0.17), Position = UDim2.fromScale(0.75, 0.95),
+			BackgroundTransparency = 0, BackgroundColor3 = KINDS.premium.color, TextColor3 = BLACK, ZIndex = 49, Visible = false,
+		})
+		if skip then
+			skip:FindFirstChildOfClass("UIStroke"):Destroy() -- black on gold needs no glyph outline
+			ink(skip, 2)
+			new("UIPadding", skip, { PaddingTop = UDim.new(0.2, 0), PaddingBottom = UDim.new(0.1, 0), PaddingLeft = UDim.new(0.05, 0), PaddingRight = UDim.new(0.05, 0) })
+			new("UITextSizeConstraint", skip, { MaxTextSize = 24 })
+			skip.Activated:Connect(function()
+				MarketplaceService:PromptGamePassPurchase(player, Shop.item(skipKey).pass)
+			end)
+		end
+		local card = { skip = skip, skipOff = false, i = i, kind = if e.ride then "ride" else kindOf(w), tab = if e.ride then "ride" else TAB_OF[kindOf(w)] or kindOf(w), ride = e.ride, glyphs = glyphs, frame = frame, button = equip, stroke = stroke, gradient = gradient, vp = vp, w = w, turn = turnIcon, hover = false, unhover = nil :: any, holder = nil :: Frame? }
+		if skip then
+			task.spawn(function() -- the real price, as set in Creator Hub; off sale: no SKIP
+				local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, Shop.item(skipKey).pass, Enum.InfoType.GamePass)
+				if not (ok and info) then return end
+				skip.Text = `SKIP R$ {info.PriceInRobux or Shop.item(skipKey).price}`
+				if not info.IsForSale then
+					card.skipOff = true
+					strip(card, false)
+				end
+			end)
+		end
 		-- hover: the panel grows from its centre, drawn over its neighbours
 		local grow = new("UIScale", frame, {})
 		local function hover(on)

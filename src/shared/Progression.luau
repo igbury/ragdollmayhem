@@ -27,6 +27,7 @@ Progression.KIND_CASH = { Hooligan = 1.1 }
 -- Then mid game (Lasso..Shotgun) went up ~1.5x and late game (Boilgun..Rocket) 2x, so the cash packs
 -- (shared/Shop) have something to shorten. End game (Boilgun..Rocket) then went to 5000-6000: more than
 -- the 2500 pack, so short of cash they open the 6000 one. Everything ~12 h now, ~6 h with 2X CASH (2026-11-25, not rerun).
+-- 2026-12-01: the items with their own game pass (shared/Shop) went to 5000+ so the pass is the quick way in.
 -- ponytail: kill rates are guesses; retune once Analytics shows real kills per minute
 Progression.PRICE = {
 	Handgun = 5,
@@ -42,7 +43,7 @@ Progression.PRICE = {
 	Sledgehammer = 330,
 	Molotov = 350,
 	BoxingGloves = 380,
-	Lightsaber = 420,
+	Lightsaber = 5000,
 	TNT = 450,
 	Lasso = 700,
 	Taser = 750,
@@ -62,12 +63,12 @@ Progression.PRICE = {
 	Balloon = 400,
 	LeafBlower = 1100,
 	Shotgun = 1450,
-	Boilgun = 5000,
-	Sniper = 5500,
-	Flamethrower = 5500,
+	Boilgun = 6500,
+	Sniper = 7000,
+	Flamethrower = 7000,
 	Extinguisher = 800,
 	Binoculars = 500,
-	GrenadeLauncher = 6000,
+	GrenadeLauncher = 8000,
 	-- the serum syringes (server/Serums): utility toys, priced like the balloons; the zombie and the bomb
 	-- (a kill and a blast) at the top (2026-11-27)
 	SleepSyringe = 250,
@@ -84,9 +85,9 @@ Progression.PRICE = {
 	Bike = 900,
 	Moto = 2500,
 	RedCoupe = 4000,
-	MonsterTruck = 6000,
-	Chopper = 6000,
-	MegaDozer = 25000, -- nothing stops it: the dearest thing there is
+	MonsterTruck = 8000,
+	Chopper = 9000,
+	MegaDozer = 30000, -- nothing stops it: the dearest thing there is
 }
 Progression.GROUP = { Frostgun = true } -- only for joining the group
 -- [weapon id] = kills (the Kills attribute, saved): the MEDIC tools that were free unlock by kill count, not cash
@@ -139,6 +140,9 @@ end
 function Progression.missing(player: Player, id: string): string?
 	if Release.waits(id) then
 		return Release.LOCKED_TEXT -- the update's new things open at Release.AT, for everyone
+	end
+	if Shop.unlocks(player, id) then
+		return nil -- its own pass, or the VEHICLE PACK
 	end
 	if Progression.GROUP[id] then
 		return if player:GetAttribute(Progression.GROUP_ATTRIBUTE) then nil else Progression.GROUP_NEED

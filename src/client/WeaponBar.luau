@@ -260,7 +260,12 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	local function buy(i: number)
 		local short = (Progression.PRICE[weapons[i].id] or 0) - (player:GetAttribute(Progression.CASH) or 0)
 		if short > 0 then
-			game:GetService("MarketplaceService"):PromptProductPurchase(player, Shop.packFor(short).product)
+			local offer = Shop.offer(weapons[i].id) -- its own pass opens it at once
+			if offer then
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(offer).pass)
+			else
+				game:GetService("MarketplaceService"):PromptProductPurchase(player, Shop.packFor(short).product)
+			end
 			return
 		end
 		ReplicatedStorage.Remotes.Action:FireServer("buy", weapons[i].id)
@@ -283,7 +288,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 			flash(`LOCKED: {need}`)
 			local pass = weapons[i] and Shop.PASS_ONLY[weapons[i].id]
 			if pass and Shop.locked(player, pass) then
-				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(pass).pass)
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(Shop.offer(weapons[i].id) or pass).pass)
 			end
 			if need == Progression.GROUP_NEED and game.CreatorType == Enum.CreatorType.Group then
 				task.spawn(pcall, game:GetService("GroupService").PromptJoinAsync, game:GetService("GroupService"), game.CreatorId)
@@ -860,8 +865,8 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	if not Release.out() then
 		task.delay(Release.left() + 0.5, function() relock(); checkAfford() end) -- the update's new things open (shared/Release)
 	end
-	for _, key in { "AllWeapons", "AllGuns", "AllMelee", "AllExplosives", "Anime", "Doomsday", "Alien", "Military" } do -- passes that unlock (shared/Shop)
-		player:GetAttributeChangedSignal("Pass" .. key):Connect(relock)
+	for _, item in Shop.PASSES do -- passes that unlock (shared/Shop)
+		player:GetAttributeChangedSignal(Shop.attribute(item.key)):Connect(relock)
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if api.building and api.building() and input.KeyCode ~= Enum.KeyCode.F then return end -- BUILD (F still drags): Q, 1-5 are the build bar's (Toolbox)

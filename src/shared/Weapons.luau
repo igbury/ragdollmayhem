@@ -33,7 +33,7 @@ return {
 	{ id = "Crowbar", name = "CROWBAR", tag = "melee", short = "CRW", kind = "melee", aimSwing = true, hurt = "blunt", cd = 0.45, range = 10, dmg = 2, push = 60, chip = 1.5 },
 	{ id = "Sledgehammer", name = "SLEDGEHAMMER", tag = "melee", short = "SLDG", kind = "melee", aimSwing = true, hurt = "blunt", cd = 1.1, range = 11, dmg = 4, push = 130, chip = 3.5, knockdown = 2.5 },
 	{ id = "Spear", name = "SPEAR", tag = "melee", short = "SPR", kind = "melee", hurt = "blade", cd = 0.75, range = 15, dmg = 3, push = 45 },
-	{ id = "Lightsaber", name = "LIGHTSABER", tag = "melee", short = "LSBR", kind = "melee", aimSwing = true, hurt = "blade", cd = 0.4, range = 12, dmg = 4, push = 30, chip = 1.5 },
+	{ id = "Lightsaber", name = "ENERGY SWORD", tag = "melee", short = "ESWD", kind = "melee", aimSwing = true, hurt = "blade", cd = 0.4, range = 12, dmg = 4, push = 30, chip = 1.5 },
 	{ id = "Chainsaw", name = "CHAINSAW", tag = "melee", short = "CHNS", kind = "melee", auto = true, hurt = "blade", cd = 0.12, range = 9, dmg = 1.2, push = 6, knockdown = 1 },
 	{ id = "Lasso", name = "LASSO", tag = "melee", short = "LSO", kind = "thrown", cd = 1.5, range = 45 },
 	-- slavic shield: thrown flat and spinning, it flies `range` studs at `speed`, glances off what it meets
