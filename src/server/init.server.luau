@@ -614,17 +614,24 @@ PhysicsService:RegisterCollisionGroup("Players")
 PhysicsService:RegisterCollisionGroup("Held")
 PhysicsService:CollisionGroupSetCollidable("Held", "Players", false)
 -- A pile of bodies that all touch never goes to sleep, and the physics of it slowed the whole game: the
--- dead ("Corpse") lie through each other. "Default" for a dead dummy means this group.
+-- dead ("Corpse") lie through each other. "Default" for a dummy means "Dummy" (alive) or "Corpse".
+-- Bodies and the map's loose cubes (server/Map: "Debris") pass through each other: a disaster shoves
+-- every body round it, and each shove woke the whole pile of cubes it lay on (earthquake: physics step
+-- 33 ms -> 12). "Dummy" is "Default" otherwise.
 PhysicsService:RegisterCollisionGroup("Corpse")
+PhysicsService:RegisterCollisionGroup("Dummy")
 PhysicsService:CollisionGroupSetCollidable("Corpse", "Corpse", false)
+PhysicsService:CollisionGroupSetCollidable("Debris", "Corpse", false)
+PhysicsService:CollisionGroupSetCollidable("Debris", "Dummy", false)
 if PhysicsService:IsCollisionGroupRegistered("CarDriver") then -- a driver meets no body, dead or alive (PoliceCar)
 	PhysicsService:CollisionGroupSetCollidable("CarDriver", "Corpse", false)
+	PhysicsService:CollisionGroupSetCollidable("CarDriver", "Dummy", false)
 end
 local UNHELD_AFTER = 0.6
 local function setGroup(model: Instance, group: string)
 	local d = dummies[model]
-	if group == "Default" and d and d.state == "Dead" then
-		group = "Corpse"
+	if group == "Default" and d then
+		group = if d.state == "Dead" then "Corpse" else "Dummy"
 	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -1552,6 +1559,7 @@ function spawnDummy(cf: CFrame, as: string?, forceKind: string?, forceTrait: str
 		born = os.clock(),
 	}
 	dummies[model] = d
+	setGroup(model, "Default") -- "Dummy": loose cubes pass through it
 	model:SetAttribute("Trait", d.trait)
 	model.Destroying:Connect(function()
 		if d.heldBy then
@@ -1682,6 +1690,15 @@ function RESPAWN.run(d, by)
 				player, best = other, (r.Position - body).Magnitude
 			end
 		end
+	end
+	-- A disaster on (server/Disasters holds the map): the replacement waits till it is over. Spawned
+	-- behind the player, it came out in the storm that follows them, died at once and sent the next one:
+	-- that spawn/poof churn was over half of the disasters' lag (Tornado's physics step 29 ms -> 13).
+	if Map.holds > 0 then
+		repeat
+			task.wait(1)
+		until Map.holds == 0
+		task.wait(math.random() * 4) -- not all in one frame
 	end
 	local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
