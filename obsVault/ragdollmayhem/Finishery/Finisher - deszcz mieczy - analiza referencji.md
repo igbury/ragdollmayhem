@@ -453,7 +453,7 @@ Po v7 Agor wybrał „wywiad i do gry”. Odpowiedzi z czterech rund:
 4. **Dźwięk:** SFX i muzyka przez skill `roblox-sfx`.
 5. **Wydajność i telefon:** lżejsza wersja w PerfMode, pomiary, test Agora, potem `tools/promote.py` do `live/`.
 
-#### Etap 1 zrobiony (2026-12-02, build dev, bez commita)
+#### Etap 1 zrobiony (2026-12-02, build dev)
 
 Pliki:
 - `src/shared/HeavensArmory.luau`: zasady i liczby (pasek 100, KO +5, trafienie +0,5 najwyżej co 0,5 s, zasięg 60, długość 40,8 s, POMIŃ do 31,4 s);
@@ -513,7 +513,7 @@ Porównanie z renderem v7 (klatki 146, 230, 455, 600, 800, 950, 1000 i cały fil
 4. **Obrót z importu.** 3D Importer obraca siatki o pół obrotu wokół Y (x i z odwrócone). Przy okrągłych portalach tego nie widać, ale domy stały tyłem, a krater był obrócony. Film obraca każdy kawałek z powrotem (`IMPORT_TURN`).
 5. **Płaskie siatki.** Roblox nie rysuje tyłu siatek, a tarcze bramy i warstwy portalu są płaskie. Ustawiłem `DoubleSided` 14 płaskim kawałkom zaimportowanego modelu. Da się to zrobić tylko w trybie edycji, w grze ta właściwość nie działa. **Agor musi zapisać miejsce.**
 
-Po poprawkach kadry, postacie, domy (drzwi i okna), krater i kolos zgadzają się z renderem. Cały film działa: scena stoi po 0,1 s, film trwa 41 s, potem kamera wraca do gry i jest KO z kasą. Studio w tle ma 15 fps także bez filmu, więc pomiar wydajności zostaje na etap 5.
+Po poprawkach kadry, postacie, domy (drzwi i okna), krater i kolos zgadzają się z renderem (po obrocie siatek sprawdzone ponownie klatki 600, 800 i 1000; 146, 230 i 950 tylko przed nim). Cały film działa: scena stoi po 0,1 s, film trwa 41 s, potem kamera wraca do gry i jest KO z kasą. Studio w tle ma 15 fps także bez filmu, więc pomiar wydajności zostaje na etap 5.
 
 Różnice na etap 3 (wygląd, nie ruch):
 - portale całe żółte od Neonu: brak ciemnych pierścieni i pomarańczowej, przezroczystej poświaty z shadera komiksowego;
@@ -523,7 +523,7 @@ Różnice na etap 3 (wygląd, nie ruch):
 
 #### Uwagi Agora po etapie 2 (2026-12-02)
 
-1. **Usunąć kadr z napisem.** Plansza „HEAVEN'S ARMORY” po uderzeniu kolosa (klatki 967–975) wyleciała z filmu i z zapasowego animatiku. Zrobione.
+1. **Usunąć kadr z napisem.** Plansza „HEAVEN'S ARMORY” po uderzeniu kolosa (klatki 967–975) wyleciała z filmu i z zapasowego animatiku. Zrobione w kodzie, film po tej zmianie nie był jeszcze puszczony w Studio.
 2. **Neony są za mocne i wyglądają jak flary.** Do zrobienia w etapie 3: portale, okna, klejnoty mieczy i brama mają nie rozlewać się w żółte plamy. Mają mieć kształt i kolor jak w renderze v7 (pomarańczowa obwódka, ciemne pierścienie, biały środek). Kierunek: mniej kawałków z materiałem Neon, ciemniejsze kolory neonu, słabszy Bloom.
 
 Uwagi do testów: trzymanie klatki (`UltHold`) dłużej niż 45,8 s kończy ult na serwerze, więc wraca HUD i FOV 70. Na czas testu trzeba z serwera ustawić `UltActive` z powrotem na true.
