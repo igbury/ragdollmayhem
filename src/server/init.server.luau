@@ -852,8 +852,12 @@ local RESPAWN: any = { MAX_BODIES = 20, POOF = 5, BEHIND = { 30, 22, 14 } }
 -- Who did what is happening to `d` now: whoever's action this thread is running (Wanted.act: their
 -- attack, their rocket, their grenade's fuse, their molotov's fire, their arrow; false for a soldier's
 -- rocket), else the last one who hurt, threw, dropped or carried it (a landing, a machine
--- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself.
+-- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself. The target of a player's ult is theirs
+-- whatever finishes it off while their film plays (server/HeavensArmory).
 local function blameOf(d): (Player?, string?)
+	if d.ultBy then
+		return d.ultBy, "Ability" -- paid like an anime attack (Progression.cash)
+	end
 	local by, weapon = Wanted.culprit(), Wanted.weapon()
 	if by == nil and d.blameAt and os.clock() - d.blameAt < BLAME_FOR then
 		by, weapon = d.blame, d.blameWeapon

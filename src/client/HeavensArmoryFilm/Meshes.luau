@@ -16,15 +16,6 @@ return {
 	["SR_MediumMesh"] = { mesh = "SR_MediumMesh", centre = Vector3.new(0, -13.065, 0), size = Vector3.new(15.978, 54.429, 2.765) }, -- 1232 tris
 	["SR_MediumMesh__SR_Glow"] = { mesh = "SR_MediumMesh", centre = Vector3.new(-0.011, -9.554, 0), size = Vector3.new(2.382, 42.536, 2.429), neon = Color3.new(1, 0.809, 0.351) }, -- 56 tris
 	["SR_MediumMesh__SR_GlowWhite"] = { mesh = "SR_MediumMesh", centre = Vector3.new(0, 0.964, 0), size = Vector3.new(1.429, 1.857, 2.571), neon = Color3.new(1, 0.966, 0.866) }, -- 8 tris
-	["SR_PortalMesh__SR_Glow"] = { mesh = "SR_PortalMesh", centre = Vector3.new(0, 0.025, 0), size = Vector3.new(0.68, 0, 0.68), neon = Color3.new(1, 0.809, 0.351) }, -- 24 tris
-	["SR_PortalMesh__SR_GlowWhite"] = { mesh = "SR_PortalMesh", centre = Vector3.new(0, 0.03, 0), size = Vector3.new(0.48, 0, 0.48), neon = Color3.new(1, 0.966, 0.866) }, -- 24 tris
-	["SR_PortalMesh__SR_PortalRim"] = { mesh = "SR_PortalMesh", centre = Vector3.new(0, 0.01, 0), size = Vector3.new(2.28, 0.02, 2), neon = Color3.new(1, 0.633, 0.093) }, -- 54 tris
-	["SR_PortalMesh__SR_PortalInner"] = { mesh = "SR_PortalMesh", centre = Vector3.new(0, 0.01, 0), size = Vector3.new(1.44, 0, 1.44), neon = Color3.new(1, 0.774, 0.31) }, -- 24 tris
-	["SR_PortalMesh"] = { mesh = "SR_PortalMesh", centre = Vector3.new(0, -0.02, 0), size = Vector3.new(1.72, 0, 1.72) }, -- 24 tris
-	["SR_PortalMesh__SR_PortalHalo"] = { mesh = "SR_PortalMesh", centre = Vector3.new(0, -0.015, 0), size = Vector3.new(2.64, 0, 2.64), neon = Color3.new(1, 0.673, 0.182) }, -- 24 tris
-	["SR_RimMesh__SR_PortalRim"] = { mesh = "SR_RimMesh", centre = Vector3.new(0, 0, 0), size = Vector3.new(2, 0, 2), neon = Color3.new(1, 0.633, 0.093) }, -- 96 tris
-	["SR_RuneMesh__SR_PortalRim"] = { mesh = "SR_RuneMesh", centre = Vector3.new(0, 0, 0), size = Vector3.new(2.769, 0, 2.769), neon = Color3.new(1, 0.633, 0.093) }, -- 320 tris
-	["SR_RuneMesh__SR_GlowWhite"] = { mesh = "SR_RuneMesh", centre = Vector3.new(0, 0.002, 0), size = Vector3.new(1.724, 0, 1.729), neon = Color3.new(1, 0.966, 0.866) }, -- 96 tris
 	["SR_ColBlade"] = { mesh = "SR_ColBlade", centre = Vector3.new(0, -45.06, 0), size = Vector3.new(13.446, 90.88, 3.395) }, -- 340 tris
 	["SR_ColBlade__SR_Glow"] = { mesh = "SR_ColBlade", centre = Vector3.new(0, -34.714, 0), size = Vector3.new(1.5, 52.357, 1.775), neon = Color3.new(1, 0.809, 0.351) }, -- 36 tris
 	["SR_ColZig"] = { mesh = "SR_ColZig", centre = Vector3.new(-0.365, -45.031, 0), size = Vector3.new(25.12, 90.933, 3.399) }, -- 668 tris

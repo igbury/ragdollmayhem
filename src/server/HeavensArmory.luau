@@ -92,9 +92,9 @@ local function finish(player: Player)
 	local body = rootOf(d.model)
 	local at = if body then body.Position else run.root.Position
 	if alive(d) then
-		d.blame, d.blameAt, d.blameWeapon = player, os.clock(), "Ability" -- paid like an anime attack (Progression.cash)
 		K.kill(d)
 	end
+	d.ultBy = nil
 	if run.root.Parent then
 		run.root.Anchored = false
 	end
@@ -139,6 +139,7 @@ local function fire(player: Player, aimed: any)
 	player:SetAttribute(Ult.ACTIVE, true)
 	local run: Run = { d = d, char = char, root = root, wasGod = char:GetAttribute("God"), at = os.clock() }
 	running[player] = run
+	d.ultBy = player -- init's blameOf: the KO is theirs even if something on the map is quicker than the film
 	char:SetAttribute("God", true)
 	root.Anchored = true
 	K.remote:FireClient(player, "film", d.model)
@@ -168,6 +169,10 @@ function HeavensArmory.start(deps: any)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
+		local run = running[player]
+		if run then
+			run.d.ultBy = nil
+		end
 		running[player] = nil
 		lastHit[player] = nil
 	end)

@@ -9,9 +9,9 @@
 -- it stood (anchored and untouchable, the server's) and the real dummy is knocked out on the map when
 -- the film ends ("done"), where the sword field (FIELD_FOR s) then marks the spot.
 --
--- The film itself is client/HeavensArmoryFilm, the Blender bake (stage 2 of the port, vault card "Finisher -
--- deszcz mieczy", "Plan przejścia do gry"); until its meshes are imported in Studio the animatic of v7's beats
--- below (stage 1, built from Parts) plays instead. Stage 3 ports the effects, stage 4 adds the sound.
+-- The film itself is client/HeavensArmoryFilm, the Blender bake with its effects (stages 2 and 3 of the port, vault
+-- card "Finisher - deszcz mieczy", "Plan przejścia do gry"); without its imported meshes the animatic of v7's beats
+-- below (stage 1, built from Parts) plays instead. Stage 4 adds the sound.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -57,6 +57,8 @@ local CARDS = {
 	{ 32.13, 32.17, INK },
 	{ 32.17, 32.2, Color3.new(1, 1, 1) },
 }
+local LOAD_WAIT = 3 -- at most this long in the dark for meshes that are not there yet (the server gives the film about 5 s over)
+local WARM_UP = 0.8
 local NIGHT_AT = 5.3 -- the sky goes dark as the power is let loose
 local PORTALS, PORTAL_FROM, PORTAL_TO = 80, 7.2, 14.5
 local SWORDS, RAIN_FROM, RAIN_TO, FALL = 120, 15.2, 31.2, 0.5
@@ -393,9 +395,22 @@ function HeavensArmory.start()
 		local c = player:GetAttribute(Ult.CHARGE)
 		return type(c) == "number" and c >= Ult.FULL
 	end
+	local loaded, loading = false, false
+	local function load() -- the film's meshes, once
+		if not loading then
+			loading = true
+			task.spawn(function()
+				Baked.preload()
+				loaded = true
+			end)
+		end
+	end
 	local function show()
 		local c = player:GetAttribute(Ult.CHARGE)
 		local share = math.clamp((if type(c) == "number" then c else 0) / Ult.FULL, 0, 1)
+		if share > 0.5 then
+			load() -- well before it can play
+		end
 		fill.Size = UDim2.fromScale(share, 1)
 		hud.Visible = player:GetAttribute("Map") ~= nil and not playing
 		local ready = share >= 1
@@ -472,6 +487,7 @@ function HeavensArmory.start()
 	filmGui.ResetOnSpawn = false
 	filmGui.IgnoreGuiInset = true
 	filmGui.DisplayOrder = 50
+	filmGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	filmGui.Enabled = false
 	filmGui.Parent = player.PlayerGui
 	local overlay = Instance.new("Frame")
@@ -488,6 +504,7 @@ function HeavensArmory.start()
 	skip.TextSize = 16
 	skip.TextColor3 = Color3.new(1, 1, 1)
 	skip.Text = "SKIP  ▶"
+	skip.Modal = true
 	skip.ZIndex = 5
 	skip.Parent = filmGui
 	local skipCorner = Instance.new("UICorner")
@@ -501,19 +518,38 @@ function HeavensArmory.start()
 		playing = true
 		show()
 		local hidden = {} -- the other HUDs, back on afterwards
-		for _, g in player.PlayerGui:GetChildren() do
-			if g:IsA("ScreenGui") and g ~= filmGui and g.Enabled then
-				g.Enabled = false
-				table.insert(hidden, g)
+		local function hide() -- every frame: some turn themselves on again
+			for _, g in player.PlayerGui:GetChildren() do
+				if g:IsA("ScreenGui") and g ~= filmGui and g.Enabled then
+					g.Enabled = false
+					if not table.find(hidden, g) then
+						table.insert(hidden, g)
+					end
+				end
 			end
 		end
-		local clockWas, fovWas = Lighting.ClockTime, camera.FieldOfView
+		hide()
+		local clockWas, fovWas, viewWas = Lighting.ClockTime, camera.FieldOfView, camera.CFrame
 		filmGui.Enabled = true
-		local folder, film = Baked.build(player, target, overlay, CFrame.new(STAGE))
+		overlay.BackgroundColor3, overlay.BackgroundTransparency = INK, 0
+		load()
+		local since = os.clock()
+		while not loaded and os.clock() - since < LOAD_WAIT do
+			task.wait()
+		end
+		local folder, film, leave = Baked.build(player, target, overlay, CFrame.new(STAGE))
 		if not folder or not film then -- the meshes are not imported yet: the animatic
 			folder, film = build(player, target, overlay)
 		end
 		camera.CameraType = Enum.CameraType.Scriptable
+		if leave then -- the baked film warms up in the dark
+			since = os.clock()
+			while os.clock() - since < WARM_UP do
+				film(-1)
+				RunService.RenderStepped:Wait()
+			end
+		end
+		overlay.BackgroundTransparency = 1
 		local started = os.clock()
 		local offset = 0
 		local skipped = false
@@ -531,7 +567,10 @@ function HeavensArmory.start()
 			if type(hold) == "number" then
 				t = hold
 			end
+			hide()
 			skip.Visible = t < Ult.SKIP_TO and not skipped
+			-- the game holds the mouse in the middle in first person: free, for SKIP
+			UserInputService.MouseBehavior, UserInputService.MouseIconEnabled = Enum.MouseBehavior.Default, true
 			film(math.min(t, Ult.LENGTH))
 			if t >= Ult.LENGTH and not finished then
 				finished = true
@@ -547,7 +586,10 @@ function HeavensArmory.start()
 			c:Destroy()
 		end
 		filmGui.Enabled = false
-		Lighting.ClockTime, camera.FieldOfView = clockWas, fovWas
+		if leave then
+			leave()
+		end
+		Lighting.ClockTime, camera.FieldOfView, camera.CFrame = clockWas, fovWas, viewWas
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		camera.CameraType = Enum.CameraType.Custom
 		if humanoid then

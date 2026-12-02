@@ -1,40 +1,46 @@
 --!strict
--- HEAVEN'S ARMORY's film from the Blender bake (stage 2 of the port, vault card "Finisher - deszcz mieczy"):
--- the camera, the two figures and every stage piece exactly as in assets/finisher/sword_rain.blend, frame by frame.
--- The data beside this module is generated (assets/finisher/bake_film.py, export_game.py; never edit it):
+-- HEAVEN'S ARMORY's film from the Blender bake (stages 2 and 3 of the port, vault card "Finisher - deszcz mieczy"):
+-- the camera, the two figures, every stage piece and every effect exactly as in assets/finisher/sword_rain.blend,
+-- frame by frame. Look has the light, the sky and the whole-frame looks, Fx plays the effects, Cards the comic cards.
+-- The data beside this module is generated (assets/finisher/bake_film.py, export_game.py, bake_fx.py; never edit it):
 --   Camera, Figures, Actors1..n: tracks of samples, 12 numbers each: frame, flags (1 shown, 2 hold), x, y, z,
 --     qx, qy, qz, qw, sx, sy, sz (Roblox axes, studs, the plaza's middle at the origin); a value between two
 --     samples is their blend, unless the first holds.
 --   Meshes: the pieces of each scene mesh, as imported in Studio from assets/finisher/upload/HeavensArmory.fbx
 --     into ReplicatedStorage.HeavensArmory (Agor's import). Without that model there is no baked film: build
 --     returns nil and client/HeavensArmory plays its animatic instead.
+--   FxShapes, FxTracks1..n, FxCards: the effects (see Fx and Cards), their shapes imported the same way into
+--     ReplicatedStorage.HeavensArmoryFx; without it the film has no effects and no sky.
 -- The figures are copies of the player and the target with their joints kept (Motor6Ds, or on newer avatars
 -- AnimationConstraints, which have the same C0, C1 and Transform): the root (HumanoidRootPart) is anchored
 -- where the bake puts the LowerTorso and each joint's Transform is set every frame, so any avatar's
 -- proportions and clothes play the same moves.
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Lighting = game:GetService("Lighting")
+
+local Look = require(script:WaitForChild("Look"))
+local Fx = require(script:WaitForChild("Fx"))
+local Cards = require(script:WaitForChild("Cards"))
 
 local Film = {}
 
 local FPS = 30
 local INK = Color3.fromRGB(20, 18, 26)
-local CREAM = Color3.fromRGB(255, 243, 212)
-local WHITE = Color3.new(1, 1, 1)
--- stand-ins for v7's comic cards until stage 3 ports them (film frames, from v7's review): the first blow's
--- black and white, the four cuts through the effect (cream, then black), the slam's black and white (no name
--- card after it: Agor had it taken out)
-local CARDS = {
-	{ 147, 147, INK }, { 148, 150, WHITE },
-	{ 454, 454, CREAM }, { 455, 455, INK }, { 585, 585, CREAM }, { 586, 586, INK },
-	{ 732, 732, CREAM }, { 733, 733, INK }, { 1064, 1064, CREAM }, { 1065, 1065, INK },
-	{ 965, 965, INK }, { 966, 966, WHITE },
-}
-local NIGHT_FROM = 160 -- the sky goes dark as the power is let loose
 -- Roblox's 3D Importer turns the FBX half a turn about Y (an imported mesh's x and z are the scene's -x and -z;
 -- Meshes.luau keeps the scene's axes), so every piece is turned back about its box centre
 local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
-local GROUND = Color3.fromRGB(46, 58, 34)
+-- what would throw a shadow v7 does not have: the sky's pieces onto the plaza, the houses right across it at dusk
+local NO_SHADOW = { "SR_Portal", "SR_Rim", "SR_Rune", "SR_Gate", "SR_Cloud", "SR_House" }
+local MATTE = { SR_PlazaMesh = true, SR_CraterMesh = true } -- (smooth plastic shines like water in the low sun)
+-- The engine works out shadows and lamps round the camera's focus and takes a second or two over a new place, so it stays
+-- where it is the whole film: over the plaza, which it has in reach, and as much of the colossus' fall as that allows.
+local FOCUS = CFrame.new(0, 78, -4)
+local CLOUD = Color3.fromRGB(112, 94, 158)
+local AWAY = CFrame.new(0, 6000, 0) -- (over the sky dome)
+local LAWN = { 100, 130, 160, 190 } -- studs round the plaza's middle: the grass goes over to the field in rings
+-- The colossus slides out of the gate, so what has not come through yet must not show above it: a cylinder in the
+-- clouds' colour hides it, in the thundercloud that stands over the gate (in a silhouette on its own, white).
+local SLEEVE = { from = 775, to = 964, bottom = Vector3.new(0, 181.5, 0), height = 150, radius = 22, colour = Look.neon(34, 22, 54) }
 
 -- the last sample at or before `frame` (1-based sample number)
 local function find(track: { number }, frame: number): number
@@ -107,15 +113,58 @@ local function figure(model: Model?): Model?
 			d.PlatformStand = true
 		end
 	end
-	return copy
+	return copy :: Model
+end
+
+-- the generated data in pieces: name1, name2, ...
+local function parts(name: string): { any }
+	local out: { any } = {}
+	local m = script:FindFirstChild(name .. 1)
+	while m do
+		local data = (require :: any)(m)
+		table.insert(out, data)
+		m = script:FindFirstChild(name .. #out + 1)
+	end
+	return out
+end
+
+-- the effects' shapes by number and by name
+local function shapeBook(shapes: { Fx.Shape }): ((number) -> MeshPart?, (string) -> (MeshPart?, Vector3, Vector3))
+	local model = ReplicatedStorage:FindFirstChild("HeavensArmoryFx")
+	local made: { [number]: MeshPart } = {}
+	local number: { [string]: number } = {}
+	for i, s in shapes do
+		number[s.name] = i
+	end
+	local function get(i: number): MeshPart?
+		local src = not made[i] and model and model:FindFirstChild(shapes[i].name, true)
+		if src and src:IsA("MeshPart") then
+			local p = src:Clone()
+			p.Material, p.Color, p.TextureID = Enum.Material.Neon, Color3.new(1, 1, 1), "" -- it shows its own vertex colours
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			made[i] = p
+		end
+		return made[i]
+	end
+	return get, function(name)
+		local i = number[name]
+		return get(i), shapes[i].centre, shapes[i].size
+	end
+end
+
+-- The meshes a player has not seen yet would turn up late, half way through a shot: asked for in good time, they are there.
+function Film.preload()
+	ContentProvider:PreloadAsync({ ReplicatedStorage:FindFirstChild("HeavensArmory"), ReplicatedStorage:FindFirstChild("HeavensArmoryFx") } :: any)
 end
 
 -- The stage and everything on it, built once per film at `origin`; nil without the imported meshes.
--- Returns the folder (destroy it after) and film(t), which puts everything where it is at second t.
-function Film.build(player: Player, target: Model, overlay: Frame, origin: CFrame): (Folder?, ((number) -> ())?)
+-- Returns the folder (destroy it after), film(t), which puts everything where it is at second t, and leave(), which
+-- gives the map its light back. Before the start (t < 0, in the dark) film(t) has every effect's shape drawn once, small,
+-- before the lens: the engine only gets a mesh ready when it has to draw it, and would be late with it in the film.
+function Film.build(player: Player, target: Model, overlay: Frame, origin: CFrame): (Folder?, ((number) -> ())?, (() -> ())?)
 	local models = ReplicatedStorage:FindFirstChild("HeavensArmory")
 	if not models then
-		return nil, nil
+		return nil, nil, nil
 	end
 	local Meshes = require(script:WaitForChild("Meshes")) :: any
 	local Camera = require(script:WaitForChild("Camera")) :: any
@@ -128,25 +177,37 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 	local folder = Instance.new("Folder")
 	folder.Name = "HeavensArmoryStage"
-	local ground = Instance.new("Part")
-	ground.Anchored, ground.CanCollide, ground.CanQuery, ground.CanTouch = true, false, false, false
-	ground.Size, ground.Material, ground.Color = Vector3.new(800, 1, 800), Enum.Material.Grass, GROUND
-	ground.CFrame = origin * CFrame.new(0, -0.5, 0)
-	ground.Parent = folder
-
-	type Piece = { part: BasePart, centre: Vector3, size: Vector3, scale: Vector3?, shown: boolean? }
-	local actors: { { track: { number }, parts: { Piece } } } = {}
-	local chunks = {}
-	for _, m in script:GetChildren() do
-		if m.Name:match("^Actors%d+$") then
-			table.insert(chunks, m)
-		end
+	local function disc(radius: number, top: number): Part
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Shape, p.Material, p.Size = Enum.PartType.Cylinder, Enum.Material.Fabric, Vector3.new(1, radius * 2, radius * 2)
+		p.CFrame = origin * CFrame.new(0, top - 0.5, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		p.Parent = folder
+		return p
 	end
-	table.sort(chunks, function(a, b)
-		return (tonumber(a.Name:sub(7)) or 0) < (tonumber(b.Name:sub(7)) or 0)
-	end)
-	for _, chunk in chunks do
-		for _, actor in require(chunk) :: any do
+	local rings = { disc(560, -0.3) }
+	for k = #LAWN, 1, -1 do
+		table.insert(rings, disc(LAWN[k], -0.05 * k))
+	end
+	for _, r in rings do
+		r.Material = Enum.Material.Neon
+	end
+	local bed = disc(20.5, 0.03)
+	bed.Color = Color3.fromRGB(34, 28, 28) -- under the plaza, for the joints between its slabs
+
+	local sleeve = Instance.new("Part")
+	sleeve.Anchored, sleeve.CanCollide, sleeve.CanQuery, sleeve.CanTouch, sleeve.CastShadow = true, false, false, false, false
+	sleeve.Shape, sleeve.Material, sleeve.Color = Enum.PartType.Cylinder, Enum.Material.Neon, SLEEVE.colour
+	sleeve.Size = Vector3.new(SLEEVE.height, SLEEVE.radius * 2, SLEEVE.radius * 2)
+	sleeve.CFrame = origin * CFrame.new(SLEEVE.bottom + Vector3.yAxis * SLEEVE.height / 2) * CFrame.Angles(0, 0, math.pi / 2)
+	sleeve.Transparency = 1
+	sleeve.Parent = folder
+
+	local colossus: { number }? = nil
+	type Piece = { part: BasePart, centre: Vector3, size: Vector3, neon: boolean, scale: Vector3?, shown: boolean? }
+	local actors: { { track: { number }, parts: { Piece }, mesh: string, name: string } } = {}
+	for _, chunk in parts("Actors") do
+		for _, actor in chunk do
 			local list: { Piece } = {}
 			for _, piece in pieces[actor.mesh] or {} do
 				local src = models:FindFirstChild(piece.name, true)
@@ -154,8 +215,20 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 					local p = src:Clone()
 					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 					p.Transparency = 1
+					for _, name in NO_SHADOW do
+						if actor.mesh:sub(1, #name) == name then
+							p.CastShadow = false
+						end
+					end
+					if MATTE[actor.mesh] then
+						p.Material = Enum.Material.Fabric
+					end
+					if actor.mesh:sub(1, 8) == "SR_Cloud" and p:IsA("MeshPart") then -- (its own colour is nearly black)
+						p.TextureID, p.Color, p.Material = "", CLOUD, Enum.Material.SmoothPlastic
+					end
 					if piece.info.neon then
-						p.Material, p.Color = Enum.Material.Neon, piece.info.neon
+						p.Material, p.Color = Enum.Material.Neon, Look.GLOW[piece.name:match("__(.+)$")] or piece.info.neon
+						p.CastShadow = false
 						if p:IsA("MeshPart") then
 							p.TextureID = ""
 						end
@@ -166,11 +239,14 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 						end
 					end
 					p.Parent = folder
-					table.insert(list, { part = p, centre = piece.info.centre, size = piece.info.size })
+					table.insert(list, { part = p, centre = piece.info.centre, size = piece.info.size, neon = piece.info.neon ~= nil })
 				end
 			end
+			if actor.mesh == "SR_ColBlade" then
+				colossus = actor.track
+			end
 			if #list > 0 then
-				table.insert(actors, { track = actor.track, parts = list })
+				table.insert(actors, { track = actor.track, parts = list, mesh = actor.mesh, name = actor.name })
 			end
 		end
 	end
@@ -192,7 +268,10 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 				end
 			end
 			copy.Parent = folder
-			table.insert(figures, { model = copy, data = data, hrp = hrp, offset = root.C1 * root.C0:Inverse(), joints = joints, shown = true })
+			local shape = Instance.new("Highlight") -- black in a silhouette, whatever light is still on it
+			shape.FillColor, shape.FillTransparency, shape.OutlineTransparency = Color3.new(), 0, 1
+			shape.DepthMode, shape.Enabled, shape.Adornee, shape.Parent = Enum.HighlightDepthMode.Occluded, false, copy, folder
+			table.insert(figures, { shape = shape, model = copy, data = data, hrp = hrp, offset = root.C1 * root.C0:Inverse(), joints = joints, shown = true })
 		elseif copy then
 			copy:Destroy() -- not an R15 rig: it sits the film out
 		end
@@ -200,27 +279,78 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 	folder.Parent = workspace
 
-	local card = Instance.new("Frame")
-	card.Size, card.BorderSizePixel, card.Visible = UDim2.fromScale(1, 1), 0, false
-	card.Parent = overlay
+	local shapes = require(script:WaitForChild("FxShapes")) :: { Fx.Shape }
+	local shape, named = shapeBook(shapes)
+	local effects = Fx.build(folder, origin, shapes, parts("FxTracks"), shape, IMPORT_TURN, Look.tint)
+	local look, leave = Look.enter(folder, origin, overlay, function(name)
+		local p, _, size = named(name .. "_0")
+		return p, size
+	end, function(lawnColour, fieldColour)
+		for k, r in rings do
+			r.Color = fieldColour:Lerp(lawnColour, (k - 1) / (#rings - 1))
+		end
+	end)
+	local cards = Cards.build(overlay, require(script:WaitForChild("FxCards")), named, IMPORT_TURN)
+	local fade = Instance.new("Frame") -- in (the figures take their first pose a frame late) and out, over the last 0.3 s
+	fade.Size, fade.BorderSizePixel, fade.BackgroundColor3, fade.BackgroundTransparency, fade.ZIndex = UDim2.fromScale(1, 1), 0, INK, 1, 4
+	fade.Parent = overlay
+
+	local warm: { MeshPart } = {}
+	for i in shapes do
+		local src = shape(i)
+		if src then
+			local p = src:Clone()
+			p.Size, p.CFrame = Vector3.one * 0.2, origin * CFrame.new((i % 15 - 7) * 0.3, 1.6 + i // 15 * 0.25, -2)
+			p.Parent = folder
+			table.insert(warm, p)
+		end
+	end
 
 	local camera = workspace.CurrentCamera
 	local moved: { BasePart } = {}
 	local frames: { CFrame } = {}
 	local last = Camera.first + Camera.frames - 1
 	local function film(t: number)
+		if t >= 0 and warm[1] then
+			for _, p in warm do
+				p.CFrame = AWAY -- (kept, so what was got ready stays)
+			end
+			table.clear(warm)
+		end
 		local frame = math.clamp(Camera.first + t * FPS, Camera.first, last)
 		local whole = math.floor(frame + 1e-6)
 
 		local _, eye, view = pose(Camera.track, frame)
 		camera.CFrame = origin * eye
+		camera.Focus = origin * FOCUS
 		camera.FieldOfView = view.X
+		local blade = CFrame.identity
+		if colossus then
+			local _, at = pose(colossus, frame)
+			blade = at
+		end
+		local frameLook = look(frame, origin * eye, blade * Vector3.new(0, -90.5, 0))
+		local keep = frameLook and frameLook.keep -- a silhouette: these and the figures, black on white
+		local bare = if keep then 1 else 0
+		bed.Transparency = bare
+		for _, r in rings do
+			r.Transparency = bare
+		end
+		sleeve.Transparency = if whole >= SLEEVE.from and whole <= SLEEVE.to then 0 else 1
+		sleeve.Color = if keep then Look.neon(255, 255, 255) else SLEEVE.colour
 
 		table.clear(moved)
 		table.clear(frames)
 		for _, a in actors do
-			local shown, cf, s = pose(a.track, frame)
+			local here, cf, s = pose(a.track, frame)
+			if here and keep then
+				here = false
+				for _, name in keep do
+					here = here or a.mesh:sub(1, #name) == name or a.name:sub(1, #name) == name
+				end
+			end
 			for _, pc in a.parts do
+				local shown = here and not (keep and pc.neon)
 				if shown ~= pc.shown then
 					pc.part.Transparency = if shown then 0 else 1
 					pc.shown = shown
@@ -239,6 +369,7 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 		for _, f in figures do
 			local shown, cf = pose(f.data.root, frame)
+			f.shape.Enabled = keep ~= nil
 			if shown ~= f.shown then
 				f.model.Parent = if shown then folder else nil
 				f.shown = shown
@@ -252,19 +383,11 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 			end
 		end
 
-		Lighting.ClockTime = if whole < NIGHT_FROM then 17.4 else 0
-		card.Visible = false
-		for _, c in CARDS do
-			if whole >= c[1] and whole <= c[2] then
-				card.Visible, card.BackgroundColor3, card.BackgroundTransparency = true, c[3], 0
-			end
-		end
-		if whole >= last - 9 then -- the fade out over the last 0.3 s
-			card.Visible, card.BackgroundColor3 = true, INK
-			card.BackgroundTransparency = 1 - math.clamp((frame - (last - 9)) / 9, 0, 1)
-		end
+		effects(if keep and not (frameLook :: any).fx then -1 else frame, origin * eye, keep ~= nil)
+		cards(if t < 0 then -1 else whole)
+		fade.BackgroundTransparency = math.min(1 - math.clamp((frame - (last - 9)) / 9, 0, 1), math.clamp((frame - Camera.first - 2) / 4, 0, 1))
 	end
-	return folder, film
+	return folder, film, leave
 end
 
 return Film

@@ -28,7 +28,7 @@ CELL, SIZE = 16, 256  # atlas cell and image size, px
 
 MESHES = [
     "SR_PlazaMesh", "SR_HouseA", "SR_HouseB", "SR_HouseC",
-    "SR_SwordMesh", "SR_MediumMesh", "SR_PortalMesh", "SR_RimMesh", "SR_RuneMesh",
+    "SR_SwordMesh", "SR_MediumMesh",
     "SR_ColBlade", "SR_ColZig", "SR_ColHilt", "SR_ColGem",
     "SR_GateInnerMesh", "SR_GateMidMesh", "SR_GateOuterMesh", "SR_GateCoreMesh",
     *[f"SR_GateSpokeMesh{i}" for i in range(8)],

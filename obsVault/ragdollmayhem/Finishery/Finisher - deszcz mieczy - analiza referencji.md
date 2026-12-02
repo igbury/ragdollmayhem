@@ -6,7 +6,7 @@ aliases:
 type: animation-reference
 project: Ragdoll Mayhem
 created: 2026-12-01
-status: v7 wysłany i oceniony przez Agora jako „bardzo duża poprawa” (9 propozycji z refek domeny ognia i czerwonej kuli, render przez Blender MCP); w grze nic jeszcze nie ma
+status: w grze (build dev) jako ult HEAVEN'S ARMORY, etapy 1-3 z 5 zrobione i poprawione po uwagach Agora (v8); dalej jego ocena v8 i etap 4 (dźwięk)
 tags:
   - animacja
   - finisher
@@ -17,7 +17,9 @@ tags:
 
 # Finisher: deszcz mieczy z kopuły portali
 
-> [!todo] Stan prac i od czego zacząć (aktualizacja 2026-12-02, podgląd v6)
+> [!todo] Stan prac i od czego zacząć (aktualizacja 2026-12-02, etap 3 w grze)
+> **Teraz (2026-12-02):** film działa w grze w wersji v8 (trafienia w manekina, nowe portale i niebo, miasteczko za domkami, nowe światło). Start następnej sesji: sekcja „v8 w grze”, uwagi Agora do v8, potem etap 4 (dźwięk). Reszta tego bloku to historia prac w Blenderze.
+>
 > **Zrobione:**
 > - Analiza refki klatka po klatce (tabela niżej) i storyboard v1 (~20 s).
 > - Scena budowana kodem w Blenderze: `assets/finisher/sword_rain.py` (zapis: `sword_rain.blend`). Skrypt umie wyrenderować sam fragment: `-- --frames DIR --from 8.4 --to 12.3`.
@@ -527,6 +529,71 @@ Różnice na etap 3 (wygląd, nie ruch):
 2. **Neony są za mocne i wyglądają jak flary.** Do zrobienia w etapie 3: portale, okna, klejnoty mieczy i brama mają nie rozlewać się w żółte plamy. Mają mieć kształt i kolor jak w renderze v7 (pomarańczowa obwódka, ciemne pierścienie, biały środek). Kierunek: mniej kawałków z materiałem Neon, ciemniejsze kolory neonu, słabszy Bloom.
 
 Uwagi do testów: trzymanie klatki (`UltHold`) dłużej niż 45,8 s kończy ult na serwerze, więc wraca HUD i FOV 70. Na czas testu trzeba z serwera ustawić `UltActive` z powrotem na true.
+
+#### Etap 3 zrobiony (2026-12-02): wygląd i efekty
+
+Film w grze wygląda jak v7: światło, niebo, wszystkie efekty, karty komiksowe i kadry uderzeń. Sprawdzony w Studio: każda z 1223 klatek na arkuszach obok v7, potem cały film w normalnym tempie od zera. Nagranie wysłane Agorowi, jego ocena jeszcze nie zapisana.
+
+**Gdzie co jest**
+- `src/client/HeavensArmoryFilm/`: `Look.luau` (światło, niebo, kadry uderzeń, krzywa neonu), `Fx.luau` (odtwarzacz efektów), `Cards.luau` (karty i cięcia), `init.luau` (scena, postacie, kamera).
+- Dane z Blendera: `FxShapes`, `FxTracks1–5`, `FxCards`. Robi je `assets/finisher/bake_fx.py` (Blender MCP, scena `sword_rain.blend`, ok. 31 s).
+- Kształty efektów: 166 siatek (od v8 196) w `ReplicatedStorage.HeavensArmoryFx`, import Agora z `assets/finisher/upload/HeavensArmoryFx.fbx`. Po imporcie ustawić w Edit `DoubleSided = true` i `RenderFidelity = Precise`. **Kolory są w wierzchołkach, więc zmiana koloru wstęgi, dymu albo nieba wymaga nowego importu.** Kolory mieczy i trawy są w `Look.luau` i importu nie wymagają (portali też, ale tylko do v7).
+
+**Skąd brały się „flary”**
+- Mapa ma własny kontrast, nasycenie, Bloomy, Atmosfery i mgłę. Film je na swój czas wyłącza i oddaje (`Look.enter`, `leave`).
+- Obraz filmu to sam `ColorGradingEffect` z `TonemapperPreset = Retro`. Neon ma stromą krzywą: 0,25 → 58, 0,36 → 117, 0,43 → 171, 0,5 → 234, 0,53 → 255 (`Look.neon(r, g, b)`). Poświata zaczyna się powyżej ok. 0,6, więc tylko rdzenie trochę świecą.
+
+**Czego się nauczyłem (przyda się przy każdej cutscence)**
+- **`Camera.Focus`:** silnik liczy cienie i lampy wokół tego punktu, nie wokół kamery. Przy kamerze Scriptable trzeba go ustawić samemu. Nowe miejsce dochodzi dopiero po 1–2 s, więc stoi w jednym punkcie przez cały film (od v8: 0, 78, −4). W pionie sięga ok. 65 studów, dlatego brama na 178 studach świeci światłem otoczenia.
+- **Siatki się spóźniają:** `PreloadAsync` pobiera plik, ale siatka jest gotowa dopiero, gdy silnik ją pierwszy raz narysuje (do 0,3 s). Film ładuje siatki, gdy pasek ulta minie połowę, a przed startem rysuje każdy kształt raz pod czarnym ekranem (0,8 s). ViewportFrame potrzebuje osobnej rozgrzewki.
+- **Sylwetki:** postacie czarne na białej planszy z neonu plus próg czerń–biel w ColorCorrection, bo lampy gasną z opóźnieniem. Negatyw to `Contrast = -2`.
+- **Niebo i trawa z Neonu:** pokazują dokładnie ustawiony kolor i nie błyszczą w niskim słońcu.
+- **Pogoda mapy** (deszcz, śnieg) leci za kamerą także w filmie, więc film ją chowa.
+- **Rojo w Team Create potrafi zdublować skrypty** (`WhichBuild`, `ServerLive`, `ClientLive`, `SharedLive`, nowe moduły). Objaw: menu się nie ładuje, bo klient czeka na złą kopię. Sprawdzić duplikaty i usunąć jedną z pary.
+- **Przegląd każdej klatki z gry:** `UltHold` przesuwany o klatkę co klatkę obrazu i `video_capture` w Studio (limit 30 s na nagranie), potem arkusze z ffmpeg.
+
+**Zmienione przy okazji**
+- KO celu zawsze idzie na konto gracza, nawet gdy w trakcie filmu dobije go ktoś inny (`d.ultBy`). Taki przypadek trafił się dopiero w teście v8 i zadziałał.
+- W filmie kursor jest wolny, żeby dało się kliknąć SKIP. Po filmie kamera wraca tam, gdzie patrzył gracz.
+
+**Świadome różnice od v7**
+- Sylwetki manekina są bez gąszczu mieczy, bo w nim nie było go widać.
+- Nie ma rozmycia ruchu.
+- Brama po otwarciu świeci spokojniej (bez rozlanego blasku), żeby nie wróciły flary.
+
+**Na etap 5 (wydajność):** sama funkcja filmu zajmuje na Macu średnio 4,5 ms na klatkę, najwięcej 10 ms (20.–24. sekunda), na telefonie będzie kilka razy więcej. Najwięcej widocznych naraz: 436 części efektów i 55 tys. trójkątów. `FxTracks` mają ok. 1,3 MB, kropki i gwiazdki to ponad ćwierć próbek. W Studio w tle mierzyło się tylko 15 kl./s, więc płynności na żywo jeszcze nie znam.
+
+**Dalej:** uwagi Agora do etapu 3 (niżej).
+
+#### v8 w grze (2026-12-02): uwagi Agora do etapu 3 i co z nich wyszło
+
+**Uwagi Agora**
+1. Miecze uderzają lekko po prawej od manekina, a duży miecz lekko po lewej, a nie w niego, więc wygląda to dziwnie. Małe miecze mają się w niego wbijać (przynajmniej niektóre), a po uderzeniu wielkiego miecza ma odskakiwać już bez nich.
+2. W pierwszej scenie za bardzo widać pustkę za domkami.
+3. Kręgi wiszą w powietrzu „jak doklejone kółko na niebie”. Przysłał refkę: krąg z cienkich świecących linii i run, przez który widać niebo, białe jądro z długimi promieniami, wstęgi energii obok, fioletowa mgławica i drobinki.
+4. Zapytał, co ze światłem.
+
+**Co zmienione (źródło: `sword_rain.py` i nowa biblioteka `assets/vfx/sky_fx.py`)**
+- **Ciosy:** lista `BLOWS` mówi, w którą część ciała i skąd leci każdy z 12 mieczy, nigdy od strony kamery. Pięć zostaje w ciele (`SR_StuckHero`, `SR_Stuck01/03/08/11`, funkcja `stand_in`: miecz rusza się z kością), reszta rozbłyskuje na nim (`SR_Burst*`). Miecz, za którym leci kamera, przebija manekina od tyłu. Wszystkie wbite znikają w białej klatce uderzenia kolosa.
+- **Kolos** spada na środek placu (`COLOSSUS_AT` = 0), czyli prosto na manekina. Czubek zawisa nad jego głową, kamera jest niżej i patrzy na wprost. Końcowe ujęcia, lądowanie gracza i średnie miecze są przesunięte razem z nim.
+- **Portale:** 94 zamiast 140, w trzech wielkościach i na różnych głębokościach. Krąg to same linie i runy, do tego błysk zawsze przodem do kamery i półprzezroczysta szyba pod obręczą. Otwierają się z pionowej kreski światła, od kręgu za plecami gracza na zewnątrz, i rozpalają się, gdy wylatuje z nich miecz. Druty i obręcz kopuły wyleciały.
+- **Niebo:** fioletowa mgławica skręcona wokół zenitu wchodzi ze słupem światła i zostaje (przygaszona) aż do ciosu kolosa. Do tego 4 wstęgi i 64 drobinki.
+- **Brama** stoi pod wieżą burzowych chmur (`SR_CloudTower*`), która zakrywa kolosa, zanim przejdzie przez bramę.
+- **Za domkami:** góry, zalesione wzgórza, zamek, 46 dalekich domów ze światłami, drzewa, krzaki, droga z płotem i 8 nowych domów w drugim rzędzie. Cztery zestawy kolorów (zachód, noc, kopuła, bordo), funkcja `sky_fx.land`.
+- **Światło w grze (`Look.luau`):** złoto i fioletowe cienie zamiast szarej nocy, słońce podświetla brzegi chmur przy bramie, fioletowa lampa konturowa za manekinem, lampa na każdy cios (`PULSES`), doświetlona twarz gracza, coraz mocniejsze złoto, gdy kolos zawisa.
+
+**Dla następnej sesji**
+- Kształtów efektów jest teraz 196 (Agor zaimportował nowy `HeavensArmoryFx.fbx`). Kolory portali, nieba i krajobrazu też są w wierzchołkach, więc ich zmiana wymaga importu. Cały kształt można przyciemnić bez importu w `Look.tint`.
+- Lampa, która szybko jedzie, świeci z opóźnieniem. Lampa ma stać tam, gdzie będzie potrzebna, i zapalać się kilka klatek wcześniej. Przez pierwsze ok. 3 s w nowym miejscu nie działa żadna, więc pierwsze ujęcie świeci samym światłem otoczenia.
+- Postacie w czarnych sylwetkach robi `Highlight` (czarny, bez obrysu), bo światło lamp zostaje na nich jeszcze przez kilka klatek.
+- `UltHold` trzymany dłużej niż film kończy ult na serwerze: wraca HUD i FOV 70, kadr robi się za szeroki. Długie przeglądy dzielić na odcinki po ok. 27 s i odpalać ult od nowa.
+- `Meshes.luau` i `HeavensArmory.fbx` są przepisane bez starych portali. Zaimportowany model sceny (60 części) nadal pasuje, stare kawałki portali są w nim nieużywane.
+
+**Sprawdzone:** każda klatka filmu na arkuszach z gry, potem po ostatnich poprawkach światła cały film w normalnym tempie od zera (15 kl./s, czyli co druga klatka), bez błędów. Mapa, HUD, kamera, KO i kasa wracają. W jednym przebiegu cel zginął w trakcie filmu, a KO poszło na konto gracza, czyli `ultBy` działa.
+
+**Niesprawdzone:** telefon, płynność na żywo i koszt klatki po tych zmianach (etap 5). Podgląd `sword_rain_preview.mp4` to nadal v7.
+
+**Dalej:** ocena v8 przez Agora, potem etap 4 (dźwięk, skill `roblox-sfx`).
 
 ## Otwarte pytania (do Agora)
 
