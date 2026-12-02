@@ -642,11 +642,13 @@ function PoliceCar.clear()
 	end
 end
 
-Players.PlayerRemoving:Connect(function(player)
+-- Everything `player` spawned to ride goes (they left, or reset the map: server/MapReset).
+function PoliceCar.clearOwned(player: Player)
 	for _, car in table.clone(owned[player] or {}) do
 		car:Destroy()
 	end
 	owned[player] = nil
-end)
+end
+Players.PlayerRemoving:Connect(PoliceCar.clearOwned)
 
 return PoliceCar

@@ -260,6 +260,7 @@ function TutorialHud.start()
 			GrenadeLauncher = `{A}: lob a grenade · six, then a reload`,
 			Extinguisher = `{HA}: foam · {M} + {A}: bash`,
 			Binoculars = `{M}: look, zoom, put down · {A}: spot a dummy for everyone`,
+			Magnet = `{HA}: pull them in · {M}: throw them away`,
 			LeafBlower = `{HA}: blow them away · aim down: hover`,
 			Shield = `{A}: throw the shield · it bounces off walls and comes back`,
 			CosmicPower = `{HA}: cosmic beam`,

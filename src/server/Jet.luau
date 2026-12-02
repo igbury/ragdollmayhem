@@ -18,23 +18,33 @@ local remote = Instance.new("RemoteEvent")
 remote.Name = "JetControl"
 remote.Parent = ReplicatedStorage
 
-local UP = Arms.UP
+local UP, S = Arms.UP, Arms.SCALE
 
-Chopper.kind("Jet", { label = "Fighter Jet", pad = "jet", fit = Vector3.new(48, 14, 74), reach = 26 }, {
+-- ServerStorage.Jet shrunk to Arms.SCALE, made once (its pivot is the origin the places below are measured from)
+local small: Model? = nil
+
+Chopper.kind("Jet", { label = "Fighter Jet", pad = "jet", fit = Vector3.new(48, 14, 74) * S, reach = 26 * S }, {
 	source = function(): Model?
-		return ServerStorage:FindFirstChild("Jet") :: Model?
+		if not small then
+			local full = ServerStorage:FindFirstChild("Jet") :: Model?
+			if full then
+				small = full:Clone()
+				small:ScaleTo(S)
+			end
+		end
+		return small
 	end,
 	chassis = Arms.CHASSIS,
 	solid = {
-		{ "Boom", Vector3.new(44, 1.6, 20), Vector3.new(0, 0.2, 19) + UP }, -- the wings (blasts there count like the body's)
-		{ "Canards", Vector3.new(16, 0.8, 5), Vector3.new(0, 1.3, -8) + UP },
-		{ "Fins", Vector3.new(18, 7, 9), Vector3.new(0, 5.5, 31) + UP },
-		{ "Skid", Vector3.new(1, 3, 6), Vector3.new(-7, 1.5, 28), nil, 1.2 }, { "Skid", Vector3.new(1, 3, 6), Vector3.new(7, 1.5, 28), nil, 1.2 }, -- the ventral fins
-		{ "Skid", Vector3.new(3, 2, 8), Vector3.new(0, 2, -22), nil, 1.2 }, -- under the cockpit: it sits on these three when landed
+		{ "Boom", Vector3.new(44, 1.6, 20) * S, Vector3.new(0, 0.2, 19) * S + UP }, -- the wings (blasts there count like the body's)
+		{ "Canards", Vector3.new(16, 0.8, 5) * S, Vector3.new(0, 1.3, -8) * S + UP },
+		{ "Fins", Vector3.new(18, 7, 9) * S, Vector3.new(0, 5.5, 31) * S + UP },
+		{ "Skid", Vector3.new(1, 3, 6) * S, Vector3.new(-7, 1.5, 28) * S, nil, 1.2 }, { "Skid", Vector3.new(1, 3, 6) * S, Vector3.new(7, 1.5, 28) * S, nil, 1.2 }, -- the ventral fins
+		{ "Skid", Vector3.new(3, 2, 8) * S, Vector3.new(0, 2, -22) * S, nil, 1.2 }, -- under the cockpit: it sits on these three when landed
 	},
 	hub = UP, tailHub = UP, blades = 0,
-	pilot = Vector3.new(0, -0.6, -18.6) + UP, passengers = {},
-	door = Vector3.new(-4, 0, -18.6) + UP, out = 26, ram = { 34, 9 }, armor = 0.6, hold = true,
+	pilot = Vector3.new(0, -0.6, -18.6) * S + UP, passengers = {},
+	door = Vector3.new(-4, 0, -18.6) * S + UP, out = 26 * S, ram = { 34 * S, 9 * S }, armor = 0.6, hold = true,
 	crash = { 95, 150 }, -- (its hardest turn bends its velocity ~35 studs/s a tick, and at its speed the server sees jolts of ~70)
 })
 

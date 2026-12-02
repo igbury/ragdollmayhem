@@ -88,6 +88,10 @@ local UPLOADED = {
 		mesh = 72798429279573, texture = 108458434290001,
 		lo = Vector3.new(-0.435, -0.162, -0.385), hi = Vector3.new(0.435, 0.162, 0.383),
 	},
+	Magnet = { -- (assets/magnet, group model 123295098153923): origin at the bend's bottom, poles up
+		mesh = 121810891091394, texture = 72177756967472,
+		lo = Vector3.new(-0.593, -0.022, -0.2), hi = Vector3.new(0.593, 1.379, 0.2),
+	},
 	-- the comic packs (assets/firearms, melee, specials) in place of the old weapons.blend ones; the pieces are client/Inspect's
 	Handgun = {
 		mesh = 90567409012146, texture = 76276215329832,

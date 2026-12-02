@@ -43,6 +43,8 @@ WEAPONS = {
         ("Harpoon", "Grappler_Body", {}, 1.5),
         ("Boilgun", "WaterGun_Body", {"WaterGun_Tank": "Tank"}, 1.45),  # the tank: untextured, see-through in UPLOADED
         ("Frostgun", "FreezeRay_Body", {}, 1.1))},
+    # the comic horseshoe magnet (assets/magnet): origin at the bend's bottom, poles up
+    "Magnet": ("../magnet/Magnet_Comic_Roblox.blend", "Magnet_Main", {}, {"pack": True}),
 }
 INK_UV = (0.993, 0.993)
 

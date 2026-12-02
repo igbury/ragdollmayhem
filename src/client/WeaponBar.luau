@@ -86,6 +86,7 @@ local ABOUT = {
 	GrenadeLauncher = "Six lobbed grenades, then a reload",
 	Extinguisher = "Hold: foam puts out fires, they slip. Aim + click: bash",
 	Binoculars = "Right click: look and zoom. Click: spot a dummy through walls",
+	Magnet = "Hold: pull the ragdolls in front of you to you. Right click: throw them away",
 	LeafBlower = "Hold: blow them off their feet. Aim down: hover",
 	Shield = "Throw it: it spins flat, glances off walls and always comes back to you",
 	WebShot = "Click: web them to the wall behind them",

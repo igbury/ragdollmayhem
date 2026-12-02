@@ -116,7 +116,16 @@ Map.holds = 0
 
 -- fn() `seconds` from now, but not while a disaster holds the map: then once it is over, each at a
 -- random moment in the next few seconds, so the whole map does not snap back in one frame.
+-- Every fn still owed sits in `owed` until it runs: Map.reset runs them all at once.
+local owed: { [() -> ()]: boolean } = {}
 local function later(seconds: number, fn: () -> ())
+	local function once()
+		if owed[once] then
+			owed[once] = nil
+			fn()
+		end
+	end
+	owed[once] = true
 	task.delay(seconds, function()
 		if Map.holds > 0 then
 			repeat
@@ -124,7 +133,7 @@ local function later(seconds: number, fn: () -> ())
 			until Map.holds == 0
 			task.wait(math.random() * 6)
 		end
-		fn()
+		once()
 	end)
 end
 
@@ -779,7 +788,7 @@ local function buildStructure(kind: string, origin: CFrame, layered: boolean?, k
 	local model = Instance.new("Model")
 	model.Name = kind
 	local bricks = {}
-	layered = layered and not INSTANT[kind]
+	layered = layered and not INSTANT[kind] and not Map.resetting -- (Map.reset: all of it back at once)
 	-- add(x, y, z, color, material, size?): a cube of `size` (default CUBE) on the cube grid.
 	-- add(cframe, size, color, material): a box of any Vector3 size, placed in origin space. Returns the part.
 	-- The second argument, a Random seeded by where the structure stands: the same spot always builds the
@@ -987,6 +996,26 @@ local function repair(model: Model)
 	end
 	buildStructure(model.Name, origin, true, keep)
 	discard(model) -- same frame as the new one appears: the bricks that stayed never blink
+end
+
+-- The whole map as the server built it, now (server/MapReset, R held): every tile and fallen structure owed
+-- comes back, every damaged one is mended, the loose bricks go. Whole at once, no sliding in.
+Map.resetting = false
+function Map.reset()
+	Map.resetting = true
+	for once in table.clone(owed) do
+		task.spawn(once) -- (a fallen structure waits there while a car is still in its room)
+	end
+	for _, model in folder:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute("Origin") and not model:GetAttribute("Rebuilding")
+			and bulk(model:GetChildren()) < (model:GetAttribute("Total") or 0) - 1 then
+			repair(model)
+		end
+	end
+	Map.resetting = false
+	for _, p in table.clone(loose) do
+		p:Destroy()
+	end
 end
 
 -- Each hit restarts the structure's clock; IDLE_REPAIR after the last one it mends itself.

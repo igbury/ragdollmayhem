@@ -20,6 +20,8 @@
 --  * LeafBlower: held, a cone of wind: dummies in it stagger back, BLOW_TOPPLE s of it knocks them down
 --    and blows them away (marked like a punt: a wall they hit hurts); loose parts blow away too. Aimed
 --    at the ground it lifts the one holding it (client useWeapon, weapon.thrust).
+--  * Magnet: held, a cone that knocks the dummies in it down and pulls them in to hang just in front (pull);
+--    right mouse (MagnetPush) blasts the held ones and those in a wide cone away (repel).
 --  * WebShot: sticks the dummy to the wall behind it (or the floor) for a while.
 --  * GroundSlam: the landing of the client's leap: a shockwave that throws the dummies round it.
 --  * LaserVisor: worn on the head while it is out; held, short green laser bolts from its slit.
@@ -104,13 +106,20 @@ function Specials.init(deps)
 	end
 	task.spawn(Specials.flameTouch)
 	Players.PlayerRemoving:Connect(function(player)
-		for _, list in { charges[player], mines[player] } do
-			for _, p in list do
-				p:Destroy()
-			end
-		end
-		charges[player], mines[player], spin[player], nextPatch[player], lastSound[player] = nil, nil, nil, nil, nil
+		Specials.clearPlayer(player)
+		spin[player], nextPatch[player], lastSound[player] = nil, nil, nil
 	end)
+end
+
+-- `player`'s C4 and mines go (they left, or reset the map: server/MapReset).
+function Specials.clearPlayer(player: Player)
+	for _, list in { charges[player], mines[player] } do
+		for _, p in list do
+			p:Destroy()
+		end
+	end
+	charges[player], mines[player] = nil, nil
+	player:SetAttribute("C4Out", nil)
 end
 
 -- A clip of shared/Sfx by name, at `position`; nothing while that clip is not uploaded / approved yet.
@@ -1810,6 +1819,107 @@ local function spot(weapon, player: Player, char: Model, origin: Vector3, dir: V
 	end
 end
 
+-- Magnet: held, the dummies in a cone in front are knocked down and pulled in to a spot PULL_HOLD studs in
+-- front of the holder, where they hang while it is held; one caught keeps coming even out of the cone
+-- (pulled: the last tick that had it). The client draws the field (Fx Magnet) from the torsos it sends.
+local PULL_CONE = math.cos(math.rad(30))
+local PULL_HOLD = 6 -- studs in front of the holder's root where the bodies end up
+local PULL_KEEP = 0.35 -- s: a body caught this recently is still pulled wherever it is
+local PULL_MAX = 8 -- bodies at once
+local pulled: { [any]: { by: Player, last: number } } = setmetatable({}, { __mode = "k" }) :: any
+local PUSH_FREE = 1 -- s a body thrown off (repel) is let go of by the pull, even with the trigger still held
+local pushed: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- [d] = os.clock() of the throw
+local function pull(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local now = os.clock()
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	local spot = root.Position + (if flat.Magnitude > 0.05 then flat.Unit else root.CFrame.LookVector) * PULL_HOLD + UP * 1.5
+	local params = exclude(char)
+	local caught, torsos = 0, {}
+	for model, d in K.dummies do
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		local to = torso and torso.Position - origin
+		if not to or caught >= PULL_MAX then
+			continue
+		end
+		if now - (pushed[d] or -math.huge) < PUSH_FREE then
+			continue
+		end
+		local p = pulled[d]
+		local held = p and p.by == player and now - p.last < PULL_KEEP and to.Magnitude < weapon.range * 1.3
+		if not held then
+			if to.Magnitude > weapon.range or to.Magnitude < 0.1 or to.Unit:Dot(dir) < PULL_CONE then
+				continue
+			end
+			local seen = workspace:Raycast(origin, to, params)
+			if seen and not seen.Instance:IsDescendantOf(model) then
+				continue
+			end
+		end
+		pulled[d] = { by = player, last = now }
+		caught += 1
+		table.insert(torsos, torso)
+		takeOver(d)
+		if d.state ~= "Dead" then
+			K.knockDown(d, 1.5, "Knocked down")
+		end
+		local way = spot - (torso :: BasePart).Position
+		local speed = math.min(weapon.push, way.Magnitude * 5) -- full speed far off, easing into the spot
+		-- (+ a little lift: the velocity is set once a tick, gravity pulls it down in between)
+		setVelocity(d, (if way.Magnitude > 0.05 then way.Unit * speed else Vector3.zero) + UP * workspace.Gravity * 0.05)
+	end
+	K.fx:FireAllClients("Magnet", char, origin, dir, weapon.range, torsos)
+end
+
+-- Magnet, right mouse (MagnetPush): the poles flipped. Whatever it holds, and whatever is in a wide cone in
+-- front, is blasted away from the holder, lifted, and lands its first hits hard (a punt, like the gravity gun's).
+local PUSH_CONE = math.cos(math.rad(50))
+local function repel(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local now = os.clock()
+	local params = exclude(char)
+	local torsos = {}
+	local ahead = Vector3.new(dir.X, 0, dir.Z)
+	ahead = if ahead.Magnitude > 0.05 then ahead.Unit else root.CFrame.LookVector
+	for model, d in K.dummies do
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		local to = torso and torso.Position - origin
+		if not to or to.Magnitude < 0.1 then
+			continue
+		end
+		local p = pulled[d]
+		if not (p and p.by == player and now - p.last < 1) then -- not ours just now: only in range, in the cone, in sight
+			if to.Magnitude > weapon.range or to.Unit:Dot(dir) < PUSH_CONE then
+				continue
+			end
+			local seen = workspace:Raycast(origin, to, params)
+			if seen and not seen.Instance:IsDescendantOf(model) then
+				continue
+			end
+		end
+		pulled[d], pushed[d] = nil, now
+		table.insert(torsos, torso)
+		takeOver(d)
+		if d.state ~= "Dead" then
+			K.knockDown(d, 2.5, "Knocked down")
+		end
+		local away = Vector3.new(to.X, 0, to.Z)
+		away = if away.Magnitude > 0.05 then away.Unit + ahead else ahead -- out from us, bent along the aim
+		away = if away.Magnitude > 0.05 then away.Unit else ahead
+		-- the closer, the harder (a held body sits ~6 studs out: full power)
+		local power = weapon.push * math.clamp(1.3 - to.Magnitude / weapon.range, 0.5, 1)
+		setVelocity(d, away * power + UP * 40, 4)
+		d.punt = { by = player, untilTime = now + GRAV_PUNT_TIME }
+	end
+	K.fx:FireAllClients("MagnetPush", char, origin, dir, torsos)
+end
+
 local HANDLERS = {
 	FlameOn = flameOn,
 	FlameBeam = flameBeam,
@@ -1819,6 +1929,8 @@ local HANDLERS = {
 	GroundSlam = groundSlam,
 	CosmicPower = cosmic,
 	LeafBlower = blow,
+	Magnet = pull,
+	MagnetPush = repel,
 	Railgun = railgun,
 	GrenadeLauncher = lob,
 	Extinguisher = foam,

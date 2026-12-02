@@ -85,6 +85,10 @@ return {
 	-- binoculars: right mouse raises them and zooms as the sniper's scope does (client/BinocularView); a click
 	-- spots the dummy under the cross: everyone sees it through walls for `spot` s (server/Specials spot)
 	{ id = "Binoculars", name = "BINOCULARS", tag = "gun", short = "BINO", kind = "scope", cd = 0.5, range = 900, spot = 15 },
+	-- magnet (assets/magnet): held, a cone out to `range` that drops the dummies in it and pulls them in to the
+	-- holder at up to `push` studs/s; they hang a few studs in front until it is let go (server/Specials pull)
+	{ id = "Magnet", name = "MAGNET", tag = "gun", short = "MAG", kind = "gun", auto = true, cd = 0.1, range = 70, push = 55,
+		alt = { id = "MagnetPush", equipId = "Magnet", cooldownGroup = "MagnetPush", kind = "gun", cd = 0.8, range = 40, push = 110 } },
 	-- cosmic power: an ability, no weapon in hand: held, a beam of comic cosmic energy from the palm that
 	-- holds on the dummy under the crosshair (server/Specials cosmic, client Fx Cosmic)
 	{ id = "CosmicPower", name = "COSMIC POWER", tag = "power", short = "CSMC", kind = "gun", auto = true, cd = 0.1, range = 70, dmg = 0.5, push = 20 },

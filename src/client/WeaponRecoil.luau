@@ -28,6 +28,8 @@ local PROFILES = {
 	GrenadeLauncher = { back = 5.5, pitch = 6.5, speed = 26 },
 	Extinguisher = { back = 0.5, pitch = 0.4, speed = 40 },
 	LeafBlower = { back = 0.5, pitch = 0.4, speed = 40 },
+	Magnet = { back = 0.15, pitch = 0.1, speed = 40 },
+	MagnetPush = { back = 1.6, pitch = 2, speed = 28 },
 }
 
 local function step(position: Vector3, velocity: Vector3, speed: number, dt: number): (Vector3, Vector3)

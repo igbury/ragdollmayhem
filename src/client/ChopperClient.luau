@@ -33,7 +33,7 @@ local KINDS = { -- forward: studs/s; land: studs under the cabin's middle that c
 	AttackHeli = { forward = 95, land = 7.4, dist = 62, up = 21 },
 	-- the jet's own: jet (a throttle), accel, climb/sink, turn (rad/s), roll (bank in a full turn), ceiling; hold: hovers while spooling;
 	-- range: studs from the arena's middle past which it turns back by itself (the maps lie within ~900)
-	Jet = { forward = 240, land = 7.6, dist = 100, up = 30, jet = true, accel = 70, climb = 80, sink = 70, turn = 1.1, roll = math.rad(65), ceiling = 600, hold = true, range = 1300 },
+	Jet = { forward = 240, land = 7.6 * Jet.KIT.arms.SCALE, dist = 100 * Jet.KIT.arms.SCALE, up = 30 * Jet.KIT.arms.SCALE, jet = true, accel = 70, climb = 80, sink = 70, turn = 1.1, roll = math.rad(65), ceiling = 600, hold = true, range = 1300 },
 }
 -- what each armed one fires (client/AttackHeli.arm), its hint and touch buttons
 local ARMED = {

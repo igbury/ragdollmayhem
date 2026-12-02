@@ -239,6 +239,10 @@ local mv = {
 	simple = function(): boolean return false end, -- the easy touch controls are on (TouchControls replaces it)
 	sprintHeld = false, -- Shift
 	freeCursor = false, -- O: a free cursor in third person
+	AIM_TAP = 0.25, -- s: a right click shorter than this keeps the sights up (mv.ended; a touchpad cannot hold both buttons)
+	aimLatch = false, -- the sights are up from such a tap
+	aimPress = nil :: number?, -- when the right button went down
+	altAt = 0, -- when an alt with its own cooldown (the magnet's push) was last used
 	ctrlCursor = false, -- Ctrl toggles: a free cursor in any view
 	sprintToggle = false, -- gamepad / touch: press to run, stops when you stop moving
 	crouchHeld = false,
@@ -548,7 +552,7 @@ do
 end
 local controls = label({
 	Visible = false, -- H shows it (below); the weapons have their own bar now (WeaponBar)
-	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nZ  Slow motion (how slow: Toolbox, SETTINGS)\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
+	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nZ  Slow motion (how slow: Toolbox, SETTINGS)\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive, hold R  Reset the map\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
 	TextSize = 14,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextYAlignment = Enum.TextYAlignment.Bottom,
@@ -597,7 +601,7 @@ do
 	for i, chip in {
 		{ "V", "TOGGLE PERSPECTIVE", Enum.KeyCode.V, "VIEW" }, { "E", "GRAB", Enum.KeyCode.E, "GRAB" }, { "Q", "ARSENAL", Enum.KeyCode.Q, "🎒" },
 		{ "F", "DRAG", Enum.KeyCode.F }, { "TAB", "TOOLBOX", Enum.KeyCode.Tab }, { "CTRL", "FREE MOUSE", Enum.KeyCode.LeftControl },
-		{ "Z", "SLOW MOTION", Enum.KeyCode.Z },
+		{ "Z", "SLOW MOTION", Enum.KeyCode.Z }, { "R", "HOLD: RESET MAP", Enum.KeyCode.R },
 	} do
 		if i % 3 == 1 then
 			row = Instance.new("Frame")
@@ -1180,6 +1184,7 @@ local HOLD = {
 	Extinguisher = { grip = CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
 		body = CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
 		hand = Vector3.new(0.25, 0.3, 0), support = Vector3.new(0.25, -1.1, 0), scale = 0.7, both = true }, -- by its carrying lever, the tank across in front, its far end in the left hand
+	Magnet = { grip = CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -0.15, 0), hand = Vector3.new(-0.1, 0.1, 0), scale = 0.8 }, -- by the bend, the poles at the crosshair
 	Binoculars = { grip = CFrame.new(-0.72, 0.28, -0.3), hand = Vector3.new(-0.12, 0, 0.1), support = Vector3.new(-0.72, -0.1, 0.3), scale = 1.8, both = true }, -- a barrel in each hand
 	Gravgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.1, -0.3, 0.2), support = Vector3.new(-0.54, 0.17, -0.29), scale = 0.75 }, -- support: the ribbed side grip (scaled), held two-handed always
 	-- held in the fist (thrown / placed)
@@ -1633,6 +1638,8 @@ if RunService:IsStudio() then
 			aiming = arg == true or type(arg) == "number" and arg > 0
 			weaponVisual.scope.zoom = if type(arg) == "number" then arg elseif aiming then 1 else 0 -- the sniper's scope step
 			return aiming
+		elseif cmd == "aiming" then -- (read only) the sights up, and whether a right-click tap left them so
+			return aiming, mv.aimLatch
 		elseif cmd == "hold" then -- the trigger held (auto weapons, the minigun's spin, the chainsaw)
 			punching = arg == true
 			return punching
@@ -2277,11 +2284,23 @@ mv.began = function(input, processed)
 		elseif Weapons[weaponIndex].id == "Gravgun" then
 			weaponVisual.gravToggle() -- no sights on it: right mouse pulls / drops
 		elseif Weapons[weaponIndex].alt then
-			if not Menu.active then
-				useWeapon(Weapons[weaponIndex].alt) -- the rift gun's second rift: no sights either
+			local alt = Weapons[weaponIndex].alt
+			if alt.cooldownGroup == alt.id then -- its own cooldown (the magnet's push): the held pull's shots don't block it
+				if os.clock() - (mv.altAt or 0) < alt.cd then
+					return
+				end
+				mv.altAt, lastWeaponUse = os.clock(), 0
 			end
+			if not Menu.active then
+				useWeapon(alt) -- the rift gun's second rift, the magnet's push: no sights either
+			end
+		elseif mv.aimLatch and aiming then -- a tap had left the sights up (mv.ended): this click takes them down
+			mv.aimLatch, aiming = false, false
+			return
 		else
-			aiming = true
+			aiming, mv.aimLatch = true, false
+			-- a real right mouse button (not the touch AIM's stand-in): mv.ended times the press
+			mv.aimPress = if typeof(input) ~= "table" and input.UserInputType == Enum.UserInputType.MouseButton2 then os.clock() else nil
 		end
 		if Weapons[weaponIndex].id == "C4" and (player:GetAttribute("C4Out") or 0) > 0 and not Menu.active then
 			useWeapon(Weapons[weaponIndex], nil, true) -- the remote in the left hand: every charge goes off
@@ -2315,6 +2334,7 @@ mv.began = function(input, processed)
 		end
 		local result = aim(60)
 		actionRemote:FireServer("revive", result and dummyOf(result.Instance) and result.Instance)
+		task.spawn(require(script.MapReset).press) -- held on: the whole map reset (client/MapReset)
 	elseif input.KeyCode == Enum.KeyCode.B then -- scan: X-ray the whole dummy you are looking at
 		local result = aim(60)
 		local dummy = result and dummyOf(result.Instance)
@@ -2364,7 +2384,14 @@ mv.ended = function(input)
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.ButtonL2 then
 		if not weaponVisual.scope.HAS[Weapons[weaponIndex].id] then -- the scope stays up until clicked off
-			aiming = false
+			-- a quick tap of the right button keeps the sights up until the next right click: on a laptop
+			-- touchpad both buttons cannot be held at once, so this is how one aims and shoots together
+			if mv.aimPress and aiming and os.clock() - mv.aimPress < mv.AIM_TAP then
+				mv.aimLatch = true
+			elseif not mv.aimLatch then
+				aiming = false
+			end
+			mv.aimPress = nil
 		end
 	end
 end

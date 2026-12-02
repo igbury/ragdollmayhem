@@ -51,7 +51,7 @@ local function promptPass(id: string, ability: boolean): boolean
 end
 local TABS = { "melee", "gun", "thrown", "medical", "misc", "ride", "premium" } -- the bookmarks, top down
 -- weapons pulled out of their tag's bookmark into MISC
-local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true, Extinguisher = true, Binoculars = true }
+local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true, Extinguisher = true, Binoculars = true, Magnet = true }
 local function kindOf(w): string
 	local tag = w.tag
 	return if MISC[w.id] then "misc" elseif tag == "heavy" or tag == "thrown" then "thrown" elseif tag == "tool" then "medical" elseif KINDS[tag] then tag else "ability"

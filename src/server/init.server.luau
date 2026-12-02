@@ -2023,7 +2023,7 @@ local function clearBlocks(player: Player)
 end
 Players.PlayerRemoving:Connect(clearBlocks)
 
-local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true, slow = true } -- slam / kick / dive: the handler below
+local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true, slow = true, resetmap = true } -- slam / kick / dive: the handler below
 actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, extra3, extra4)
 	if action == "opened" then -- a menu opened, for the Menus funnel (server/Funnels checks the name)
 		Progress.Funnels.menu(player, arg)
@@ -2067,6 +2067,14 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 				root.AssemblyLinearVelocity = Vector3.zero
 				root.Anchored = true
 			end
+		end
+		return
+	end
+	if action == "resetmap" then -- R held: the map as at the start (server/MapReset); the client fades back in on the answer
+		local why = require(script.MapReset).run(player)
+		fxRemote:FireClient(player, "MapReset", nil, why == nil)
+		if why then
+			fxRemote:FireClient(player, "Notice", nil, why, "RESET MAP")
 		end
 		return
 	end
@@ -4666,4 +4674,33 @@ Tutorial.start({
 		end
 	end,
 	done = Progress.touch,
+})
+-- R held: the player's map back as the server built it (server/MapReset)
+require(script.MapReset).start({
+	spawns = SPAWNS, dummies = dummies, gibs = gibFolder, Map = Map,
+	clearPlayer = function(player: Player)
+		if held[player] then
+			release(held[player], Vector3.zero)
+		end
+		clearBlocks(player)
+		PoliceCar.clearOwned(player)
+		require(script.Specials).clearPlayer(player)
+		require(script.Rifts).clear(player)
+		Wanted.set(player, 0)
+	end,
+	restock = function(map: string) -- the dummies the server puts on that map at start (above)
+		local spots = if map == "FACTORY" then Factory.DUMMY_SPOTS elseif map == "PORT" then Port.DUMMY_SPOTS
+			elseif map == "CITY SQUARE" then City.DUMMY_SPOTS else nil
+		if not spots then -- the arena: a ring of 8 round the middle
+			spots = {}
+			for i = 1, 8 do
+				local angle = i / 8 * math.pi * 2
+				table.insert(spots, Vector3.new(math.cos(angle) * 25, 4, math.sin(angle) * 25))
+			end
+		end
+		for _, spot in spots do
+			trimDummies()
+			spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
+		end
+	end,
 })

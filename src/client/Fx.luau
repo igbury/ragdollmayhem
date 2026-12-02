@@ -1315,7 +1315,7 @@ local HIT_STRENGTH = {
 	Katana = 1.5, KnifeSlash = 1, Spear = 1.4, Lightsaber = 1.6, Baton = 1.3,
 	Sniper = 2.4, Revolver = 1.2, Shotgun = 1.1, Harpoon = 1.4, Knife = 1.2,
 	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, NailGun = 0.4, BalloonGun = 0, LeafBlower = 0, ShrinkRay = 0, GrowRay = 0, RiftGun = 0, RiftGunB = 0,
-	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, Binoculars = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
+	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, Binoculars = 0, Magnet = 0, MagnetPush = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
 	-- (the throwables' blasts shake on their own; the grapple's kick has its own)
 	Grenade = 0, Molotov = 0, TNT = 0, C4 = 0, Landmine = 0, Rocket = 0, Bandage = 0, Cast = 0, Balloon = 0, HealSyringe = 0,
 }
@@ -1602,8 +1602,8 @@ local WIND_TRAIL = 0.35 -- s a wind line's tail lingers
 
 -- One wind line: an invisible point flying `path(alpha)` for `dur` s with a white Trail behind it
 -- (the point waits WIND_TRAIL s at its end so the tail runs out instead of vanishing).
-local function windLine(dur: number, width: number, path: (number) -> Vector3)
-	local p = part(Enum.PartType.Ball, WIND)
+local function windLine(dur: number, width: number, path: (number) -> Vector3, color: Color3?)
+	local p = part(Enum.PartType.Ball, color or WIND)
 	p.Transparency = 1
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Position, a1.Position = Vector3.new(0, width / 2, 0), Vector3.new(0, -width / 2, 0)
@@ -1611,7 +1611,7 @@ local function windLine(dur: number, width: number, path: (number) -> Vector3)
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
 	trail.FaceCamera = true
-	trail.Color = ColorSequence.new(WIND)
+	trail.Color = ColorSequence.new(color or WIND)
 	trail.Transparency = WIND_FADE
 	trail.WidthScale = WIND_TAPER
 	trail.LightEmission = 0.4
@@ -1623,6 +1623,74 @@ local function windLine(dur: number, width: number, path: (number) -> Vector3)
 	run(total, { p }, function(a)
 		p.CFrame = CFrame.new(path(math.min(a * total / dur, 1)))
 	end)
+end
+
+-- The magnet's pull (server/Specials pull, one per tick while it is held): comic field lines, red and blue
+-- like its two poles, curving in from every body it holds to the poles' tips, sparks drawn in at the tips
+-- and a glint on a caught body now and then. With nothing caught, a couple of faint lines from the cone's
+-- far end show it working.
+local MAGNET_TIPS = Vector3.new(0, 1.3, 0) -- between the poles' tips in WeaponMeshes UPLOADED Magnet (assets/magnet)
+local FIELD = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(80, 170, 255) }
+function EVENTS.Magnet(shooter: Model?, from: Vector3, dir: Vector3, range: number, torsos: { BasePart }?)
+	local cf = shooter == player.Character and Fx.weaponPoint and Fx.weaponPoint("Magnet", MAGNET_TIPS)
+	local tips = if cf then cf.Position else from + dir * 2
+	local right = dir:Cross(UP)
+	right = if right.Magnitude > 0.01 then right.Unit else Vector3.xAxis
+	local starts, caught = {}, torsos or {}
+	for i, torso in caught do
+		if torso.Parent and i <= few(6) then
+			table.insert(starts, torso.Position)
+			if rng:NextNumber() < 0.25 then
+				Fx.glint(torso.Position + rng:NextUnitVector(), 1.1, FIELD[rng:NextInteger(1, 2)], 0.15)
+			end
+		end
+	end
+	if #starts == 0 then
+		for _ = 1, few(2) do
+			local aim = (dir + rng:NextUnitVector() * 0.3).Unit
+			table.insert(starts, tips + aim * range * rng:NextNumber(0.3, 0.6))
+		end
+	end
+	for k, start in starts do
+		for j = 1, (if #caught == 0 then 1 else few(2)) do
+			-- a field line: bowed out to one side, faster as it nears the magnet
+			local side = right * rng:NextNumber(-1, 1) + UP * rng:NextNumber(-0.4, 1)
+			local bow = math.min((tips - start).Magnitude * 0.25, 4)
+			local color = FIELD[(k + j) % 2 + 1]
+			windLine(rng:NextNumber(0.28, 0.4), if #caught == 0 then 0.1 else 0.2, function(a)
+				local t = a * a
+				return start:Lerp(tips, t) + side * bow * math.sin(math.pi * t)
+			end, color)
+		end
+	end
+	if rng:NextNumber() < 0.6 then
+		Fx.sparks(tips, 3, -1.6, FIELD[rng:NextInteger(1, 2)], nil, 0.3) -- drawn in to the tips
+	end
+end
+
+-- Magnet, right mouse (server/Specials repel): a red/blue shock ring off the poles, field lines thrown out
+-- from the tips to every body it hit, sparks flying out.
+function EVENTS.MagnetPush(shooter: Model?, from: Vector3, dir: Vector3, torsos: { BasePart }?)
+	local cf = shooter == player.Character and Fx.weaponPoint and Fx.weaponPoint("Magnet", MAGNET_TIPS)
+	local tips = if cf then cf.Position else from + dir * 2
+	local face = CFrame.lookAt(tips, tips + dir) * CFrame.Angles(math.pi / 2, 0, 0) -- the ring's plane across the aim
+	Fx.ring(face, 0.5, 7, 0.35, FIELD[1], { thick = 0.5, height = 0.25 })
+	Fx.ring(face * CFrame.new(0, -1.5, 0), 0.3, 5, 0.4, FIELD[2], { thick = 0.4, height = 0.2, ink = false })
+	Fx.glint(tips, 2.2, Color3.new(1, 1, 1), 0.08)
+	Fx.sparks(tips, few(8), 3, FIELD[rng:NextInteger(1, 2)], dir, 0.35)
+	local right = dir:Cross(UP)
+	right = if right.Magnitude > 0.01 then right.Unit else Vector3.xAxis
+	for i, torso in torsos or {} do
+		if torso.Parent and i <= few(6) then
+			local to = torso.Position
+			local side = right * rng:NextNumber(-1, 1) + UP * rng:NextNumber(0, 1)
+			local bow = math.min((to - tips).Magnitude * 0.2, 3)
+			windLine(0.3, 0.25, function(a) -- out fast, easing as it reaches the body
+				local t = out(a)
+				return tips:Lerp(to, t) + side * bow * math.sin(math.pi * t)
+			end, FIELD[i % 2 + 1])
+		end
+	end
 end
 
 function EVENTS.Blow(shooter: Model?, from: Vector3, dir: Vector3, range: number)
@@ -3255,8 +3323,8 @@ function EVENTS.Splat(_, position: Vector3, dir: Vector3, other: BasePart?)
 end
 
 -- What the server has to tell this player alone.
-function EVENTS.Notice(_, text: string)
-	pcall(game.StarterGui.SetCore, game.StarterGui, "SendNotification", { Title = "HELIPAD", Text = text, Duration = 4 })
+function EVENTS.Notice(_, text: string, title: string?)
+	pcall(game.StarterGui.SetCore, game.StarterGui, "SendNotification", { Title = title or "HELIPAD", Text = text, Duration = 4 })
 end
 
 -- A tomato to your own face: red pulp all over the screen, sliding down and fading.

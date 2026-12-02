@@ -260,12 +260,15 @@ function Rifts.init(deps)
 			end
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(player)
-		for _, m in open[player] or {} do
-			m:Destroy()
-		end
-		open[player] = nil
-	end)
+	Players.PlayerRemoving:Connect(Rifts.clear)
+end
+
+-- `player`'s rifts close (they left, or reset the map: server/MapReset).
+function Rifts.clear(player: Player)
+	for _, m in open[player] or {} do
+		m:Destroy()
+	end
+	open[player] = nil
 end
 
 return Rifts

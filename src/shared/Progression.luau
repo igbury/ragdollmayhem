@@ -68,6 +68,7 @@ Progression.PRICE = {
 	Flamethrower = 7000,
 	Extinguisher = 800,
 	Binoculars = 500,
+	Magnet = 1400,
 	GrenadeLauncher = 8000,
 	-- the serum syringes (server/Serums): utility toys, priced like the balloons; the zombie and the bomb
 	-- (a kill and a blast) at the top (2026-11-27)
