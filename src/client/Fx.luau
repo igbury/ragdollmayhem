@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Attacks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Attacks"))
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
+local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
 local WeaponMeshes = require(script.Parent:WaitForChild("WeaponMeshes"))
 local PerfMode = require(script.Parent:WaitForChild("PerfMode"))
 local Krackle = require(script.Parent:WaitForChild("Krackle"))
@@ -286,6 +287,10 @@ function Fx.shake(position: Vector3, magnitude: number, duration: number)
 			shakeOffset = rng:NextUnitVector() * magnitude -- in a hitstop: the jolt now, held for the freeze
 		end
 	end
+end
+-- a ragdoll slammed into the ground or a wall (every Sfx.THUD: server landImpact, our held or kicked body)
+Sfx.onThud = function(position: Vector3)
+	Fx.shake(position, 0.45, 0.18)
 end
 
 -- Core of an explosion: three cubes at clashing angles, so it reads as a jagged star-solid
@@ -713,7 +718,7 @@ function Fx.ourHit(position: Vector3, strength: number, victim: Model?, delay: n
 	if strength >= 1 then
 		Fx.hitstop(strength, delay)
 		radial(position, strength)
-		Fx.shake(position, 0.1 + 0.1 * strength, 0.1 + 0.03 * strength)
+		Fx.shake(position, 0.2 + 0.15 * strength, 0.12 + 0.04 * strength)
 	end
 	if strength >= 2.2 then
 		Fx.glint(position, 1.5 + strength, BURST_YELLOW, 0.14)
@@ -1344,10 +1349,10 @@ function EVENTS.Shot(shooter: Model?, weaponId: string, from: Vector3, to: Vecto
 		if landed then
 			Fx.hit(to)
 			if weaponId == "BoxingHeavy" then -- the heavy left out of the block
-				Fx.shake(to, 0.55, 0.2)
+				Fx.shake(to, 0.85, 0.25)
 				Fx.text(to + UP * 2, "POW!", Color3.fromRGB(255, 220, 60), 2.4)
 			else
-				Fx.shake(to, 0.22, 0.12)
+				Fx.shake(to, 0.4, 0.15)
 			end
 		end
 	elseif weaponId == "Spear" then
@@ -1362,13 +1367,13 @@ function EVENTS.Shot(shooter: Model?, weaponId: string, from: Vector3, to: Vecto
 		end)
 		if landed then
 			Fx.sparks(to, 4, 3, TRACER, -look, 0.25)
-			Fx.shake(to, 0.25, 0.12)
+			Fx.shake(to, 0.45, 0.16)
 		end
 	elseif weaponId == "Crowbar" then
 		-- no comic look (no crescent, no flash star or BAM!): a few metal sparks and a knock where it lands
 		if landed then
 			Fx.sparks(to, 5, 3, TRACER, -aimCf.LookVector, 0.25)
-			Fx.shake(to, 0.3, 0.15)
+			Fx.shake(to, 0.5, 0.18)
 		end
 	elseif MELEE[weaponId] then
 		-- swing: a crescent sweeping in front of the attacker; the katana's is a thin, wide,
@@ -1388,7 +1393,7 @@ function EVENTS.Shot(shooter: Model?, weaponId: string, from: Vector3, to: Vecto
 		if landed then
 			Fx.hit(to)
 			Fx.sparks(to, 6, weaponId == "Axe" and 5 or 8, TRACER, -aimCf.LookVector, 0.3)
-			Fx.shake(to, weaponId == "Pan" and 0.5 or 0.3, 0.15)
+			Fx.shake(to, if weaponId == "Pan" or weaponId == "Sledgehammer" then 0.85 else 0.5, 0.2)
 			if weaponId == "Pan" then
 				Fx.text(to + UP * 2, "BONK!", Color3.fromRGB(255, 220, 60), 2.4) -- the pan's whole point
 			end

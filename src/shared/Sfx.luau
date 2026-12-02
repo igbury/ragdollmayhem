@@ -351,7 +351,12 @@ end
 
 local hitRng = Random.new()
 local turn: { [string]: number } = {} -- the kin (Sfx.VARY) each hit clip played last
+Sfx.onThud = nil :: ((position: Vector3) -> ())? -- set by client/Fx: a body striking the ground or a wall shakes the view
 function Sfx.playLocal(spec: string | { any }, position: Vector3)
+	-- Sfx.THUD (copied by the remote, so matched by value; the KO's 0.75 and the gravgun's 0.9 are not impacts)
+	if Sfx.onThud and typeof(spec) == "table" and spec[1] == Sfx.BODY_THUD and spec[2] == 1 then
+		Sfx.onThud(position)
+	end
 	local id, pitch, volume = spec, 1, nil
 	if typeof(spec) == "table" then
 		id, pitch, volume = spec[1], spec[2] or 1, spec[3]
