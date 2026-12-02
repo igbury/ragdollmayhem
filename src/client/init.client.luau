@@ -1,3 +1,4 @@
+if not require(game:GetService("ReplicatedStorage"):WaitForChild("WhichBuild"))("Dev") then return end
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +29,8 @@ local GloveMeshes = require(script:WaitForChild("GloveMeshes"))
 local Inspect = require(script:WaitForChild("Inspect"))
 local WeaponSway = require(script:WaitForChild("WeaponSway"))
 require(script:WaitForChild("Driving")) -- the police car: runs itself (no local: this script is at the 200-local limit)
+require(script:WaitForChild("ChopperClient")) -- flying the helicopter; runs itself
+require(script:WaitForChild("UFOClient")) -- flying the UFO, every UFO's laser; runs itself
 require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the gun; runs itself
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
 local WeaponBob = require(script:WaitForChild("WeaponBob"))
@@ -35,6 +38,7 @@ local WeaponRecoil = require(script:WaitForChild("WeaponRecoil"))
 local BoxingGloves = require(ReplicatedStorage.Shared:WaitForChild("BoxingGloves"))
 local Menu = require(script:WaitForChild("Menu"))
 require(script:WaitForChild("Music")) -- starts the background playlist
+require(script:WaitForChild("SlowMo")) -- Z: slow motion, its blue glow and ghosts
 require(script:WaitForChild("PerfMode")) -- fewer shadows, lights and particles on phones (runs itself)
 task.spawn(require, script:WaitForChild("KoStars")) -- stars over dummies out cold
 task.spawn(require, script:WaitForChild("AdminPanel")) -- owner and Studio only (server/Admin)
@@ -43,6 +47,8 @@ require(script:WaitForChild("WantedHud")) -- the wanted stars
 task.spawn(require, script:WaitForChild("LikePrompt")) -- the optional "like the game?" card (waits for progress)
 require(script:WaitForChild("HeliRotors")) -- the army helicopters' rotors
 require(script:WaitForChild("Speech")).start(dummyFolder) -- comic speech bubbles over dummies
+task.spawn(require(script:WaitForChild("Orders")).start, dummyFolder) -- the command wheel (C by a dummy)
+require(script:WaitForChild("Rifts")) -- the rift gun: our own body through the rifts, the gun's glow colour
 
 -- Sprint run cycle (assets/anims/SprintFlail.json), built in memory, no upload.
 -- ponytail: a registered id is session-local, so other players see the default run; upload
@@ -233,6 +239,10 @@ local mv = {
 	simple = function(): boolean return false end, -- the easy touch controls are on (TouchControls replaces it)
 	sprintHeld = false, -- Shift
 	freeCursor = false, -- O: a free cursor in third person
+	AIM_TAP = 0.25, -- s: a right click shorter than this keeps the sights up (mv.ended; a touchpad cannot hold both buttons)
+	aimLatch = false, -- the sights are up from such a tap
+	aimPress = nil :: number?, -- when the right button went down
+	altAt = 0, -- when an alt with its own cooldown (the magnet's push) was last used
 	ctrlCursor = false, -- Ctrl toggles: a free cursor in any view
 	sprintToggle = false, -- gamepad / touch: press to run, stops when you stop moving
 	crouchHeld = false,
@@ -313,8 +323,8 @@ local ads = 0 -- eased 0..1
 -- Luau's 200 top-level locals.
 weaponVisual.scope = {
 	zoom = 0, -- 0 off, 1, 2
-	FOV = { 35, 52 }, -- how far each step cuts the field of view
-	SENS = 0.6, -- mouse sensitivity through the scope
+	-- what looks through it: how far each step cuts the field of view, and the mouse sensitivity
+	HAS = { Sniper = { 35, 52, sens = 0.6 }, Binoculars = { 50, 60, sens = 0.35 } }, -- (the binoculars': x4, x8)
 	fov = 0, -- eased toward the step's FOV
 }
 -- boxing block (right mouse / L2 with the gloves): sent to the server, which then blocks every
@@ -542,7 +552,7 @@ do
 end
 local controls = label({
 	Visible = false, -- H shows it (below); the weapons have their own bar now (WeaponBar)
-	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
+	Text = "1-5  Weapons, Q or J  Arsenal\nX  Dash\nClick with an ability in hand  Use it\nF on a dummy  Hold it (sprint: grind it into the ground)\nHolding it, look down + hold click  Pound it into the ground\nHolding it by a wall, click  Smash its head into it\nE  Grab / drop\nC  Fall\nZ  Slow motion (how slow: Toolbox, SETTINGS)\nTab  Toolbox (characters, teams, build)\nG  Spawn the picked character\nBuilding: hold Q  Blocks, 1 / 2  Block / trash, click  Build / delete\nR  Revive, hold R  Reset the map\nB  Scan (X-ray a dummy)\nV  Camera\nM  Back to the menu",
 	TextSize = 14,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextYAlignment = Enum.TextYAlignment.Bottom,
@@ -591,6 +601,7 @@ do
 	for i, chip in {
 		{ "V", "TOGGLE PERSPECTIVE", Enum.KeyCode.V, "VIEW" }, { "E", "GRAB", Enum.KeyCode.E, "GRAB" }, { "Q", "ARSENAL", Enum.KeyCode.Q, "🎒" },
 		{ "F", "DRAG", Enum.KeyCode.F }, { "TAB", "TOOLBOX", Enum.KeyCode.Tab }, { "CTRL", "FREE MOUSE", Enum.KeyCode.LeftControl },
+		{ "Z", "SLOW MOTION", Enum.KeyCode.Z }, { "R", "HOLD: RESET MAP", Enum.KeyCode.R },
 	} do
 		if i % 3 == 1 then
 			row = Instance.new("Frame")
@@ -667,6 +678,8 @@ do
 			return toolboxOpen
 		elseif code == Enum.KeyCode.Q then
 			return picker and not toolboxOpen -- the Arsenal (and the build wheel, also on Q)
+		elseif code == Enum.KeyCode.Z then
+			return workspace:GetAttribute("SlowMo") ~= nil
 		end
 		return mv.ctrlCursor == true -- Ctrl
 	end
@@ -735,8 +748,7 @@ do
 	mv.hud = { wallBack = back, wall = fill }
 end
 -- Vitals panel, bottom right, for the dummy you last looked at: a body diagram seen from the front
--- (grey = fine, yellow = hurt, orange = broken, dark = cut off), its condition, pulse, blood and
--- how awake it is. Filled in from the dummy's attributes in the per-frame block.
+-- (grey = fine, yellow = hurt, orange = broken), its condition, HP and how awake it is. Filled in from the dummy's attributes in the per-frame block.
 do
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(1, 1)
@@ -792,7 +804,7 @@ do
 		return fill
 	end
 	-- The chart note beside it: what was done to the dummy (its newest injuries, server "Injuries"),
-	-- then "Name · Status · 87% blood". It flashes white when the note changes.
+	-- then "Name · Status". It flashes white when the note changes.
 	local note = Instance.new("Frame")
 	note.AnchorPoint = Vector2.new(1, 1)
 	note.Position = UDim2.new(1, -174, 1, -160) -- left of the panel, bottoms level
@@ -820,11 +832,10 @@ do
 		detail = detail,
 		panel = panel,
 		cells = cells,
-		status = line(156, 13, Color3.fromRGB(255, 160, 60)),
-		pulse = line(172, 12, Color3.fromRGB(120, 230, 150)),
-		blood = bar(194, "Blood", Color3.fromRGB(198, 30, 40)),
+		status = line(164, 14, Color3.fromRGB(255, 160, 60)),
+		hp = bar(194, "HP", Color3.fromRGB(255, 90, 80)),
 		awake = bar(205, "Awake", Color3.fromRGB(120, 230, 150)),
-		colors = { [0] = Color3.fromRGB(150, 150, 155), Color3.fromRGB(240, 200, 70), Color3.fromRGB(255, 120, 40), Color3.fromRGB(45, 30, 70) },
+		colors = { [0] = Color3.fromRGB(150, 150, 155), Color3.fromRGB(240, 200, 70), Color3.fromRGB(255, 120, 40) },
 	}
 end
 gui.Parent = player:WaitForChild("PlayerGui")
@@ -1105,7 +1116,7 @@ local VIEW_GLOVE_SCALE = 0.8 -- the first-person pair, down to about the size of
 for side, x in { left = -1, right = 1 } do
 	task.spawn(function()
 		local glove = weaponVisual.gloves[side]
-		GloveMeshes.dress(glove, x, camera)
+		GloveMeshes.dress(glove, x, camera, true)
 		if glove.mesh then
 			glove.mesh.Size *= VIEW_GLOVE_SCALE
 		end
@@ -1134,19 +1145,20 @@ end
 -- scale: optional, shrinks the in-hand mesh only.
 -- support: guns only, the point of the mesh (its own space, origin = grip) the left hand holds
 --          while aiming: under the barrel / pump / front grip, or round the right hand on a pistol.
+-- both: held in both hands all the time (hand and support apply without aiming too).
 -- hand: where the right hand moves to for this weapon, relative to its fist position (camera space).
 local HOLD = {
 	Bow = { grip = CFrame.new(0, 0, -0.05), hand = Vector3.new(-0.35, 0.2, 0.15) },
 	Handgun = { grip = CFrame.new(0, -0.08, 0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) },
-	Revolver = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) },
-	Rifle = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.12, -0.9) },
+	Revolver = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1), scale = 1.35 },
+	Rifle = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.12, -1.4) }, -- support: the AK's handguard
 	Knife = { grip = CFrame.Angles(math.rad(90), 0, 0) * CFrame.new(0, 0, -0.32), hand = Vector3.new(0, 0.15, 0) }, -- blade up
 	Bat = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Axe = { grip = CFrame.new(0, 0.15, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Grenade = { grip = CFrame.new(0, 0.2, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.7 }, -- full size overflows the hand
 	Molotov = { grip = CFrame.new(0, 0.38, 0), hand = Vector3.new(0, 0.1, 0) },
 	Pan = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
-	Katana = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
+	Katana = { grip = CFrame.new(0, -0.3, 0), hand = Vector3.new(0.1, 0.05, 0) }, -- the fist up the handle, near the guard
 	Crowbar = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Sledgehammer = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0) },
 	Spear = { grip = CFrame.new(0, 0.05, 0), hand = Vector3.new(0.1, 0.05, 0), scale = 0.9 },
@@ -1154,22 +1166,34 @@ local HOLD = {
 	-- the comic set's guns (assets/weapons/comic_weapons.py): support = their front grip / under the barrel
 	Chainsaw = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.6, -0.62) },
 	Taser = { grip = CFrame.new(0, -0.08, 0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) },
-	Frostgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.2, -0.95) },
-	Boilgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.25, -0.9) },
+	Frostgun = { grip = CFrame.new(0, -0.13, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.2, -0.95) },
+	Boilgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.25, -0.9), scale = 0.75 }, -- the toy water gun (assets/specials), bulky
 	Flamethrower = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.05, -1.18) },
 	Minigun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0, -0.88), scale = 0.85 },
-	Harpoon = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.18, -1.2) },
+	Harpoon = { grip = CFrame.new(0, -0.13, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.18, -1.2), scale = 0.65 }, -- the grappler (assets/specials), tall
 	Grapple = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, -0.1, -1.0), scale = 0.8 },
 	BalloonGun = { grip = CFrame.new(0, -0.09, -0.08), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1), scale = 0.8 }, -- the 90s comic revolver (assets/weapons/revolver_90s), bigger than the Revolver
+	NailGun = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(-0.25, 0.2, 0.1), support = Vector3.new(-0.12, 0, 0.1) }, -- (an UPLOADED one too)
 	LeafBlower = { grip = CFrame.Angles(math.rad(18), 0, 0), body = CFrame.Angles(math.rad(90), 0, 0), hand = Vector3.new(-0.1, 0.05, -0.5), scale = 0.6 }, -- by its top handle (assets/weapons/leafblower_90s), one-handed, the nozzle tipped up at the crosshair; body: hung from the lowered hand, nozzle forward
+	-- the textured uploads (WeaponMeshes UPLOADED)
+	Railgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.1, 0, 0), support = Vector3.new(0, 0.1, -1.0), scale = 0.75, both = true },
+	GrenadeLauncher = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(0.15, 0.1, -0.1), support = Vector3.new(0, 0.1, -1.2), scale = 0.75, both = true },
+	ShrinkRay = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(0.1, -0.2, 0), support = Vector3.new(0, -0.07, -0.9), scale = 0.85, both = true }, -- origin: the rear grip; support: the front grip
+	GrowRay = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(0.1, -0.2, 0), support = Vector3.new(0, -0.07, -0.9), scale = 0.85, both = true },
+	RiftGun = { grip = CFrame.new(0, -0.09, 0), hand = Vector3.new(0.1, -0.2, 0), support = Vector3.new(0, -0.05, -0.95), scale = 0.85, both = true }, -- origin: the inner grip; support: the guard under the cage
+	Extinguisher = { grip = CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
+		body = CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, math.rad(-90), 0),
+		hand = Vector3.new(0.25, 0.3, 0), support = Vector3.new(0.25, -1.1, 0), scale = 0.7, both = true }, -- by its carrying lever, the tank across in front, its far end in the left hand
+	Magnet = { grip = CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -0.15, 0), hand = Vector3.new(-0.1, 0.1, 0), scale = 0.8 }, -- by the bend, the poles at the crosshair
+	Binoculars = { grip = CFrame.new(-0.72, 0.28, -0.3), hand = Vector3.new(-0.12, 0, 0.1), support = Vector3.new(-0.72, -0.1, 0.3), scale = 1.8, both = true }, -- a barrel in each hand
 	Gravgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.1, -0.3, 0.2), support = Vector3.new(-0.54, 0.17, -0.29), scale = 0.75 }, -- support: the ribbed side grip (scaled), held two-handed always
 	-- held in the fist (thrown / placed)
 	Lasso = { grip = CFrame.new(0, 0, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.9 },
 	TNT = { grip = CFrame.new(0, 0.1, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.8 },
 	C4 = { grip = CFrame.new(0, 0.38, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.8 }, -- on the palm, not in the fist
 	Landmine = { grip = CFrame.new(0, 0.1, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.7 },
-	Shotgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.2, -1.3) },
-	Sniper = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.5), support = Vector3.new(0, 0.15, -1.3) },
+	Shotgun = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.45), support = Vector3.new(0, 0.05, -1.69) }, -- support: the pump
+	Sniper = { grip = CFrame.new(0, 0.12, -0.04), hand = Vector3.new(-0.2, 0.05, 0.5), support = Vector3.new(0, 0.15, -1.45) },
 	Rocket = { grip = CFrame.new(0, -0.2, 0), hand = Vector3.new(-0.1, 0.35, 0.4), support = Vector3.new(0, 0, -0.85) },
 	Tomato = { grip = CFrame.new(0, 0.2, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.85 },
 	Bandage = { grip = CFrame.new(0, 0.1, 0), hand = Vector3.new(0, 0.1, 0), scale = 0.9 },
@@ -1205,6 +1229,17 @@ do -- the minigun's barrels spin while the trigger is held, run up and wind down
 			WeaponMeshes.pose("Minigun", "Barrels", CFrame.new(c) * CFrame.Angles(0, 0, angle) * CFrame.new(-c))
 		end
 	end)
+	-- the grenade launcher's drum turns a chamber on with every shot (weaponVisual.drum, useWeapon)
+	local turned = 0
+	RunService.RenderStepped:Connect(function(dt)
+		Fx.charging = punching and Weapons[weaponIndex].id == "Railgun" -- our railgun's glow goes out when the trigger is let go
+		local to = (weaponVisual.drum or 0) * math.pi / 3
+		if math.abs(to - turned) > 0.001 then
+			turned += math.clamp(to - turned, -dt * 9, dt * 9)
+			local c = WeaponMeshes.pieceCentre("GrenadeLauncher", "Drum")
+			WeaponMeshes.pose("GrenadeLauncher", "Drum", CFrame.new(c) * CFrame.Angles(0, 0, turned) * CFrame.new(-c))
+		end
+	end)
 end
 
 -- Only the weapon in hand gets its mesh (a client may keep just 8 EditableMeshes alive); false =
@@ -1222,9 +1257,19 @@ local function equipMesh(id: string)
 	if viewMeshes[id] ~= nil or not HOLD[id] then
 		return
 	end
+	if bodyWeapon.id and bodyWeapon.id ~= id then -- the body's last one frees its mesh first
+		if bodyWeapon.part then
+			bodyWeapon.part:Destroy()
+		end
+		bodyWeapon.id, bodyWeapon.part = nil, nil
+	end
 	viewMeshes[id] = false
 	task.spawn(function()
-		local mesh = WeaponMeshes.create(id)
+		local mesh = WeaponMeshes.create(id, nil, true)
+		while not mesh and viewMeshes[id] == false do -- refused: again until it is in hand
+			task.wait(0.5)
+			mesh = WeaponMeshes.create(id, nil, true)
+		end
 		if not mesh then
 			return
 		end
@@ -1367,6 +1412,20 @@ local function useWeapon(weapon, swing: Vector3?, detonate: boolean?) -- detonat
 	end
 	lastWeaponUse = now
 	weaponVisual.lastAction, weaponVisual.lastCooldown = weapon.id, weapon.cd
+	if weapon.mag then -- the drum: every shot turns it, the last one starts the reload (the server counts the same)
+		local shots = if now - (weaponVisual.magAt or 0) > weapon.reload - 0.2 then 1 else weaponVisual.magShots + 1
+		weaponVisual.magAt, weaponVisual.magShots = now, shots
+		weaponVisual.drum = (weaponVisual.drum or 0) + 1
+		if shots >= weapon.mag then
+			weaponVisual.magShots, weaponVisual.lastCooldown = 0, weapon.reload
+			task.delay(0.5, function() -- the drum spins round as it is filled
+				if Weapons[weaponIndex] == weapon and Sfx.RELOAD_RIFLE then
+					weaponVisual.drum += weapon.mag
+					Sfx.playLocal({ Sfx.RELOAD_RIFLE, 0.9, 0.8 }, head.Position)
+				end
+			end)
+		end
+	end
 	local result, ray = aim(300)
 	local target = result and result.Position or ray.Origin + ray.Direction * 300
 	local dir = (target - head.Position).Unit
@@ -1461,7 +1520,13 @@ local function useWeapon(weapon, swing: Vector3?, detonate: boolean?) -- detonat
 		end
 		weaponVisual.spinLast = now
 		if now - weaponVisual.spinSince < weapon.spinUp then
+			if weapon.single then -- shouldered while it charges
+				weaponVisual.hipAimUntil = now + 0.4
+			end
 			return
+		end
+		if weapon.single then
+			weaponVisual.spinLast = 0 -- one shot a charge
 		end
 	end
 	-- the comic set's own moves (WeaponAnims): the body's clip, the viewmodel's timer; a gun fired from
@@ -1519,7 +1584,7 @@ local function useWeapon(weapon, swing: Vector3?, detonate: boolean?) -- detonat
 	elseif weapon.id == "BoxingHeavy" then -- the lead hand straight out of the block
 		hands.left.t, hands.left.heavy = 0, true
 		nextHand = "right"
-	else
+	elseif weapon.kind ~= "scope" then
 		hands.right.t = 0 -- the punch motion doubles as the swing / throw
 		if weapon.id == "KnifeSlash" then
 			knifeT = 0
@@ -1573,44 +1638,11 @@ if RunService:IsStudio() then
 			aiming = arg == true or type(arg) == "number" and arg > 0
 			weaponVisual.scope.zoom = if type(arg) == "number" then arg elseif aiming then 1 else 0 -- the sniper's scope step
 			return aiming
+		elseif cmd == "aiming" then -- (read only) the sights up, and whether a right-click tap left them so
+			return aiming, mv.aimLatch
 		elseif cmd == "hold" then -- the trigger held (auto weapons, the minigun's spin, the chainsaw)
 			punching = arg == true
 			return punching
-		elseif cmd == "hangTest" then -- (seconds): a dummy's arm copied onto our crowbar's claw, as after a rip
-			local src -- a dummy streamed in whole (a far one may have no arms here yet)
-			for _, m in dummyFolder:GetChildren() do
-				if m:FindFirstChild("LeftUpperArm") and m:FindFirstChild("LeftLowerArm") and m:FindFirstChild("LeftHand") then
-					src = m
-					break
-				end
-			end
-			local gib = Instance.new("Model")
-			for _, name in { "LeftUpperArm", "LeftLowerArm", "LeftHand" } do
-				local p = src and src:FindFirstChild(name)
-				if p then
-					local c = p:Clone()
-					c.Anchored, c.CanCollide = true, false
-					c.Parent = gib
-				end
-			end
-			local arm = gib:FindFirstChild("LeftUpperArm") :: BasePart?
-			if not arm then
-				return false
-			end
-			gib.Parent = workspace
-			local dur = arg or 6
-			Fx.hookAt = os.clock() - 3.05 -- the claw just tore it free: held up (both views)
-			weaponVisual.hookSeen = Fx.hookAt
-			local rip = weaponVisual.animTracks.Rip_Crowbar
-			if rip then
-				rip:Play(0)
-				rip.TimePosition = 3.4
-				rip:AdjustSpeed(0)
-				task.delay(dur, rip.Stop, rip, 0.2)
-			end
-			Fx.play("Hang", player.Character, gib, arm, dur)
-			task.delay(dur + 0.2, gib.Destroy, gib)
-			return true
 		elseif cmd == "face" then -- (Vector3 | nil): the third-person body faces this way, not the camera's
 			weaponVisual.testFace = arg
 			return arg
@@ -1832,6 +1864,11 @@ local function drop(velocity: Vector3)
 			end
 		end
 		loose = { body = body, impact = holding.impact, untilTime = os.clock() + 4 } -- server LOOSE_MAX
+		local slow = require(script.SlowMo)
+		slow.body = body
+		if slow.scale < 1 then
+			slow.speed(body, slow.scale) -- out of our hands it is in slow motion
+		end
 	end
 	holding = nil
 end
@@ -1858,7 +1895,7 @@ local function toggleGrab()
 	local result = aim(GRAB_RANGE)
 	if result and dummyOf(result.Instance) then
 		grabRemote:FireServer("grab", result.Instance)
-		loose = nil -- caught: whatever we were still simulating, the hold reports from here on
+		loose, require(script.SlowMo).body = nil, nil -- caught: whatever we were still simulating, the hold reports from here on
 		local head = player.Character and player.Character:FindFirstChild("Head")
 		local dist = head and (result.Position - head.Position).Magnitude or 5
 		holding = { part = result.Instance, dist = math.clamp(dist, 3, 8), since = os.clock(), impact = Impact.new() }
@@ -1899,7 +1936,7 @@ weaponVisual.gravToggle = function()
 	end
 	local part = body:FindFirstChild("UpperTorso") or result.Instance
 	grabRemote:FireServer("grab", part, "gravgun")
-	loose = nil
+	loose, require(script.SlowMo).body = nil, nil
 	holding = { part = part, dist = weaponVisual.grav.HOLD, since = os.clock(), impact = Impact.new(), grav = true }
 	Sfx.playLocal({ Sfx.HARPOON_REEL, 1.6, 0.7 }, part.Position)
 end
@@ -1966,7 +2003,7 @@ function toggleDrag(): boolean
 	local chest = body:FindFirstChild("UpperTorso") :: BasePart?
 	local part = if chest and (chest.Position - head.Position).Magnitude < GRAB_RANGE + DRAG_CHEST_REACH then chest else result.Instance
 	grabRemote:FireServer("grab", part, "drag")
-	loose = nil
+	loose, require(script.SlowMo).body = nil, nil
 	holding = { part = part, dist = 0, since = os.clock(), impact = Impact.new(), drag = true, rake = 0 }
 	return true
 end
@@ -2241,13 +2278,29 @@ mv.began = function(input, processed)
 			end
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.ButtonL2 then
-		if Weapons[weaponIndex].id == "Sniper" then
+		if weaponVisual.scope.HAS[Weapons[weaponIndex].id] then
 			weaponVisual.scope.zoom = (weaponVisual.scope.zoom + 1) % 3
 			aiming = weaponVisual.scope.zoom > 0
 		elseif Weapons[weaponIndex].id == "Gravgun" then
 			weaponVisual.gravToggle() -- no sights on it: right mouse pulls / drops
+		elseif Weapons[weaponIndex].alt then
+			local alt = Weapons[weaponIndex].alt
+			if alt.cooldownGroup == alt.id then -- its own cooldown (the magnet's push): the held pull's shots don't block it
+				if os.clock() - (mv.altAt or 0) < alt.cd then
+					return
+				end
+				mv.altAt, lastWeaponUse = os.clock(), 0
+			end
+			if not Menu.active then
+				useWeapon(alt) -- the rift gun's second rift, the magnet's push: no sights either
+			end
+		elseif mv.aimLatch and aiming then -- a tap had left the sights up (mv.ended): this click takes them down
+			mv.aimLatch, aiming = false, false
+			return
 		else
-			aiming = true
+			aiming, mv.aimLatch = true, false
+			-- a real right mouse button (not the touch AIM's stand-in): mv.ended times the press
+			mv.aimPress = if typeof(input) ~= "table" and input.UserInputType == Enum.UserInputType.MouseButton2 then os.clock() else nil
 		end
 		if Weapons[weaponIndex].id == "C4" and (player:GetAttribute("C4Out") or 0) > 0 and not Menu.active then
 			useWeapon(Weapons[weaponIndex], nil, true) -- the remote in the left hand: every charge goes off
@@ -2281,6 +2334,7 @@ mv.began = function(input, processed)
 		end
 		local result = aim(60)
 		actionRemote:FireServer("revive", result and dummyOf(result.Instance) and result.Instance)
+		task.spawn(require(script.MapReset).press) -- held on: the whole map reset (client/MapReset)
 	elseif input.KeyCode == Enum.KeyCode.B then -- scan: X-ray the whole dummy you are looking at
 		local result = aim(60)
 		local dummy = result and dummyOf(result.Instance)
@@ -2329,8 +2383,15 @@ mv.ended = function(input)
 			holding.digHeld = false
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.ButtonL2 then
-		if Weapons[weaponIndex].id ~= "Sniper" then -- the scope stays up until clicked off
-			aiming = false
+		if not weaponVisual.scope.HAS[Weapons[weaponIndex].id] then -- the scope stays up until clicked off
+			-- a quick tap of the right button keeps the sights up until the next right click: on a laptop
+			-- touchpad both buttons cannot be held at once, so this is how one aims and shoots together
+			if mv.aimPress and aiming and os.clock() - mv.aimPress < mv.AIM_TAP then
+				mv.aimLatch = true
+			elseif not mv.aimLatch then
+				aiming = false
+			end
+			mv.aimPress = nil
 		end
 	end
 end
@@ -3051,6 +3112,7 @@ local function jumpPressed()
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	if not (root and humanoid) or humanoid.Health <= 0 or char:GetAttribute("Ragdolled") or mantle or slamming
+		or humanoid.SeatPart -- in a vehicle the root is welded to it: a jump would throw it (Space climbs in the helicopter)
 		or mv.simple() then -- easy touch controls: the plain jump only (no double jump, no ledge leap)
 		return
 	end
@@ -3431,16 +3493,19 @@ RunService:BindToRenderStep("MoveCameraRestore", Enum.RenderPriority.Camera.Valu
 		mv.magnet(dt) -- easy touch controls: the view drifts onto a target near the crosshair (TouchControls)
 	end
 end)
+mv.flying = function(): boolean -- the helicopter's and the UFO's pilot, the tank's driver: the mouse turns the sight (client/VehicleSight)
+	return (require(script.ChopperClient).flying or require(script.UFOClient).flying or require(script.TankClient).driving) and not Menu.active
+end
 RunService:BindToRenderStep("MoveCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local free = mv.ctrlCursor or mv.freeCursor and not isFirstPerson() -- Ctrl anywhere, O in third person
 	if gui:GetAttribute("WeaponPickerOpen") or free then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	elseif thirdWeapon then -- after the camera scripts, which would set their own mouse behaviour
+	elseif thirdWeapon or mv.flying() then -- after the camera scripts, which would set their own mouse behaviour
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	elseif mouseLocked and not isFirstPerson() then -- weapon put away: free the mouse again
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
-	mouseLocked = thirdWeapon and not free
+	mouseLocked = (thirdWeapon or mv.flying()) and not free
 	local target = 0
 	if wall then
 		-- head away from the wall, as the third-person body leans (WallRun); +Z tips it left
@@ -3648,7 +3713,8 @@ RunService.RenderStepped:Connect(function(dt)
 		if arming then
 			loose.impact = Impact.new()
 		end
-		local landed = not arming and loose.body.Parent and os.clock() < loose.untilTime and Impact.step(loose.impact, loose.body, dt)
+		local slow = require(script.SlowMo).scale
+		local landed = not arming and loose.body.Parent and os.clock() < loose.untilTime and Impact.step(loose.impact, loose.body, dt * slow, slow)
 		-- kicked: what it flies into - a pillar, a wall, anything standing in its way, never the floor
 		-- it skids along - is a hit. Looked for just ahead of the chest each frame, so it is caught
 		-- going in: that spot breaks (server, at the point we saw: its copy of the body lags) and the
@@ -3659,7 +3725,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local torso = punting and now > (loose.puntNext or 0)
 			and loose.body:FindFirstChild("UpperTorso") :: BasePart?
 		local v = torso and torso.AssemblyLinearVelocity
-		if v and v.Magnitude > PUNT_MIN_SPEED then
+		if v and v.Magnitude > PUNT_MIN_SPEED * slow then
 			furrowParams.FilterDescendantsInstances = { loose.body, player.Character }
 			local ahead = workspace:Raycast(torso.Position, v * (dt + PUNT_LOOKAHEAD) + v.Unit * PUNT_NEAR, furrowParams)			if ahead and math.abs(ahead.Normal.Y) < PUNT_WALL and not dummyOf(ahead.Instance) then
 				landed = { part = torso, lost = Impact.SPEED + Impact.PER_POWER, dir = v.Unit, at = ahead.Position }
@@ -3676,6 +3742,7 @@ RunService.RenderStepped:Connect(function(dt)
 			grabRemote:FireServer("slam", landed.part, landed.lost, landed.dir, landed.at)
 		elseif not loose.body.Parent or os.clock() >= loose.untilTime then
 			loose = nil
+			require(script.SlowMo).body = nil
 		end
 	end
 
@@ -3687,7 +3754,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local dragView = (holding ~= nil and holding.drag == true) or os.clock() < puntUntil
 	local show = isFirstPerson() and not Menu.active and (not holding or dragView) and humanoid and humanoid.Health > 0 and not (char and char:GetAttribute("Ragdolled"))
 	local moving = humanoid and humanoid.MoveDirection.Magnitude > 0 and 1 or 0
-	UserInputService.MouseIconEnabled = gui:GetAttribute("WeaponPickerOpen") == true or mv.ctrlCursor or (not isFirstPerson() and (not thirdWeapon or mv.freeCursor == true))
+	UserInputService.MouseIconEnabled = gui:GetAttribute("WeaponPickerOpen") == true or mv.ctrlCursor or (not isFirstPerson() and (not (thirdWeapon or mv.flying()) or mv.freeCursor == true))
 	crosshair.Visible = isFirstPerson() or thirdWeapon
 
 	-- sprint
@@ -3709,21 +3776,6 @@ RunService.RenderStepped:Connect(function(dt)
 		updateLanding(humanoid, root, able)
 		mv.updateLow(humanoid, root, humanoid.FloorMaterial ~= Enum.Material.Air, able, dt)
 		mv.updateDive(humanoid, root)
-		-- trampolines (server/Map.luau): the pad names how hard it throws; we own our body, so we
-		-- do the bounce ourselves
-		if able then
-			bounceParams.FilterDescendantsInstances = { char }
-			local under = workspace:Raycast(root.Position, Vector3.new(0, -(humanoid.HipHeight + root.Size.Y / 2 + 1.5), 0), bounceParams)
-			local bounce = under and under.Instance:GetAttribute("Bounce")
-			local v = root.AssemblyLinearVelocity
-			if typeof(bounce) == "number" and v.Y < 10 then
-				root.AssemblyLinearVelocity = Vector3.new(v.X, bounce, v.Z)
-				mv.airJumpUsed = false -- a fresh double jump up there
-				if sounds.Jump then
-					sounds.Jump:Play()
-				end
-			end
-		end
 	end
 	if polished.sliding ~= mv.sliding then
 		polished.sliding = mv.sliding
@@ -3797,7 +3849,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Fx.cameraOffset = SHOULDER * (thirdWeapon and 0.5 + 0.5 * thirdAim or 0)
 	-- a gun fired from the hip comes up into the aim pose for a moment (weaponVisual.hipAimUntil, useWeapon)
 	weaponVisual.hipAim = thirdWeapon and out.kind == "gun" and os.clock() < (weaponVisual.hipAimUntil or 0)
-	local pose = thirdWeapon and out.id ~= "LaserVisor" and (aiming or weaponVisual.hipAim) and (out.kind == "gun" and "gun" or out.kind == "rocket" and "rocket"
+	local pose = thirdWeapon and out.id ~= "LaserVisor" and (aiming or weaponVisual.hipAim) and ((out.kind == "gun" or out.kind == "scope") and "gun" or out.kind == "rocket" and "rocket"
 		or (out.kind == "knife" or out.kind == "thrown") and "throw") or nil
 	-- our crowbar's claw went into a shoulder (Fx.hookAt): the body heaves on it, then yanks the arm off
 	if Fx.hookAt and Fx.hookAt ~= weaponVisual.hookSeen then
@@ -3883,32 +3935,38 @@ RunService.RenderStepped:Connect(function(dt)
 	sprint += ((sprinting and 1 or 0) - sprint) * math.min(dt * 8, 1)
 	-- aiming down the sights: zoom in, slow the mouse; the sniper looks through its scope instead
 	local held = Weapons[weaponIndex]
-	local sniper = held.id == "Sniper"
+	local lens = weaponVisual.scope.HAS[held.id]
 	local sc = weaponVisual.scope
-	if sniper then
+	if lens then
 		aiming = sc.zoom > 0
 	elseif sc.zoom > 0 then -- put the sniper away scoped: the scope goes down with it
 		sc.zoom, aiming = 0, false
 	end
-	local wantAds = aiming and show and (held.kind == "gun" or held.kind == "rocket")
+	local wantAds = aiming and show and not held.heavy and (held.kind == "gun" or held.kind == "rocket" or held.kind == "scope")
 	ads += ((wantAds and 1 or 0) - ads) * math.min(dt * 14, 1)
-	sc.fov += ((sc.FOV[sc.zoom] or sc.fov) - sc.fov) * math.min(dt * 14, 1)
-	Fx.fovBoost = (14 * MOVE_FX * sprint + moveFov) * (1 - ads) - ads * (sniper and sc.fov or 22)
-	-- the scope turns at sc.SENS; other sights a little slower; a drawn swing line slower still
-	local adsSlow = 1 - ads * (sniper and 1 - sc.SENS or 0.35)
+	sc.fov += ((lens and lens[sc.zoom] or sc.fov) - sc.fov) * math.min(dt * 14, 1)
+	Fx.fovBoost = (14 * MOVE_FX * sprint + moveFov) * (1 - ads) - ads * (lens and sc.fov or 22)
+	-- the scope turns at its own sens; other sights a little slower; a drawn swing line slower still
+	local adsSlow = 1 - ads * (lens and 1 - lens.sens or 0.35)
 	if swingUi.cameraScale(adsSlow * (swingUi.slow and swingUi.CAMERA_SLOW or 1)) then
 		UserInputService.MouseDeltaSensitivity = 1
 	else
 		UserInputService.MouseDeltaSensitivity = adsSlow
 	end
 	crosshair.TextSize = 22 + math.min((held.hip or 0) * (1 - math.max(ads, thirdAim)) * 300, 50) -- a wide cross for a wide spread
-	local scoped = sniper and ads > 0.85
-	scope.Visible = scoped
+	local scoped = lens ~= nil and ads > 0.85
+	scope.Visible = scoped and held.id == "Sniper"
+	do -- the binoculars' own view
+		sc.view = sc.view or require(script.BinocularView).start(gui)
+		local looking = scoped and held.id == "Binoculars"
+		local hit = looking and aim(2000)
+		sc.view(looking, hit and (hit.Position - camera.CFrame.Position).Magnitude or nil, sc.zoom)
+	end
 	if scoped then
 		show = false
 		crosshair.Visible = false
 	end
-	drawArc(aiming and (show or thirdWeapon) and held.kind == "thrown" and held)
+	drawArc(aiming and (show or thirdWeapon) and (held.kind == "thrown" or held.mag) and held)
 	Fx.fovBoost -= 10 * thirdAim
 	-- knife aim: 0 -> 1 plays the toss and catch by the blade, 1 -> 0 (letting go) plays it back
 	local wantKnife = aiming and show and held.kind == "knife"
@@ -4080,9 +4138,9 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		-- the gravity gun has no sights: it is always held in both hands, the left on its side grip
-		local twoHand = if weapon.id == "Gravgun" then 1 else ads
-		if side == "right" and hold and weapon.id == "Gravgun" then
-			move += hold.hand
+		local twoHand = if weapon.id == "Gravgun" or hold and hold.both then 1 else ads
+		if side == "right" and hold and (weapon.id == "Gravgun" or hold.both) then
+			move = (move + hold.hand):Lerp(hold.hand + (adsFix[weapon.id] or Vector3.zero) + Vector3.new(0, 0, -0.35), ads)
 		elseif side == "right" and hold and ads > 0 then -- aiming: the gun comes up to the crosshair (adsFix, below)
 			move = move:Lerp(hold.hand + (adsFix[weapon.id] or Vector3.zero) + Vector3.new(0, 0, -0.35), ads) -- held out, so both hands show
 		elseif side == "right" and hold and weapon.kind == "knife" and knifeT > 0 then -- the arm bends back once it's caught
@@ -4171,7 +4229,7 @@ RunService.RenderStepped:Connect(function(dt)
 		if side == "right" and hold then
 			-- The wrist bends so the hand is square to the view whatever the forearm is doing:
 			-- guns point at the crosshair, melee and throwables stand upright and tip forward to swing.
-			local tilt = (weapon.kind == "gun" or weapon.kind == "rocket" or weapon.kind == "bow") and 0 or -25 - 75 * ext
+			local tilt = (weapon.kind == "gun" or weapon.kind == "scope" or weapon.kind == "rocket" or weapon.kind == "bow") and 0 or -25 - 75 * ext
 			local yaw, roll = 0, 0
 			local swingRot = nil
 			if aimed then
@@ -4350,7 +4408,11 @@ RunService.RenderStepped:Connect(function(dt)
 		bodyWeapon.id, bodyWeapon.part = bodyId, nil
 		if bodyId then
 			task.spawn(function()
-				local mesh = WeaponMeshes.create(bodyId)
+				local mesh = WeaponMeshes.create(bodyId, nil, true)
+				while not mesh and bodyWeapon.id == bodyId and not bodyWeapon.part do
+					task.wait(0.5)
+					mesh = WeaponMeshes.create(bodyId, nil, true)
+				end
 				if not mesh then
 					return
 				end
@@ -4423,7 +4485,7 @@ RunService.RenderStepped:Connect(function(dt)
 	vitals.panel.Visible = seen ~= nil
 	vitals.note.Visible = seen ~= nil
 	if seen then
-		local blood = seen:GetAttribute("Blood") or 100
+		local hp = seen:GetAttribute("HP") or 100
 		local pain = seen:GetAttribute("Pain") or 0
 		local status = seen:GetAttribute("Status") or ""
 		local levels = {}
@@ -4434,8 +4496,9 @@ RunService.RenderStepped:Connect(function(dt)
 			cell.BackgroundColor3 = vitals.colors[levels[name] or 0]
 		end
 		local dead = status:sub(1, 4) == "Dead"
-		-- the heart races with pain and with blood loss
-		local bpm = dead and 0 or math.floor(72 + pain * 0.7 + (100 - blood) * 1.6 + math.sin(os.clock() * 3) * 2)
+		if dead then
+			status = "KO!"
+		end
 		vitals.status.Text = status
 		-- the server lists them oldest first; newest first here, so a cut-off note loses the old ones
 		local injuries = (seen:GetAttribute("Injuries") or ""):lower():split(", ")
@@ -4443,7 +4506,7 @@ RunService.RenderStepped:Connect(function(dt)
 			injuries[i], injuries[#injuries + 1 - i] = injuries[#injuries + 1 - i], injuries[i]
 		end
 		local list = table.concat(injuries, ", ")
-		local headline = if list ~= "" then list:sub(1, 1):upper() .. list:sub(2) else "No injuries yet"
+		local headline = if list ~= "" then list:sub(1, 1):upper() .. list:sub(2) else "Not a scratch"
 		if vitals.headline.Text ~= headline then
 			if vitals.noteOf == seen then -- a new injury on the same dummy, not a new dummy looked at
 				vitals.headline.TextColor3 = Color3.new(1, 1, 1)
@@ -4454,10 +4517,8 @@ RunService.RenderStepped:Connect(function(dt)
 			vitals.note.Size = UDim2.fromOffset(280, 5 + math.min(vitals.headline.TextBounds.Y, 30) + 24)
 		end
 		vitals.noteOf = seen
-		vitals.detail.Text = `{seen.Name} · {status} · {math.floor(blood)}% blood`
-		vitals.pulse.Text = bpm .. " bpm"
-		vitals.pulse.TextColor3 = (dead or bpm > 140) and Color3.fromRGB(255, 120, 60) or Color3.fromRGB(120, 230, 150)
-		vitals.blood.Size = UDim2.fromScale(blood / 100, 1)
+		vitals.detail.Text = `{seen.Name} · {status}`
+		vitals.hp.Size = UDim2.fromScale(math.clamp(hp / 100, 0, 1), 1)
 		local awake = (dead or status == "Out cold") and 0 or status == "Drowsy" and 0.35 or 1 - pain / 250
 		vitals.awake.Size = UDim2.fromScale(awake, 1)
 	end

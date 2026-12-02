@@ -1,0 +1,439 @@
+{
+ "K2PL_Hull": {
+  "centre": [
+   -0.0,
+   4.036,
+   -0.071
+  ],
+  "size": [
+   12.786,
+   4.786,
+   26.286
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -4.036,
+   0.071
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_SlatArmor": {
+  "centre": [
+   -0.0,
+   4.271,
+   11.19
+  ],
+  "size": [
+   12.854,
+   3.518,
+   4.702
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -4.271,
+   -11.19
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Wheels": {
+  "centre": [
+   -0.0,
+   2.19,
+   -0.077
+  ],
+  "size": [
+   11.75,
+   3.844,
+   23.379
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.19,
+   0.077
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Tracks": {
+  "centre": [
+   -0.0,
+   2.107,
+   -0.161
+  ],
+  "size": [
+   11.643,
+   4.214,
+   23.753
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.107,
+   0.161
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Turret": {
+  "centre": [
+   -0.0,
+   7.864,
+   1.427
+  ],
+  "size": [
+   11.732,
+   4.299,
+   18.738
+  ],
+  "pivot": [
+   -0.0,
+   5.786,
+   -0.714
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.078,
+   -2.142
+  ],
+  "moves": "yaw about Z, on the hull"
+ },
+ "K2PL_RackNet": {
+  "centre": [
+   -0.0,
+   6.589,
+   8.821
+  ],
+  "size": [
+   9.286,
+   0.0,
+   3.786
+  ],
+  "pivot": [
+   -0.0,
+   5.786,
+   -0.714
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -0.804,
+   -9.536
+  ],
+  "moves": "with K2PL_Turret"
+ },
+ "K2PL_TurretRoof": {
+  "centre": [
+   -0.0,
+   11.5,
+   1.734
+  ],
+  "size": [
+   10.384,
+   6.357,
+   13.247
+  ],
+  "pivot": [
+   -0.0,
+   5.786,
+   -0.714
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -5.714,
+   -2.448
+  ],
+  "moves": "with K2PL_Turret"
+ },
+ "K2PL_MainGun": {
+  "centre": [
+   -0.0,
+   7.331,
+   -14.694
+  ],
+  "size": [
+   2.479,
+   2.245,
+   20.755
+  ],
+  "pivot": [
+   -0.0,
+   7.071,
+   -5.179
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -0.26,
+   9.515
+  ],
+  "moves": "pitch about X, on K2PL_Turret"
+ },
+ "K2PL_RCWS_Base": {
+  "centre": [
+   -0.0,
+   9.589,
+   2.929
+  ],
+  "size": [
+   2.159,
+   2.25,
+   2.214
+  ],
+  "pivot": [
+   -0.0,
+   8.571,
+   2.929
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -1.018,
+   0.0
+  ],
+  "moves": "yaw about Z, on K2PL_Turret"
+ },
+ "K2PL_RCWS_Weapon": {
+  "centre": [
+   0.071,
+   10.357,
+   1.75
+  ],
+  "size": [
+   3.714,
+   1.143,
+   5.643
+  ],
+  "pivot": [
+   -0.0,
+   10.357,
+   2.929
+  ],
+  "pivot_from_centre": [
+   -0.071,
+   0.0,
+   1.179
+  ],
+  "moves": "pitch about X, on K2PL_RCWS_Base"
+ },
+ "K2PL_Lights_Optics_Headlights": {
+  "centre": [
+   -0.0,
+   4.536,
+   -12.279
+  ],
+  "size": [
+   5.91,
+   0.529,
+   0.1
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -4.536,
+   12.279
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Lights_Optics_Amber": {
+  "centre": [
+   -0.0,
+   5.123,
+   0.55
+  ],
+  "size": [
+   11.486,
+   0.683,
+   25.086
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -5.123,
+   -0.55
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Lights_Optics_Tail": {
+  "centre": [
+   -0.0,
+   4.946,
+   13.043
+  ],
+  "size": [
+   8.187,
+   0.33,
+   0.1
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -4.946,
+   -13.043
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Lights_Optics_Hull": {
+  "centre": [
+   -0.164,
+   5.394,
+   -10.462
+  ],
+  "size": [
+   2.94,
+   0.591,
+   1.547
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   0.164,
+   -5.394,
+   10.462
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Lights_Optics_Turret": {
+  "centre": [
+   -0.036,
+   9.43,
+   -0.994
+  ],
+  "size": [
+   7.215,
+   1.568,
+   5.406
+  ],
+  "pivot": [
+   -0.0,
+   5.786,
+   -0.714
+  ],
+  "pivot_from_centre": [
+   0.036,
+   -3.645,
+   0.279
+  ],
+  "moves": "with K2PL_Turret"
+ },
+ "K2PL_Lights_Optics_RCWS": {
+  "centre": [
+   1.459,
+   10.482,
+   1.986
+  ],
+  "size": [
+   0.635,
+   0.289,
+   0.0
+  ],
+  "pivot": [
+   -0.0,
+   10.357,
+   2.929
+  ],
+  "pivot_from_centre": [
+   -1.459,
+   -0.125,
+   0.943
+  ],
+  "moves": "with K2PL_RCWS_Weapon"
+ },
+ "K2PL_Hull_Outline": {
+  "centre": [
+   -0.0,
+   3.047,
+   -0.094
+  ],
+  "size": [
+   12.821,
+   6.009,
+   26.541
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -3.047,
+   0.094
+  ],
+  "moves": "fixed to the hull"
+ },
+ "K2PL_Turret_Outline": {
+  "centre": [
+   -0.0,
+   8.375,
+   -0.508
+  ],
+  "size": [
+   11.956,
+   4.586,
+   15.431
+  ],
+  "pivot": [
+   -0.0,
+   5.786,
+   -0.714
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.589,
+   -0.207
+  ],
+  "moves": "with K2PL_Turret"
+ },
+ "K2PL_Gun_Outline": {
+  "centre": [
+   -0.0,
+   7.352,
+   -15.108
+  ],
+  "size": [
+   2.574,
+   2.416,
+   20.14
+  ],
+  "pivot": [
+   -0.0,
+   7.071,
+   -5.179
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -0.281,
+   9.93
+  ],
+  "moves": "with K2PL_MainGun"
+ }
+}

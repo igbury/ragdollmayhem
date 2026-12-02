@@ -1,0 +1,301 @@
+{
+ "Car_Body": {
+  "centre": [
+   -0.0,
+   2.492,
+   0.063
+  ],
+  "size": [
+   7.4,
+   3.863,
+   16.125
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.492,
+   -0.063
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_Trim_Vents": {
+  "centre": [
+   -0.0,
+   2.373,
+   -0.001
+  ],
+  "size": [
+   7.3,
+   3.882,
+   16.252
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.373,
+   0.001
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_Glass": {
+  "centre": [
+   -0.0,
+   3.19,
+   -0.62
+  ],
+  "size": [
+   6.344,
+   2.116,
+   14.226
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -3.19,
+   0.62
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_Lights_Front": {
+  "centre": [
+   -0.0,
+   2.343,
+   -6.955
+  ],
+  "size": [
+   6.192,
+   0.577,
+   1.184
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.343,
+   6.955
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_Lights_Rear": {
+  "centre": [
+   -0.0,
+   2.409,
+   7.148
+  ],
+  "size": [
+   6.373,
+   1.616,
+   1.424
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.409,
+   -7.148
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_SideMarkers": {
+  "centre": [
+   -0.0,
+   1.45,
+   -6.526
+  ],
+  "size": [
+   6.505,
+   0.92,
+   0.152
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -1.45,
+   6.526
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_Interior_Simple": {
+  "centre": [
+   -0.0,
+   2.533,
+   2.25
+  ],
+  "size": [
+   5.536,
+   3.567,
+   8.071
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.533,
+   -2.25
+  ],
+  "moves": "fixed to the body"
+ },
+ "Wheel_FL": {
+  "centre": [
+   -2.857,
+   1.239,
+   -4.911
+  ],
+  "size": [
+   0.964,
+   2.479,
+   2.479
+  ],
+  "pivot": [
+   -2.857,
+   1.239,
+   -4.911
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "moves": "turns about X"
+ },
+ "Wheel_FR": {
+  "centre": [
+   2.857,
+   1.239,
+   -4.911
+  ],
+  "size": [
+   0.964,
+   2.479,
+   2.479
+  ],
+  "pivot": [
+   2.857,
+   1.239,
+   -4.911
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "moves": "turns about X"
+ },
+ "Wheel_RL": {
+  "centre": [
+   -2.886,
+   1.239,
+   4.804
+  ],
+  "size": [
+   1.107,
+   2.479,
+   2.479
+  ],
+  "pivot": [
+   -2.886,
+   1.239,
+   4.804
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "moves": "turns about X"
+ },
+ "Wheel_RR": {
+  "centre": [
+   2.886,
+   1.239,
+   4.804
+  ],
+  "size": [
+   1.107,
+   2.479,
+   2.479
+  ],
+  "pivot": [
+   2.886,
+   1.239,
+   4.804
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "moves": "turns about X"
+ },
+ "Car_Calipers": {
+  "centre": [
+   -0.0,
+   1.239,
+   -0.054
+  ],
+  "size": [
+   6.0,
+   0.994,
+   8.983
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -1.239,
+   0.054
+  ],
+  "moves": "fixed to the body"
+ },
+ "Car_Outline": {
+  "centre": [
+   -0.0,
+   2.432,
+   -0.0
+  ],
+  "size": [
+   7.536,
+   4.124,
+   16.389
+  ],
+  "pivot": [
+   -0.0,
+   0.0,
+   0.0
+  ],
+  "pivot_from_centre": [
+   -0.0,
+   -2.432,
+   0.0
+  ],
+  "moves": "fixed to the body"
+ }
+}

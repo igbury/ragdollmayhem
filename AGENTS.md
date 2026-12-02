@@ -35,6 +35,15 @@ For gameplay changes, also use `roblox-playtesting`. For changes to effects or r
 - Keep visual feedback on the client and validate gameplay outcomes on the server. Preserve cosmetic sway separately from the hit ray.
 - Compile changed Luau, build with Rojo when relevant, and run focused Studio checks. Report actual results and any material limitations.
 
+## Public build and dev build
+
+- All work goes into `src/`. It runs only in Studio and, after a publish, for nxmv3 (`TESTER` in `src/WhichBuild.luau`): joining the public game sends them alone to a reserved server that runs `src/`. Everyone else gets `live/`, a frozen copy of the code (`src/WhichBuild.luau` picks; the place holds both). Publishing the place releases nothing from `src/` to them. Code there must therefore work outside Studio too (uploaded clips in `AnimIds`). Its saves are separate (`Dev_` keys, `server/Progress`). Check: `python tools/test_whichbuild.py`.
+- Never edit `live/` by hand. `python tools/promote.py` (or `promote.py <commit>`) copies `src/` there. Run it only when the user asks to release the changes to the public; a commit, push or publish request is not that.
+- Before a publish: `python tools/promote.py --check`.
+- A new `*.server.luau` / `*.client.luau` entry script needs the same guard line as the two `init` scripts. Server and client code reach `Shared` through `ReplicatedStorage.Shared` or `ReplicatedStorage:WaitForChild("Shared")`, the forms promote rewrites.
+- Only code is frozen. Things in the place file itself (ArmyKit, sounds, parts in Workspace), uploaded asset versions and game settings are shared by both builds: add new ones beside the old ones, never replace what `live/` uses. Player data is shared too: keep saved formats readable by `live/`.
+- To play the public build in Studio: `Workspace` attribute `PublicBuild = true` before Play; remove it afterwards.
+
 ## Installation provenance
 
 Exact source revisions and file hashes are recorded in `tools/roblox-skills.lock.json`. Keep upstream licenses and notices with each installed package. Update skill packages deliberately rather than fetching their latest versions during ordinary game work.

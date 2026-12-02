@@ -135,6 +135,7 @@ local fovKick = 0 -- degrees the view punches in on our blows (Fx.kick), springs
 -- The effects' own clock: real time, but crawling at HITSTOP_SCALE through a hitstop (Fx.hitstop).
 -- Only this client's drawing slows: physics, the server and the remotes never wait on it.
 local fxClock = 0
+Fx.slow = 1 -- the speed of time (client/SlowMo): the effects slow with the bodies, our viewmodel does not
 Fx.timeScale = 1 -- 1, or HITSTOP_SCALE during a hitstop (the client's viewmodel reads it too)
 local HITSTOP_SCALE = 0.05
 local stopStart, stopEnd = 0, 0
@@ -176,7 +177,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local now = os.clock()
 	local stopped = now >= stopStart and now < stopEnd
 	Fx.timeScale = if stopped then HITSTOP_SCALE else 1
-	fxClock += dt * Fx.timeScale
+	fxClock += dt * Fx.timeScale * Fx.slow
 	if stopped then -- the shake and the kick wait out the freeze where they are
 		shakeStart += dt
 		shakeEnd += dt
@@ -1184,12 +1185,126 @@ function COMIC_SHOTS.Gravgun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distan
 	end
 end
 
+local RAIL = Color3.fromRGB(255, 30, 142)
+function COMIC_SHOTS.Railgun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distance: number)
+	local sheath, core = part(Enum.PartType.Block, RAIL), part(Enum.PartType.Block, WHITE)
+	run(0.45, { sheath, core }, function(a)
+		stick(sheath, muzzle, to, 1.1 * (1 - out(a)) + 0.03)
+		stick(core, muzzle, to, 0.4 * (1 - out(a)) + 0.02)
+		sheath.Transparency = 0.25 + 0.75 * a
+		core.Transparency = a
+	end)
+	local look = aimCf.LookVector
+	for i = 0, few(5) do -- rings left hanging along the beam
+		local at = muzzle + look * (2 + i * 7)
+		if (at - muzzle).Magnitude < distance then
+			Fx.ring(CFrame.lookAlong(at, look) * CFrame.Angles(math.pi / 2, 0, 0), 0.4, 2.6 - i * 0.2, 0.3 + i * 0.04, RAIL, { thick = 0.4, sides = 8 })
+		end
+	end
+	Fx.glint(muzzle, 4, RAIL, 0.1)
+	Fx.shake(muzzle, 0.7, 0.2)
+end
+
+-- a nail: so quick that it is seen as a streak, and left stuck in what it hit (one in a body is the server's)
+local NAIL = Color3.fromRGB(150, 156, 166)
+function COMIC_SHOTS.NailGun(muzzle: Vector3, to: Vector3, aimCf: CFrame, distance: number, landed: boolean, onBody: boolean?)
+	local look = aimCf.LookVector
+	local nail, trail = part(Enum.PartType.Block, NAIL, Enum.Material.Metal), part(Enum.PartType.Block, WHITE)
+	run(math.clamp(distance / 420, 0.03, 0.25), { nail, trail }, function(a)
+		local p = muzzle:Lerp(to, a)
+		stick(nail, p - look * 1.2, p, 0.13)
+		stick(trail, muzzle:Lerp(to, math.max(a - 0.35, 0)), p - look * 1.2, 0.05)
+		trail.Transparency = 0.45
+	end)
+	Fx.glint(muzzle, 1.1, TRACER, 0.05)
+	if landed and not onBody then
+		local shank, head = part(Enum.PartType.Block, NAIL, Enum.Material.Metal), part(Enum.PartType.Cylinder, NAIL, Enum.Material.Metal)
+		stick(shank, to - look * 0.8, to + look * 0.5, 0.13)
+		head.Size = Vector3.new(0.12, 0.42, 0.42)
+		head.CFrame = CFrame.lookAlong(to - look * 0.8, look) * CFrame.Angles(0, math.pi / 2, 0)
+		run(6, { shank, head }, function() end)
+		Fx.sparks(to, 3, 2, TRACER, -look, 0.2)
+	end
+end
+
+-- the shrink and grow rays: a fat beam that thins out, rings closing in (shrink) or opening out (grow) on a body
+local function sizeBeam(color: Color3, shrink: boolean)
+	return function(muzzle: Vector3, to: Vector3, aimCf: CFrame, _, landed: boolean, onBody: boolean?)
+		local beam, core = part(Enum.PartType.Block, color), part(Enum.PartType.Block, WHITE)
+		run(0.32, { beam, core }, function(a)
+			local wobble = 1 + 0.25 * math.sin(a * 40)
+			stick(beam, muzzle, to, (0.5 * (1 - a) + 0.03) * wobble)
+			stick(core, muzzle, to, 0.16 * (1 - a) + 0.01)
+			beam.Transparency = 0.25 + 0.75 * a
+		end)
+		Fx.glint(muzzle, 2.2, color, 0.09)
+		Fx.shake(muzzle, 0.18, 0.1)
+		if landed and onBody then
+			local rings = {}
+			for i = 1, 3 do
+				rings[i] = part(Enum.PartType.Cylinder, color)
+			end
+			run(0.5, rings, function(a)
+				for i, ring in rings do
+					local t = math.clamp(a * 1.6 - (i - 1) * 0.25, 0, 1)
+					local r = if shrink then 5 * (1 - t) + 0.3 else 0.5 + 6 * t
+					ring.Size = Vector3.new(0.08, r, r)
+					ring.CFrame = CFrame.new(to) * CFrame.Angles(0, 0, math.pi / 2)
+					ring.Transparency = 0.3 + 0.7 * t
+				end
+			end)
+			Fx.sparks(to, 8, 4, color, -aimCf.LookVector, 0.4)
+			Fx.text(to + UP * 2, if shrink then "SHRINK!" else "GROW!", color, 2.2)
+		end
+	end
+end
+COMIC_SHOTS.ShrinkRay = sizeBeam(Color3.fromRGB(56, 182, 255), true)
+COMIC_SHOTS.GrowRay = sizeBeam(Color3.fromRGB(255, 74, 46), false)
+
+-- the rift gun (server/Rifts): a quick bolt of the rift's colour; where a rift opens, a flash and sparks off
+-- the wall; where it can't (a dummy, a loose thing, too little flat wall), grey sparks: it fizzled
+local function riftBolt(color: Color3)
+	return function(muzzle: Vector3, to: Vector3, aimCf: CFrame, distance: number, landed: boolean)
+		local bolt = part(Enum.PartType.Block, color)
+		local fly = math.clamp(distance / 400, 0.06, 0.25)
+		run(fly + 0.15, { bolt }, function(a)
+			local s = a * (fly + 0.15) -- seconds in: it flies for `fly`, then fades for 0.15
+			local t = math.min(s / fly, 1)
+			stick(bolt, muzzle:Lerp(to, math.max(t - 0.25, 0)), muzzle:Lerp(to, t), 0.22)
+			bolt.Transparency = 0.1 + 0.9 * math.clamp((s - fly) / 0.15, 0, 1)
+		end)
+		Fx.glint(muzzle, 1.6, color, 0.07)
+		task.delay(fly, function()
+			if landed then
+				Fx.glint(to, 3, color, 0.12)
+				Fx.sparks(to, 10, 3, color, -aimCf.LookVector, 0.45)
+			else
+				Fx.sparks(to, 6, 1.5, Color3.fromRGB(170, 175, 185), -aimCf.LookVector, 0.3)
+			end
+		end)
+	end
+end
+COMIC_SHOTS.RiftGun = riftBolt(Color3.fromRGB(28, 232, 255))
+COMIC_SHOTS.RiftGunB = riftBolt(Color3.fromRGB(179, 59, 255))
+
+function COMIC_SHOTS.GrenadeLauncher(muzzle: Vector3, _, aimCf: CFrame)
+	Fx.glint(muzzle, 2.4, FLAME[2], 0.07)
+	local puff = part(Enum.PartType.Ball, Color3.fromRGB(225, 222, 215), Enum.Material.SmoothPlastic)
+	run(0.4, { puff }, function(a)
+		puff.Size = Vector3.one * (0.4 + 1.6 * out(a))
+		puff.Position = muzzle + aimCf.LookVector * 1.5 * out(a) + UP * a
+		puff.Transparency = 0.3 + 0.7 * a
+	end)
+	Fx.shake(muzzle, 0.3, 0.12)
+end
+
 local MELEE = {}
 for _, w in require(ReplicatedStorage.Shared:WaitForChild("Weapons")) do
 	if w.kind == "melee" then
 		MELEE[w.id] = true
 	end
 	if w.slash then MELEE[w.slash.id] = true end
+	if w.heavy then MELEE[w.heavy.id] = true end
 end
 MELEE.Baton = true -- the cops' baton: a dummy weapon, not in Weapons
 
@@ -1199,9 +1314,17 @@ local HIT_STRENGTH = {
 	BoxingGloves = 1, BoxingHeavy = 2.4, Pan = 2.2, Sledgehammer = 2.6, Bat = 1.8, Axe = 1.8, Crowbar = 1.3,
 	Katana = 1.5, KnifeSlash = 1, Spear = 1.4, Lightsaber = 1.6, Baton = 1.3,
 	Sniper = 2.4, Revolver = 1.2, Shotgun = 1.1, Harpoon = 1.4, Knife = 1.2,
-	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, BalloonGun = 0, LeafBlower = 0, -- (the throwables' blasts shake on their own; the grapple's kick has its own)
+	Minigun = 0.3, Chainsaw = 0.3, Lasso = 0, Flamethrower = 0, Grapple = 0, Gravgun = 1.6, NailGun = 0.4, BalloonGun = 0, LeafBlower = 0, ShrinkRay = 0, GrowRay = 0, RiftGun = 0, RiftGunB = 0,
+	Railgun = 0, GrenadeLauncher = 0, Extinguisher = 0, Binoculars = 0, Magnet = 0, MagnetPush = 0, ExtinguisherBash = 2.2, -- (the railgun's: EVENTS.RailHit)
+	-- (the throwables' blasts shake on their own; the grapple's kick has its own)
 	Grenade = 0, Molotov = 0, TNT = 0, C4 = 0, Landmine = 0, Rocket = 0, Bandage = 0, Cast = 0, Balloon = 0, HealSyringe = 0,
 }
+
+function EVENTS.Spot(_, model: Model?, time: number)
+	if model and model.Parent then
+		require(script.Parent.BinocularView).mark(model, time)
+	end
+end
 
 function EVENTS.Shot(shooter: Model?, weaponId: string, from: Vector3, to: Vector3, landed: boolean, primary: boolean?,
 	swing: Vector3?, center: Vector3?)
@@ -1379,6 +1502,94 @@ function EVENTS.Flame(shooter: Model?, from: Vector3, dir: Vector3, range: numbe
 	end
 end
 
+-- The railgun's charge (server/Specials spinning): a pink ball swelling at the muzzle for `dur` s, sparks
+-- drawn into it. Ours goes out when the trigger is let go (Fx.charging, init.client).
+function EVENTS.Charge(shooter: Model?, dur: number)
+	local ball, t0 = part(Enum.PartType.Ball, RAIL), os.clock()
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = RAIL, 10, 0
+	light.Parent = ball
+	local nextSpark = 0
+	run(dur, { ball }, function(a)
+		local hand = shooter and shooter:FindFirstChild("RightHand") :: BasePart?
+		local root = shooter and shooter:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local own = shooter == player.Character
+		local at = own and Fx.muzzle and Fx.muzzle("Railgun") or hand and root and hand.Position + root.CFrame.LookVector * 2.5
+		local on = at and shooter and shooter:GetAttribute("EquippedWeapon") == "Railgun" and (not own or Fx.charging or os.clock() - t0 < 0.15)
+		ball.Transparency = if on then 0.15 else 1
+		light.Brightness = if on then 4 * a else 0
+		if not on then
+			return
+		end
+		ball.Size = Vector3.one * (0.08 + 0.4 * a) * rng:NextNumber(0.85, 1.15)
+		ball.Position = at
+		if a > nextSpark then
+			nextSpark = a + 0.07
+			local spark = part(Enum.PartType.Block, if rng:NextNumber() < 0.3 then WHITE else RAIL)
+			local from = at + rng:NextUnitVector() * rng:NextNumber(0.8, 1.4)
+			run(0.16, { spark }, function(b)
+				stick(spark, from:Lerp(at, b), from:Lerp(at, math.min(b + 0.3, 1)), 0.05)
+			end)
+		end
+	end)
+end
+
+-- Where the railgun's beam goes through something.
+function EVENTS.RailHit(shooter: Model?, position: Vector3)
+	Fx.glint(position, 3, RAIL, 0.12)
+	Fx.sparks(position, 12, 6, RAIL, nil, 0.35)
+	Fx.burst(position, 0.4, 2.2, 0.25, WHITE, 0.3)
+	if shooter == player.Character then
+		Fx.ourHit(position, 2.2)
+	end
+end
+
+-- The fire extinguisher's foam (server/Specials foam, one per tick while it is held): swelling white balls
+-- from the nozzle out to `range`; where the jet lands it leaves a blob that melts away.
+local FOAM_NOZZLE = Vector3.new(-0.775, -1.582, 0) -- in the Extinguisher mesh
+local FOAM = { Color3.fromRGB(250, 252, 255), Color3.fromRGB(228, 238, 246) }
+function EVENTS.Foam(shooter: Model?, from: Vector3, dir: Vector3, range: number)
+	local cf = shooter == player.Character and Fx.weaponPoint and Fx.weaponPoint("Extinguisher", FOAM_NOZZLE)
+	local muzzle = if cf then cf.Position else from + dir * 2 - UP * 0.8
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { folder, camera, shooter or folder }
+	local wall = workspace:Raycast(from, dir * range, params)
+	local reach = if wall then wall.Distance else range
+	local aim = (from + dir * reach - muzzle).Unit
+	for _ = 1, few(6) do
+		local ball = part(Enum.PartType.Ball, FOAM[rng:NextInteger(1, 2)], Enum.Material.SmoothPlastic)
+		local way = (aim + rng:NextUnitVector() * 0.16).Unit
+		local far, size = reach * rng:NextNumber(0.75, 1), rng:NextNumber(1.4, 2.6)
+		run(rng:NextNumber(0.4, 0.6), { ball }, function(a)
+			ball.Size = Vector3.one * (0.25 + size * out(a))
+			ball.Position = muzzle + way * far * out(a) + UP * (a * 0.8 - a * a * 1.4)
+			ball.Transparency = 0.1 + 0.9 * a ^ 2
+		end)
+	end
+	if wall and rng:NextNumber() < 0.5 then
+		local blob = part(Enum.PartType.Ball, FOAM[1], Enum.Material.SmoothPlastic)
+		local along = rng:NextUnitVector() * 1.6
+		local at, size = wall.Position + along - wall.Normal * along:Dot(wall.Normal), rng:NextNumber(0.7, 1.5)
+		run(4, { blob }, function(a)
+			blob.Size = Vector3.one * size * math.min(a * 20, 1) * (1 - 0.6 * a)
+			blob.Position = at
+			blob.Transparency = 0.1 + 0.9 * a ^ 3
+		end)
+	end
+end
+
+-- Foam put out the burning pool at `position` (EVENTS.Fire): hiss and steam.
+Fx.pools = {} -- the burning pools: { position, out }
+function EVENTS.Douse(_, position: Vector3)
+	for _, pool in Fx.pools do
+		if (pool.position - position).Magnitude < 1 then
+			pool.out = true
+		end
+	end
+	Fx.dust(position, 6, 3, 2)
+	Fx.text(position + UP * 2.5, "PSSSH!", FOAM[2], 2)
+end
+
 -- The leaf blower's gust (server/Specials blow, one per tick while it is held): comic wind. Curling
 -- white wind lines (a Trail on a point spiralling out along the stream, its curl widening as it goes),
 -- a straight whoosh streak or two, a leaf now and then, and a dust puff where the stream hits the floor.
@@ -1391,8 +1602,8 @@ local WIND_TRAIL = 0.35 -- s a wind line's tail lingers
 
 -- One wind line: an invisible point flying `path(alpha)` for `dur` s with a white Trail behind it
 -- (the point waits WIND_TRAIL s at its end so the tail runs out instead of vanishing).
-local function windLine(dur: number, width: number, path: (number) -> Vector3)
-	local p = part(Enum.PartType.Ball, WIND)
+local function windLine(dur: number, width: number, path: (number) -> Vector3, color: Color3?)
+	local p = part(Enum.PartType.Ball, color or WIND)
 	p.Transparency = 1
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Position, a1.Position = Vector3.new(0, width / 2, 0), Vector3.new(0, -width / 2, 0)
@@ -1400,7 +1611,7 @@ local function windLine(dur: number, width: number, path: (number) -> Vector3)
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
 	trail.FaceCamera = true
-	trail.Color = ColorSequence.new(WIND)
+	trail.Color = ColorSequence.new(color or WIND)
 	trail.Transparency = WIND_FADE
 	trail.WidthScale = WIND_TAPER
 	trail.LightEmission = 0.4
@@ -1412,6 +1623,74 @@ local function windLine(dur: number, width: number, path: (number) -> Vector3)
 	run(total, { p }, function(a)
 		p.CFrame = CFrame.new(path(math.min(a * total / dur, 1)))
 	end)
+end
+
+-- The magnet's pull (server/Specials pull, one per tick while it is held): comic field lines, red and blue
+-- like its two poles, curving in from every body it holds to the poles' tips, sparks drawn in at the tips
+-- and a glint on a caught body now and then. With nothing caught, a couple of faint lines from the cone's
+-- far end show it working.
+local MAGNET_TIPS = Vector3.new(0, 1.3, 0) -- between the poles' tips in WeaponMeshes UPLOADED Magnet (assets/magnet)
+local FIELD = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(80, 170, 255) }
+function EVENTS.Magnet(shooter: Model?, from: Vector3, dir: Vector3, range: number, torsos: { BasePart }?)
+	local cf = shooter == player.Character and Fx.weaponPoint and Fx.weaponPoint("Magnet", MAGNET_TIPS)
+	local tips = if cf then cf.Position else from + dir * 2
+	local right = dir:Cross(UP)
+	right = if right.Magnitude > 0.01 then right.Unit else Vector3.xAxis
+	local starts, caught = {}, torsos or {}
+	for i, torso in caught do
+		if torso.Parent and i <= few(6) then
+			table.insert(starts, torso.Position)
+			if rng:NextNumber() < 0.25 then
+				Fx.glint(torso.Position + rng:NextUnitVector(), 1.1, FIELD[rng:NextInteger(1, 2)], 0.15)
+			end
+		end
+	end
+	if #starts == 0 then
+		for _ = 1, few(2) do
+			local aim = (dir + rng:NextUnitVector() * 0.3).Unit
+			table.insert(starts, tips + aim * range * rng:NextNumber(0.3, 0.6))
+		end
+	end
+	for k, start in starts do
+		for j = 1, (if #caught == 0 then 1 else few(2)) do
+			-- a field line: bowed out to one side, faster as it nears the magnet
+			local side = right * rng:NextNumber(-1, 1) + UP * rng:NextNumber(-0.4, 1)
+			local bow = math.min((tips - start).Magnitude * 0.25, 4)
+			local color = FIELD[(k + j) % 2 + 1]
+			windLine(rng:NextNumber(0.28, 0.4), if #caught == 0 then 0.1 else 0.2, function(a)
+				local t = a * a
+				return start:Lerp(tips, t) + side * bow * math.sin(math.pi * t)
+			end, color)
+		end
+	end
+	if rng:NextNumber() < 0.6 then
+		Fx.sparks(tips, 3, -1.6, FIELD[rng:NextInteger(1, 2)], nil, 0.3) -- drawn in to the tips
+	end
+end
+
+-- Magnet, right mouse (server/Specials repel): a red/blue shock ring off the poles, field lines thrown out
+-- from the tips to every body it hit, sparks flying out.
+function EVENTS.MagnetPush(shooter: Model?, from: Vector3, dir: Vector3, torsos: { BasePart }?)
+	local cf = shooter == player.Character and Fx.weaponPoint and Fx.weaponPoint("Magnet", MAGNET_TIPS)
+	local tips = if cf then cf.Position else from + dir * 2
+	local face = CFrame.lookAt(tips, tips + dir) * CFrame.Angles(math.pi / 2, 0, 0) -- the ring's plane across the aim
+	Fx.ring(face, 0.5, 7, 0.35, FIELD[1], { thick = 0.5, height = 0.25 })
+	Fx.ring(face * CFrame.new(0, -1.5, 0), 0.3, 5, 0.4, FIELD[2], { thick = 0.4, height = 0.2, ink = false })
+	Fx.glint(tips, 2.2, Color3.new(1, 1, 1), 0.08)
+	Fx.sparks(tips, few(8), 3, FIELD[rng:NextInteger(1, 2)], dir, 0.35)
+	local right = dir:Cross(UP)
+	right = if right.Magnitude > 0.01 then right.Unit else Vector3.xAxis
+	for i, torso in torsos or {} do
+		if torso.Parent and i <= few(6) then
+			local to = torso.Position
+			local side = right * rng:NextNumber(-1, 1) + UP * rng:NextNumber(0, 1)
+			local bow = math.min((to - tips).Magnitude * 0.2, 3)
+			windLine(0.3, 0.25, function(a) -- out fast, easing as it reaches the body
+				local t = out(a)
+				return tips:Lerp(to, t) + side * bow * math.sin(math.pi * t)
+			end, FIELD[i % 2 + 1])
+		end
+	end
 end
 
 function EVENTS.Blow(shooter: Model?, from: Vector3, dir: Vector3, range: number)
@@ -1953,7 +2232,7 @@ function EVENTS.Steam(_, position: Vector3)
 	end
 end
 
--- The crowbar's claw sinks into a shoulder (server/Specials ripArm), then tears the arm off: no comic
+-- The crowbar's claw sinks into a shoulder (server/Specials ripArm), then flings the body: no comic
 -- words or bursts here, only sparks off the claw and the camera's jolt.
 function EVENTS.Hook(attacker: Model?, position: Vector3)
 	Fx.sparks(position, 4, 2, TRACER, UP, 0.25)
@@ -2107,50 +2386,19 @@ function EVENTS.Rip(_, position: Vector3)
 	Fx.shake(position, 0.6, 0.25)
 end
 
--- The torn arm on the claw (server/Specials ripArm). Everyone else sees the server move it on the
--- third-person crowbar; for the attacker it goes on the crowbar they actually see (first person: the
--- viewmodel), so the server's copy is hidden here and a local copy rides the claw's point instead.
-local CLAW = Vector3.new(0, 1.37, -0.37) -- the hook's point in the Crowbar mesh (Specials CLAW_TIP)
-local function hangCF(claw: CFrame, arm: BasePart): CFrame -- Specials.hangCF
-	local look = claw.LookVector * Vector3.new(1, 0, 1)
-	look = look.Magnitude > 0.05 and look.Unit or Vector3.zAxis
-	return CFrame.lookAlong(claw.Position, look) * CFrame.new(0, -arm.Size.Y * 0.4, 0)
-end
-function EVENTS.Hang(shooter: Model?, gib: Model, arm: BasePart, dur: number)
-	if shooter ~= player.Character or not gib or not arm or not Fx.weaponPoint then
-		return
+-- A knocked-out body is gone (server RESPAWN.poof): a fat puff of smoke where it lay.
+function EVENTS.Poof(_, position: Vector3)
+	for _ = 1, 9 do
+		local puff = part(Enum.PartType.Ball, WHITE, Enum.Material.SmoothPlastic)
+		local drift = rng:NextUnitVector() * Vector3.new(2.2, 1.2, 2.2) + UP * 0.6
+		local size = rng:NextNumber(1.2, 2.2)
+		run(rng:NextNumber(0.5, 0.8), { puff }, function(a)
+			puff.Size = Vector3.one * size * (0.5 + 0.8 * out(a))
+			puff.Position = position + drift * out(a)
+			puff.Transparency = 0.1 + 0.9 * a
+		end)
 	end
-	local copies, rel, hidden = {}, {}, {}
-	for _, p in gib:GetDescendants() do
-		if p:IsA("BasePart") then
-			local c = p:Clone()
-			for _, kid in c:GetChildren() do
-				if kid:IsA("Constraint") or kid:IsA("JointInstance") or kid:IsA("WeldConstraint") then
-					kid:Destroy()
-				end
-			end
-			c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch = true, false, false, false
-			c.Parent = folder
-			rel[c] = arm.CFrame:ToObjectSpace(p.CFrame)
-			table.insert(copies, c)
-			p.LocalTransparencyModifier = 1
-			table.insert(hidden, p)
-		end
-	end
-	run(dur, copies, function(a)
-		local claw = Fx.weaponPoint("Crowbar", CLAW)
-		if claw then
-			local at = hangCF(claw, arm)
-			for _, c in copies do
-				c.CFrame = at * rel[c]
-			end
-		end
-		if a >= 1 then
-			for _, p in hidden do
-				p.LocalTransparencyModifier = 0
-			end
-		end
-	end)
+	Fx.text(position + UP * 1.5, "POOF!", WHITE, 1.1)
 end
 
 -- A frozen dummy thaws: the ice cracks off.
@@ -2168,9 +2416,9 @@ local function bodyParts(model: Model): { BasePart }
 	return parts
 end
 
--- Blood boiling in a body (the boilgun, server/Specials: one per tick while it boils): dark red
--- bubbles swell and pop on the skin, steam rolls off it.
-local BOIL_RED = Color3.fromRGB(150, 15, 25)
+-- The boilgun's water boiling on a body (server/Specials: one per tick while it boils): bubbles swell
+-- and pop on it, steam rolls off it.
+local BOIL_WATER = Color3.fromRGB(190, 232, 255)
 function EVENTS.Boil(_, model: Model?)
 	local parts = model and model.Parent and bodyParts(model) or {}
 	if #parts == 0 then
@@ -2179,7 +2427,7 @@ function EVENTS.Boil(_, model: Model?)
 	for _ = 1, 4 do
 		local p = parts[rng:NextInteger(1, #parts)]
 		local base = p.Position + rng:NextUnitVector() * math.min(p.Size.X, p.Size.Y, p.Size.Z) * 0.5
-		local bubble = part(Enum.PartType.Ball, BOIL_RED, Enum.Material.SmoothPlastic)
+		local bubble = part(Enum.PartType.Ball, BOIL_WATER, Enum.Material.SmoothPlastic)
 		local size = rng:NextNumber(0.25, 0.55)
 		run(rng:NextNumber(0.25, 0.4), { bubble }, function(a)
 			bubble.Size = Vector3.one * size * (0.3 + 0.9 * out(a))
@@ -2189,6 +2437,184 @@ function EVENTS.Boil(_, model: Model?)
 	end
 	EVENTS.Steam(nil, parts[rng:NextInteger(1, #parts)].Position - UP)
 end
+
+-- The pools (server/Pools, tagged HazardPool): acid bubbles swell and pop on it, embers and blobs jump off
+-- the lava, lightning jags over the electric one. Drawn near the camera only, pool space: the liquid's
+-- surface is POOL.Y up, POOL.X by POOL.Z from the middle to the walls.
+local POOL = { X = 5.1, Z = 2.6, Y = 1.95, SCALE = 1, REACH = 170, ALIVE = {}, SPLASH = {} }
+function POOL.spot(cf: CFrame): Vector3
+	local s = POOL.SCALE -- install.luau's, set by the loop below for the pool being drawn
+	return cf * (Vector3.new(rng:NextNumber(-POOL.X, POOL.X), POOL.Y, rng:NextNumber(-POOL.Z, POOL.Z)) * s)
+end
+-- The liquid itself: a sheet on a grid of bones (assets/pool game_liquid) that roll in circles, two waves
+-- crossing, so the surface heaves and what is drawn on it flows with it; the rim hangs on a bone that stays put.
+-- Up, along, speed, wave length (studs before SCALE): acid thick, lava heavy and slow, the electric one choppy.
+POOL.WAVE = { Acid = { 0.16, 0.50, 1.5, 5.5 }, Lava = { 0.13, 0.62, 0.75, 6.5 }, Electric = { 0.15, 0.34, 4.6, 3.2 } }
+POOL.STIR = setmetatable({}, { __mode = "k" }) -- [pool] = os.clock() of the last splash: it sloshes harder a while
+POOL.SEEN = setmetatable({}, { __mode = "k" }) -- [pool] = its bones: { bone, rest in the sheet's space, its axes there }
+function POOL.bones(pool: Model)
+	local sheet = pool:FindFirstChild("Liquid", true)
+	if not sheet then
+		return nil
+	end
+	local list = {}
+	for _, bone in sheet:GetDescendants() do
+		if bone:IsA("Bone") and bone.Name ~= "Root" then
+			local cf = sheet.CFrame:ToObjectSpace(bone.WorldCFrame)
+			table.insert(list, { bone, cf.Position, cf.Rotation:Inverse() })
+		end
+	end
+	if #list > 0 then -- (still streaming in: next frame)
+		POOL.SEEN[pool] = list
+	end
+	return list
+end
+function POOL.slosh(pool: Model, kind: string, now: number)
+	local wave, scale = POOL.WAVE[kind], pool:GetScale()
+	local stir = 1 + 1.4 * math.max(0, 1 - (now - (POOL.STIR[pool] or -9)) / 1.6)
+	local k = 2 * math.pi / (wave[4] * scale)
+	local up, along, t = wave[1] * scale * stir, wave[2] * scale, now * wave[3]
+	for _, b in POOL.SEEN[pool] or POOL.bones(pool) or {} do
+		local at = b[2] :: Vector3
+		local p, q = k * (at.X + at.Z * 0.6) - t, k * (at.Z * 1.1 - at.X * 0.5) - t * 1.27
+		local offset = Vector3.new(math.cos(p) * along * 0.7, (math.sin(p) + math.sin(q)) * up * 0.5, math.cos(q) * along * 0.7)
+		b[1].Transform = CFrame.new(b[3] * offset)
+	end
+end
+function POOL.bubble(at: Vector3, color: Color3, size: number)
+	local ink, ball = part(Enum.PartType.Ball, BLACK), part(Enum.PartType.Ball, color, Enum.Material.SmoothPlastic)
+	run(rng:NextNumber(0.5, 0.9), { ink, ball }, function(a)
+		local s = size * 1.7 * math.min(a * 1.6, 1) * (if a > 0.9 then 1.35 else 1)
+		ball.Size, ball.Position = Vector3.one * s, at + UP * (0.25 * a)
+		ink.Size, ink.Position = Vector3.new(s * 1.12, s * 1.12, s * 1.12), at + UP * (0.25 * a - 0.06 * s)
+		ball.Transparency = if a > 0.9 then 0.6 else 0.1
+		ink.Transparency = if a > 0.9 then 1 else 0.15
+	end)
+end
+-- a zigzag of `n` sticks from `a` to `b`, redrawn as it crackles
+function POOL.arc(a: Vector3, b: Vector3, n: number, reach: number)
+	local sticks = {}
+	for i = 1, n do
+		sticks[i] = part(Enum.PartType.Block, if i % 2 == 0 then WHITE else ZAP)
+	end
+	local drawn = -1
+	run(0.28, sticks, function(alpha)
+		local frame = math.floor(alpha * 4)
+		if frame == drawn then
+			return
+		end
+		drawn = frame
+		local last = a
+		for i, s in sticks do
+			local to = a:Lerp(b, i / n) + UP * math.sin(i / n * math.pi) * reach
+			if i < n then
+				to += rng:NextUnitVector() * reach * 0.5
+			end
+			stick(s, last, to, 0.22)
+			s.Transparency = if frame == 2 then 0.5 else 0
+			last = to
+		end
+	end)
+end
+function POOL.ALIVE.Acid(cf: CFrame)
+	POOL.bubble(POOL.spot(cf), if rng:NextNumber() < 0.5 then Color3.fromRGB(150, 230, 50) else Color3.fromRGB(200, 250, 90), rng:NextNumber(0.35, 0.9))
+	if rng:NextNumber() < 0.12 then
+		EVENTS.Steam(nil, POOL.spot(cf))
+	end
+end
+function POOL.ALIVE.Lava(cf: CFrame)
+	local at, ember = POOL.spot(cf), part(Enum.PartType.Block, if rng:NextNumber() < 0.5 then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(255, 110, 30))
+	local size, rise, drift = rng:NextNumber(0.12, 0.3), rng:NextNumber(1.5, 4), rng:NextUnitVector() * 0.8
+	run(rng:NextNumber(0.7, 1.2), { ember }, function(a)
+		ember.Size = Vector3.one * size * (1 - a)
+		ember.CFrame = CFrame.new(at + UP * rise * out(a) + drift * a) * CFrame.Angles(a * 5, a * 7, 0)
+	end)
+	if rng:NextNumber() < 0.25 then
+		POOL.bubble(POOL.spot(cf), Color3.fromRGB(255, 140, 30), rng:NextNumber(0.5, 1))
+	end
+end
+function POOL.ALIVE.Electric(cf: CFrame)
+	if rng:NextNumber() < 0.4 then
+		POOL.arc(POOL.spot(cf), POOL.spot(cf), 9, rng:NextNumber(1, 2.6))
+	end
+end
+function POOL.SPLASH.Acid(at: Vector3)
+	for _ = 1, few(6) do
+		POOL.bubble(at + Vector3.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5)), Color3.fromRGB(150, 230, 50), rng:NextNumber(0.5, 1.1))
+	end
+	EVENTS.Steam(nil, at)
+	Fx.text(at + UP * 3, "SSSSS!", Color3.fromRGB(150, 230, 50), 2.2)
+end
+function POOL.SPLASH.Lava(at: Vector3)
+	Fx.sparks(at, 12, 5, Color3.fromRGB(255, 150, 40), UP, 0.5)
+	Fx.text(at + UP * 3, "FWOOSH!", Color3.fromRGB(255, 140, 40), 2.2)
+end
+function POOL.SPLASH.Electric(at: Vector3)
+	Fx.sparks(at, 10, 4, ZAP, UP, 0.35)
+	for _ = 1, few(4) do
+		POOL.arc(at, at + Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-2, 2)), 5, 1.2)
+	end
+	Fx.text(at + UP * 3, "BZZZT!", ZAP, 2.2)
+end
+function EVENTS.PoolSplash(_, at: Vector3, kind: string)
+	for _, pool in game:GetService("CollectionService"):GetTagged("HazardPool") do
+		if pool:GetAttribute("Pool") == kind then
+			POOL.STIR[pool] = os.clock()
+		end
+	end
+	POOL.SPLASH[kind](at)
+end
+-- A body goes in the acid or burns up in the lava: it fades where it lies, off steam and bubbles.
+function EVENTS.Dissolve(_, model: Model?, kind: string, dur: number)
+	local looks = {}
+	for _, p in model and model:GetDescendants() or {} do
+		if p:IsA("BasePart") or p:IsA("Decal") then
+			table.insert(looks, p)
+		end
+	end
+	run(dur, {}, function(a)
+		for _, p in looks do
+			p.LocalTransparencyModifier = a
+		end
+	end)
+	for tick = 0, dur / 0.15 do
+		task.delay(tick * 0.15, function()
+			local parts = model and model.Parent and bodyParts(model) or {}
+			if #parts > 0 then
+				local at = parts[rng:NextInteger(1, #parts)].Position
+				if kind == "Acid" then
+					POOL.bubble(at, Color3.fromRGB(170, 240, 70), rng:NextNumber(0.4, 0.9))
+				else
+					Fx.sparks(at, 2, 2.5, Color3.fromRGB(255, 150, 40), UP, 0.4)
+				end
+				if tick % 3 == 0 then
+					EVENTS.Steam(nil, at)
+				end
+			end
+		end)
+	end
+end
+task.spawn(function()
+	while true do
+		task.wait(if PerfMode.active() then 0.3 else 0.14)
+		for _, pool in game:GetService("CollectionService"):GetTagged("HazardPool") do
+			local live = pool:IsDescendantOf(workspace) and POOL.ALIVE[pool:GetAttribute("Pool")]
+			local cf = pool:GetPivot()
+			POOL.SCALE = pool:GetScale()
+			if live and (cf.Position - camera.CFrame.Position).Magnitude < POOL.REACH then
+				live(cf)
+			end
+		end
+	end
+end)
+
+RunService.PreRender:Connect(function()
+	for _, pool in game:GetService("CollectionService"):GetTagged("HazardPool") do
+		if pool:IsDescendantOf(workspace) and (pool:GetPivot().Position - camera.CFrame.Position).Magnitude < POOL.REACH * 1.5 then
+			POOL.slosh(pool, pool:GetAttribute("Pool"), os.clock())
+		end
+	end
+end)
 
 -- Burning dummies (server/Specials.alight sets "Burning"): the flamethrower's flame cubes lick up
 -- off the body and a light flickers on it, for as long as it burns. Players with Flame On out burn the
@@ -2533,11 +2959,19 @@ function EVENTS.Fire(_, position: Vector3, radius: number, dur: number)
 	light.Range = radius * 2
 	light.Brightness = 3
 	light.Parent = glow
+	local pool = { position = position, out = false }
+	table.insert(Fx.pools, pool)
+	task.delay(dur, function()
+		table.remove(Fx.pools, table.find(Fx.pools, pool))
+	end)
 	run(dur, { glow }, function(a)
-		light.Brightness = 3 * (1 - a ^ 4) * rng:NextNumber(0.7, 1)
+		light.Brightness = if pool.out then 0 else 3 * (1 - a ^ 4) * rng:NextNumber(0.7, 1)
 	end)
 	for tick = 0, dur / 0.08 do
 		task.delay(tick * 0.08, function()
+			if pool.out then
+				return
+			end
 			local fade = 1 - (tick * 0.08 / dur) ^ 3 -- the pool burns down at the end
 			for i = 1, 3 do
 				local angle, reach = rng:NextNumber() * math.pi * 2, radius * math.sqrt(rng:NextNumber()) * fade
@@ -2558,18 +2992,16 @@ function EVENTS.Fire(_, position: Vector3, radius: number, dur: number)
 end
 
 -- Injuries ----------------------------------------------------------------------
--- What the server's injury rules look like (server hit()): blood that sprays out of a wound, lands
--- and pools, wounds that keep dripping (the "Bleeder" tag), and the X-ray: the part that was hit
+-- What the server's injury rules look like (server hit()): purple blood that sprays and
+-- bursts into haze where it lands (no puddles), and the X-ray: the part that was hit
 -- turns to glass for a moment and shows its bones, the broken ones in orange.
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
-local BLOOD = Color3.fromRGB(178, 22, 32)
+local BLOOD = Color3.fromRGB(150, 50, 225)
 local BONE = Color3.fromRGB(245, 245, 235)
 local BONE_BROKEN = Color3.fromRGB(255, 140, 40)
 local GLASS = Color3.fromRGB(150, 200, 255)
 local GRAVITY = 70
-local MAX_PUDDLES = 140
-local POOL_GROW = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- blood lands on the world, not on bodies, loose limbs or other effects
 local bloodParams = RaycastParams.new()
@@ -2580,46 +3012,6 @@ local function aimBlood()
 	table.insert(skip, workspace:FindFirstChild("Gibs"))
 	table.insert(skip, player.Character)
 	bloodParams.FilterDescendantsInstances = skip
-end
-
-local puddles = {} -- oldest first
--- ponytail: a puddle stays where it fell when the floor under it is blown away; it is gone in
--- a minute anyway. Weld it to the hit part if floating puddles ever bother anyone.
--- `splat` makes it a splash rather than a neat disc: lobes round the rim and a few thin tongues
--- thrown out of it (a drop that hit the ground at speed); pools that drips fill stay round.
-local function puddle(position: Vector3, normal: Vector3, radius: number, splat: boolean?): Part
-	local p = part(Enum.PartType.Cylinder, BLOOD, Enum.Material.SmoothPlastic)
-	local up = math.abs(normal.Y) > 0.9 and Vector3.xAxis or UP
-	-- the cylinder's axis (X) along the normal; a hair of random lift so pools do not flicker in each other
-	p.CFrame = CFrame.lookAt(position + normal * rng:NextNumber(0.02, 0.06), position + normal, up) * CFrame.Angles(0, math.pi / 2, 0)
-	p.Size = Vector3.new(0.06, 0.3, 0.3)
-	p.Reflectance = 0.12
-	TweenService:Create(p, POOL_GROW, { Size = Vector3.new(0.06, radius * 2, radius * 2) }):Play()
-	if splat then
-		for _ = 1, rng:NextInteger(3, 5) do
-			local angle = rng:NextNumber(0, math.pi * 2)
-			local reach = radius * rng:NextNumber(0.7, 1.15)
-			local r = radius * rng:NextNumber(0.25, 0.55)
-			local lobe = part(Enum.PartType.Cylinder, BLOOD, Enum.Material.SmoothPlastic)
-			lobe.Reflectance = 0.12
-			lobe.CFrame = p.CFrame * CFrame.new(0, math.cos(angle) * reach, math.sin(angle) * reach)
-			lobe.Parent = p -- goes when the puddle goes
-			TweenService:Create(lobe, POOL_GROW, { Size = Vector3.new(0.06, r * 2, r * 2) }):Play()
-		end
-		for _ = 1, rng:NextInteger(2, 4) do
-			local tongue = part(Enum.PartType.Block, BLOOD, Enum.Material.SmoothPlastic)
-			local length = radius * rng:NextNumber(0.7, 1.4)
-			tongue.CFrame = p.CFrame * CFrame.Angles(rng:NextNumber(0, math.pi * 2), 0, 0) * CFrame.new(0, radius * 0.8 + length / 2, 0)
-			tongue.Parent = p
-			TweenService:Create(tongue, POOL_GROW, { Size = Vector3.new(0.05, length, radius * rng:NextNumber(0.1, 0.2)) }):Play()
-		end
-	end
-	table.insert(puddles, p)
-	if #puddles > MAX_PUDDLES then
-		table.remove(puddles, 1):Destroy()
-	end
-	Debris:AddItem(p, 60)
-	return p
 end
 
 -- The haze a drop leaves where it bursts.
@@ -2633,9 +3025,9 @@ local function mist(at: Vector3)
 	end)
 end
 
--- One drop on a ballistic arc, stretched into a tear along its flight; `onLand(position, normal)`
--- runs where and when it meets the ground.
-local function droplet(from: Vector3, velocity: Vector3, size: number, onLand: ((Vector3, Vector3) -> ())?)
+-- One drop on a ballistic arc, stretched into a tear along its flight; a haze where it
+-- meets the ground.
+local function droplet(from: Vector3, velocity: Vector3, size: number)
 	local function fall(groundY: number): number
 		local height = math.max(from.Y - groundY, 0)
 		return (velocity.Y + math.sqrt(velocity.Y ^ 2 + 2 * GRAVITY * height)) / GRAVITY
@@ -2662,19 +3054,17 @@ local function droplet(from: Vector3, velocity: Vector3, size: number, onLand: (
 		p.CFrame = CFrame.lookAt(position, position + flight)
 	end)
 	if ground then
-		task.delay(t, onLand or mist, ground.Position, ground.Normal)
+		task.delay(t, mist, ground.Position)
 	end
 end
 
--- A wound opening: `amount` 1 = a small hit, 2 = a heavy bullet, 3+ = a limb coming off. `kind`
+-- A hit that bleeds, lightly: `amount` 1 = a small hit, 2 = a heavy bullet, 3 = a blade or a blast. `kind`
 -- shapes the spray: a bullet drives most of it out the far side in a cone and splashes a little
 -- back, a blast throws it every way, anything else wells up and out.
 function Fx.blood(position: Vector3, dir: Vector3, amount: number, kind: string?)
 	aimBlood()
-	for _ = 1, math.ceil(amount) do
-		mist(position)
-	end
-	for i = 1, math.floor(6 + amount * 9) do
+	mist(position)
+	for i = 1, math.floor(2 + amount * 3) do
 		local any = rng:NextUnitVector()
 		local spray
 		if kind == "bullet" then
@@ -2684,45 +3074,9 @@ function Fx.blood(position: Vector3, dir: Vector3, amount: number, kind: string?
 		else
 			spray = Vector3.new(any.X, math.abs(any.Y) * 1.3, any.Z) * rng:NextNumber(4, 10 + amount * 5) + dir * rng:NextNumber(0, 5)
 		end
-		local pool = i % 3 == 0 and rng:NextNumber(0.35, 0.9) * (amount >= 3 and 1.5 or 1) or nil
-		droplet(position, spray, rng:NextNumber(0.18, 0.3 + amount * 0.1), pool and function(at, normal)
-			puddle(at, normal, pool, true)
-		end)
+		droplet(position, spray, rng:NextNumber(0.15, 0.3))
 	end
 end
-
--- Open wounds drip, and the drips under a body that lies still run together into one pool. A
--- stump does more than drip: it throws a jet out along the cut with every beat.
-local pools = setmetatable({}, { __mode = "k" }) -- [bleeding part] = { part = Part, at = Vector3, radius = number }
-task.spawn(function()
-	while true do
-		task.wait(0.35)
-		aimBlood()
-		for _, source in CollectionService:GetTagged("Bleeder") do
-			if not source:IsDescendantOf(workspace) or (source.Position - camera.CFrame.Position).Magnitude > 160 then
-				continue
-			end
-			local function land(at: Vector3, normal: Vector3)
-				local pool = pools[source]
-				if pool and pool.part.Parent and (pool.at - at).Magnitude < 1.3 then
-					pool.radius = math.min(pool.radius + 0.06, 2.2)
-					TweenService:Create(pool.part, POOL_GROW, { Size = Vector3.new(0.06, pool.radius * 2, pool.radius * 2) }):Play()
-				else
-					pools[source] = { part = puddle(at, normal, 0.4), at = at, radius = 0.4 }
-				end
-			end
-			local carried = source.AssemblyLinearVelocity * 0.3
-			if source.Name == "Stump" then
-				local out = source.CFrame.XVector -- the cap faces along its X (server stump())
-				for i = 1, 3 do
-					droplet(source.Position, out * rng:NextNumber(4, 10) + UP * rng:NextNumber(1, 4) + rng:NextUnitVector() * 1.5 + carried, 0.26, i == 1 and land or nil)
-				end
-			else
-				droplet(source.Position, rng:NextUnitVector() * 1.5 + carried, 0.22, land)
-			end
-		end
-	end
-end)
 
 -- The bones inside one body part, in the part's own space: { shape, size, offset, hurt? }.
 -- Boxy on purpose, like the bodies. `broken` snaps them: those pieces come back marked hurt.
@@ -2792,6 +3146,11 @@ function Fx.xray(target: BasePart, dur: number, broken: boolean)
 	local skin = target.Color
 	target.Color = GLASS
 	target.LocalTransparencyModifier = 0.72
+	for _, layer in target:GetChildren() do -- the purple over its clothes (server paint)
+		if layer:IsA("Decal") then
+			layer.LocalTransparencyModifier = 1
+		end
+	end
 	run(dur, parts, function(a)
 		local cf = target.CFrame
 		local fade = math.max(0, (a - 0.75) / 0.25)
@@ -2802,7 +3161,12 @@ function Fx.xray(target: BasePart, dur: number, broken: boolean)
 		if a >= 1 then
 			xrayed[target] = nil
 			target.LocalTransparencyModifier = 0
-			target.Color = target:GetAttribute("Skin") or skin -- the server's bruise colour, if it has one
+			for _, layer in target:GetChildren() do
+				if layer:IsA("Decal") then
+					layer.LocalTransparencyModifier = 0
+				end
+			end
+			target.Color = target:GetAttribute("Skin") or skin -- the server's purple, if it has one
 		end
 	end)
 end
@@ -2820,7 +3184,7 @@ function Fx.scan(model: Model, dur: number)
 	end
 end
 
--- `kind`: "blunt", "bullet", "blade", "cut" (a limb coming off) or "blast".
+-- `kind`: "blunt", "bullet", "blade" or "blast".
 function EVENTS.Wound(_, target: BasePart?, position: Vector3, dir: Vector3, blood: number, bone: string?, kind: string?)
 	if blood > 0 then
 		Fx.blood(position, dir, blood, kind)
@@ -2832,8 +3196,6 @@ function EVENTS.Wound(_, target: BasePart?, position: Vector3, dir: Vector3, blo
 		if bone == "broken" then
 			Fx.blood(position, dir, 0.4)
 		end
-	elseif kind == "cut" then
-		Fx.shake(position, 0.4, 0.2)
 	end
 	if bone and target and target.Parent then
 		Fx.xray(target, 1.1, bone == "broken")
@@ -2960,6 +3322,11 @@ function EVENTS.Splat(_, position: Vector3, dir: Vector3, other: BasePart?)
 	end)
 end
 
+-- What the server has to tell this player alone.
+function EVENTS.Notice(_, text: string, title: string?)
+	pcall(game.StarterGui.SetCore, game.StarterGui, "SendNotification", { Title = title or "HELIPAD", Text = text, Duration = 4 })
+end
+
 -- A tomato to your own face: red pulp all over the screen, sliding down and fading.
 function EVENTS.Splatted()
 	local screen = Instance.new("ScreenGui")
@@ -2991,12 +3358,6 @@ function EVENTS.Splatted()
 			b.frame.BackgroundTransparency = 0.05 + 0.95 * math.max(0, (a - 0.35) / 0.65)
 		end
 	end)
-end
-
-function EVENTS.Burst(_, position: Vector3, dir: Vector3)
-	Fx.blood(position, dir, 4)
-	Fx.glint(position, 4, WHITE, 0.15)
-	Fx.sparks(position, 10, 5, BONE, nil, 0.35)
 end
 
 local colorOf = {}

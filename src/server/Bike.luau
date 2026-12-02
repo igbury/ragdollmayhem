@@ -47,6 +47,18 @@ local MODELS = {
 		wheelBase = 3.29, groundRay = 2.4,
 		door = Vector3.new(-1.3, 1.8, 0), exit = CFrame.new(-2.4, 1.3, 0),
 	},
+	Moto = { -- the classic motorcycle (assets/classicmoto): a real engine, so fast and loud
+		asset = 114646234016548, prefix = "Moto_", body = "Moto_Frame",
+		axis = Vector3.new(0, 0.891, 0.454).Unit, -- classic_moto.py AXIS
+		seat = CFrame.new(0, 2.85, 0.9),
+		chassis = { size = Vector3.new(0.8, 1.1, 3.8), y = 1.75, density = 4 },
+		wheel = Vector3.new(0.5, 2.48, 2.48),
+		stats = { MaxSpeed = 95, Torque = 3600 },
+		wheelBase = 4.714, groundRay = 3.6,
+		wheelie = true, engine = true,
+		standFold = math.rad(75), -- the centre stand: how far it swings down from its modelled (folded) place
+		door = Vector3.new(-1.8, 2.4, 0.6), exit = CFrame.new(-2.9, 1.3, 0.6),
+	},
 }
 -- where the IK is aimed, off the grip (right side; x out, y down): the rig's ragdoll elbow limit (20 deg)
 -- keeps the arms nearly straight, so the rider stands back far enough to reach and this lands the hand
@@ -153,11 +165,18 @@ local function standUp(seat: VehicleSeat, fork: BasePart, grip: Vector3, origin:
 end
 
 -- The kickstand turns round its hinge: down while parked, folded along the deck while ridden.
-local function kickstand(seat: VehicleSeat, chassis: BasePart, kick: BasePart, origin: CFrame)
+-- `swing`: instead of the scooter's side leg, a centre stand that swings down by this angle about the
+-- bike's X (whichever way lowers it).
+local function kickstand(seat: VehicleSeat, chassis: BasePart, kick: BasePart, origin: CFrame, swing: number?)
 	local hingeAt = CFrame.new(kick:GetPivot().Position) * origin.Rotation
 	local out = math.sign(origin:PointToObjectSpace(hingeAt.Position).X)
 	local down = (KICK_DOWN * Vector3.new(out, 1, 1)).Unit
 	local fold = CFrame.fromAxisAngle(KICK_LEG:Cross(down).Unit, math.acos(KICK_LEG:Dot(down)))
+	if swing then
+		local leg = hingeAt:PointToObjectSpace(kick.Position)
+		local way, other = CFrame.Angles(swing, 0, 0), CFrame.Angles(-swing, 0, 0)
+		fold = if (way * leg).Y < (other * leg).Y then way else other
+	end
 	local w = Instance.new("Weld")
 	w.Name, w.Part0, w.Part1 = "Kickstand", chassis, kick
 	w.C1 = kick.CFrame:ToObjectSpace(hingeAt)
@@ -264,8 +283,19 @@ local function build(cfg)
 			kick.Massless = true
 			kickstand(seat, chassis, kick, origin)
 		end
+		if cfg.engine then -- the motorcycle's own pieces
+			local stand = piece("Stand")
+			stand.Massless = true
+			kickstand(seat, chassis, stand, origin, cfg.standFold)
+			for name, to in { Light_Head = fork, Light_Tail = chassis } :: { [string]: BasePart } do
+				local light = piece(name)
+				light.Massless, light.Material = true, Enum.Material.Neon
+				weld(to, light)
+			end
+		end
 
 		model:SetAttribute("Bike", true)
+		model:SetAttribute("Engine", cfg.engine == true) -- client/Driving sounds it
 		model:SetAttribute("Stand", cfg.stand == true)
 		model:SetAttribute("Wheelie", cfg.wheelie == true)
 		model:SetAttribute("CrashAt", 1e9) -- no car crash blasts: a bike just stops

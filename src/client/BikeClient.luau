@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
+local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SlowTime"))
 
 local player = Players.LocalPlayer
 
@@ -28,9 +29,12 @@ local STEER_RATE = 240 -- degrees/s the bars turn
 local LEAN = math.rad(24) -- into a full turn at LEAN_SPEED and over
 local LEAN_SPEED = 24 -- studs/s
 local PUSH_TIME = 0.7 -- seconds the pedalling takes from 0 to full
+local STEER_SPEED = 8 -- rad/s, the Steer servo's (server/Bike)
 local COAST_TORQUE = 60 -- rolling drag with no pedal
+local ENGINE_BRAKE = 500 -- the same with an engine (the motorcycle)
 local BRAKE_TORQUE = 2500
 local BACK_SPEED = 6 -- studs/s backing up on S
+local ENGINE = 40 -- studs/s²: the motorcycle's ("Engine") push past what its small wheel puts down (~50 studs/s)
 local GRIP = 9 -- per second: how fast a sideways slide is taken out (on the ground)
 local TURN_TORQUE = 1e6 -- the Upright's pull while riding: it sets the heading, the wheels only roll
 local AHEAD = 0.45 -- radians the steered heading may run ahead of the bike (against a wall: no wind-up)
@@ -166,7 +170,7 @@ local function ride(bike: Model, seat: VehicleSeat)
 	saved = { player.CameraMode, player.CameraMinZoomDistance, player.CameraMaxZoomDistance }
 	player.CameraMode = Enum.CameraMode.Classic
 	player.CameraMaxZoomDistance, player.CameraMinZoomDistance = CAMERA_DIST, CAMERA_DIST
-	riding = RunService.Heartbeat:Connect(function(dt)
+	riding = RunService.Heartbeat:Connect(SlowTime.drive(bike, function(dt)
 		if not (seat.Parent and chassis.Parent) then
 			return
 		end
@@ -183,8 +187,12 @@ local function ride(bike: Model, seat: VehicleSeat)
 		elseif throttle < 0 then
 			drive.AngularVelocity, drive.MotorMaxTorque = -DRIVE_SIGN * BACK_SPEED * maxW / seat.MaxSpeed, seat.Torque * 0.5
 		else
-			drive.AngularVelocity, drive.MotorMaxTorque = 0, COAST_TORQUE
+			drive.AngularVelocity, drive.MotorMaxTorque = 0, if bike:GetAttribute("Engine") then ENGINE_BRAKE else COAST_TORQUE
 		end
+		local k = SlowTime.all()
+		drive.AngularVelocity *= k
+		drive.MotorMaxTorque *= k * k
+		steer.AngularSpeed = STEER_SPEED * k
 		-- bars: less lock the faster it goes, so a full turn yaws at TURN_RATE at most
 		local lock = math.min(STEER, math.deg(math.atan(TURN_RATE * wheelBase / math.max(math.abs(speed), 0.1))))
 		local want = turn * lock
@@ -223,12 +231,16 @@ local function ride(bike: Model, seat: VehicleSeat)
 		-- cranks: turn with the back wheel while pedalling, freewheel otherwise
 		if cranks then
 			local spin = (rear.AssemblyAngularVelocity - chassis.AssemblyAngularVelocity):Dot(drive.Attachment0.WorldAxis)
-			cranks.AngularVelocity = if push > 0 then spin * CRANK_RATIO else 0
+			cranks.AngularVelocity = if push > 0 then spin * CRANK_RATIO * k else 0
 		end
 		-- grip: on the ground a bike rolls, it does not slide sideways
 		if ground then
 			local side = cf.RightVector:Dot(v)
-			chassis.AssemblyLinearVelocity = v - cf.RightVector * side * math.min(1, GRIP * dt)
+			v -= cf.RightVector * side * math.min(1, GRIP * dt)
+			if bike:GetAttribute("Engine") and throttle > 0 and speed < seat.MaxSpeed then
+				v += look * math.min(ENGINE * push * dt, seat.MaxSpeed - speed)
+			end
+			chassis.AssemblyLinearVelocity = v
 		end
 		-- down and nearly still for a moment: stood back up
 		tipped = if cf.UpVector.Y < 0.5 and v.Magnitude < 4 then tipped + dt else 0
@@ -236,7 +248,7 @@ local function ride(bike: Model, seat: VehicleSeat)
 			tipped = 0
 			standUp()
 		end
-	end)
+	end))
 end
 
 local function onSeat(part: BasePart?)

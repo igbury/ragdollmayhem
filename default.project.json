@@ -6,12 +6,21 @@
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "SharedLive": {
+        "$path": "live/shared"
+      },
+      "WhichBuild": {
+        "$path": "src/WhichBuild.luau"
       }
     },
 
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
+      },
+      "ServerLive": {
+        "$path": "live/server"
       }
     },
 
@@ -22,6 +31,9 @@
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
+        },
+        "ClientLive": {
+          "$path": "live/client"
         }
       }
     },

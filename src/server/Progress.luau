@@ -31,6 +31,8 @@ for name, default in Settings.DEFAULTS do
 end
 
 local SAVE_EVERY = 60
+local KEPT = "PacksKept" -- Progress.keepOld is done with them (saved as `packs`)
+local KEEP = { Minigun = { "AllGuns", "AllWeapons" }, Rocket = { "AllExplosives", "AllWeapons" } } -- [weapon] = the passes that used to unlock it
 local GROUP_CHECK = 15 -- seconds between membership checks for those not in the group yet
 local GROUP_ID = if game.CreatorType == Enum.CreatorType.Group then game.CreatorId else 0
 local ok, store = pcall(DataStoreService.GetDataStore, DataStoreService, "WeaponProgress1")
@@ -66,6 +68,13 @@ local loaded = {} -- [player] = true once their saved counters are in (no save b
 local dirty = {} -- [player] = true: changed since the last save
 local receipts = {} -- [player] = the last cash-pack receipt ids paid (Progress.grantCash), saved
 
+-- The dev build saves apart ("Dev_"): live's load drops what live does not sell, and its next save would
+-- lose it for good. The first dev visit starts from the public save (load).
+local DEV = ReplicatedStorage.WhichBuild:GetAttribute("Build") == "Dev"
+local function key(player: Player): string
+	return (if DEV then "Dev_" else "") .. player.UserId
+end
+
 local function snapshot(player: Player)
 	local data = {}
 	for counter, attribute in Progression.ATTRIBUTE do
@@ -74,6 +83,11 @@ local function snapshot(player: Player)
 	data.cash = player:GetAttribute(Progression.CASH) or 0
 	data.owned = {}
 	for id in Progression.PRICE do
+		if player:GetAttribute(Progression.own(id)) then
+			table.insert(data.owned, id)
+		end
+	end
+	for id in Shop.PASS_ONLY do -- theirs from before its pack: they keep it
 		if player:GetAttribute(Progression.own(id)) then
 			table.insert(data.owned, id)
 		end
@@ -96,6 +110,7 @@ local function snapshot(player: Player)
 			table.insert(data.stickers, sticker.id)
 		end
 	end
+	data.packs = player:GetAttribute(KEPT) == true
 	data.receipts = receipts[player]
 	return data
 end
@@ -106,7 +121,7 @@ local function save(player: Player)
 	end
 	dirty[player] = nil
 	local data = snapshot(player)
-	local done, err = pcall(store.SetAsync, store, tostring(player.UserId), data)
+	local done, err = pcall(store.SetAsync, store, key(player), data)
 	if not done then
 		dirty[player] = true -- try again next round
 		warn("Progress: save failed for", player.Name, err)
@@ -148,6 +163,29 @@ local function watchDaily(player: Player)
 	Progress.daily(player)
 end
 
+-- A save from before the packs took these out of the passes: whoever owns the pass when they first come
+-- back gets the weapon as their own. `owns(pass id)` may fail: then not marked, tried again next visit.
+function Progress.keepOld(player: Player, owns: (number) -> boolean)
+	local theirs = {}
+	for id, keys in KEEP do
+		for _, pass in keys do
+			local done, has = pcall(owns, Shop.item(pass).pass)
+			if not done then
+				warn("Progress: pass check failed for", player.Name, pass, has)
+				return
+			end
+			theirs[id] = theirs[id] or has
+		end
+	end
+	for id, has in theirs do
+		if has then
+			player:SetAttribute(Progression.own(id), true)
+		end
+	end
+	player:SetAttribute(KEPT, true)
+	dirty[player] = true
+end
+
 local function load(player: Player)
 	receipts[player] = {}
 	for _, attribute in Progression.ATTRIBUTE do
@@ -166,7 +204,10 @@ local function load(player: Player)
 		watchDaily(player)
 		return
 	end
-	local done, data = pcall(store.GetAsync, store, tostring(player.UserId))
+	local done, data = pcall(store.GetAsync, store, key(player))
+	if done and data == nil and DEV then
+		done, data = pcall(store.GetAsync, store, tostring(player.UserId))
+	end
 	if not done then
 		warn("Progress: load failed for", player.Name, data) -- not marked loaded: this session never saves over it
 		player:SetAttribute("Tutorial", true)
@@ -184,7 +225,7 @@ local function load(player: Player)
 		player:SetAttribute(Progression.CASH, player:GetAttribute(Progression.CASH) + (tonumber(data.cash) or 0))
 		if type(data.owned) == "table" then
 			for _, id in data.owned do
-				if Progression.PRICE[id] then
+				if Progression.PRICE[id] or Shop.PASS_ONLY[id] then
 					player:SetAttribute(Progression.own(id), true)
 				end
 			end
@@ -227,6 +268,13 @@ local function load(player: Player)
 		if type(settings[name]) == kind and player:GetAttribute(name) == nil then -- not changed while loading
 			player:SetAttribute(name, settings[name])
 		end
+	end
+	if type(data) == "table" and not data.packs then
+		task.spawn(Progress.keepOld, player, function(pass: number)
+			return game:GetService("MarketplaceService"):UserOwnsGamePassAsync(player.UserId, pass)
+		end)
+	else
+		player:SetAttribute(KEPT, true) -- done, or a new player: nothing to keep
 	end
 	loaded[player] = true
 	player:SetAttribute("ProgressLoaded", true)

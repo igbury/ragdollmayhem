@@ -31,9 +31,10 @@ local CHARACTERS = {
 	{ name = "Heavy", kind = "Heavy", color = Color3.fromRGB(34, 36, 42), pass = "SandboxPlus" },
 	{ name = "Worker", kind = "Worker", color = Color3.fromRGB(255, 122, 26), pass = "SandboxPlus" },
 	{ name = "Zombie", kind = "Zombie", color = Color3.fromRGB(127, 160, 90), pass = "SandboxPlus" },
+	-- SANDBOX + or the ALIEN PACK (`alt`: the other pass that opens it)
+	{ name = "Alien", kind = "Alien", color = Color3.fromRGB(78, 112, 68), pass = "SandboxPlus", alt = "Alien" },
 	-- off for now (server VEHICLES_ENABLED): { name = "Police car", kind = "PoliceCar", color = Color3.fromRGB(42, 45, 54) }, -- server/PoliceCar: T by the door gets in, Space out
 	-- off for now (server VEHICLES_ENABLED): { name = "Sport car", kind = "SportCar", color = Color3.fromRGB(227, 36, 43) }, -- the same, and it smashes apart like the map
-	-- off for now (server VEHICLES_ENABLED): { name = "Tank", kind = "Tank", color = Color3.fromRGB(201, 178, 124) }, -- server/Tank: turret, gun, breaks apart too
 }
 -- a team: spawned into it (SPAWN), or a click puts a dummy in it (WORLD, team paint); teams fight each other
 local TEAMS = {
@@ -232,6 +233,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	local character = CHARACTERS[1]
 	local team = 0 -- the team G spawns into (TEAMS), 0: none
 	local count = 1 -- how many one spawn puts down (SPAWN tab)
+	local trait: string? = nil -- the personality they are born with (SPAWN tab), nil: rolled as always
 	local tool = nil
 	local building = false
 	local buildMode, brick, trashing = false, BLOCKS[1], false
@@ -292,8 +294,8 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		return sticker
 	end
 	local function locked(item): boolean -- and offers the pass when it is
-		if item.pass and Shop.locked(player, item.pass) then
-			MarketplaceService:PromptGamePassPurchase(player, Shop.item(item.pass).pass)
+		if item.pass and Shop.locked(player, item.pass) and not (item.alt and not Shop.locked(player, item.alt)) then
+			MarketplaceService:PromptGamePassPurchase(player, Shop.item(item.alt or item.pass).pass) -- the cheaper way in (the Alien pack)
 			return true
 		end
 		return false
@@ -350,6 +352,18 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		local stroke = b:FindFirstChildOfClass("UIStroke") :: UIStroke
 		stroke.Color, stroke.Thickness = on and YELLOW or INK, on and 5 or 3
 	end
+	local function onOff(b: GuiObject, on: boolean) -- an ON / OFF button's fill: green or red
+		local fill = b:FindFirstChild("Fill")
+		local shade = fill and fill:FindFirstChildOfClass("UIGradient")
+		if shade then
+			local color = if on then Color3.fromRGB(40, 140, 70) else Color3.fromRGB(143, 46, 44)
+			shade.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, color:Lerp(WHITE, 0.25)),
+				ColorSequenceKeypoint.new(0.55, color),
+				ColorSequenceKeypoint.new(1, color:Lerp(INK, 0.35)),
+			})
+		end
+	end
 	-- A stage on the left half of a page: a comic panel in `color` with a 3D model turning in it and
 	-- a name plate along the bottom. Returns the stage, its viewport, setColor and setName.
 	local function stage(parent: Instance)
@@ -399,6 +413,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		{ name = "BUILD", color = Color3.fromRGB(40, 140, 70) },
 		{ name = "WORLD", color = Color3.fromRGB(70, 60, 150) },
 		{ name = "WARDROBE", color = PINK },
+		{ name = "WEATHER", color = Color3.fromRGB(40, 120, 200) },
 	}
 	local area = Instance.new("Frame")
 	area.BackgroundTransparency, area.Position, area.Size, area.ZIndex = 1, UDim2.fromOffset(SIDE + 30, 46), UDim2.new(1, -SIDE - 44, 1, -60), 42
@@ -514,10 +529,40 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	countLabel.Parent = countRow
 	outline(countLabel, 3)
 	stepper("+", 1, 3)
+	-- PERSONALITY: what they do when hit (the server's Personalities); RANDOM rolls it as before
+	passSticker(heading(spawnSide, "PERSONALITY", 7), "SandboxPlus") -- RANDOM is free
+	local traitRow = row(spawnSide, 8, 44)
+	local traitChips = {}
+	for i, item in {
+		{ nil, "RANDOM", Color3.fromRGB(110, 110, 120) },
+		{ "Calm", "CALM", Color3.fromRGB(40, 140, 70) },
+		{ "Coward", "COWARD", Color3.fromRGB(200, 160, 30) },
+		{ "Hothead", "HOTHEAD", Color3.fromRGB(230, 120, 30) },
+		{ "Tough", "TOUGH", Color3.fromRGB(50, 90, 180) },
+		{ "Berserk", "BERSERK", Color3.fromRGB(170, 30, 40) },
+	} do
+		local b = button(traitRow, item[2], item[3], 44, true)
+		b.Size, b.LayoutOrder = UDim2.new(1 / 6, -6, 0, 40), i
+		local label = b:FindFirstChild("Label") :: TextLabel
+		label.TextScaled = true
+		local most = Instance.new("UITextSizeConstraint") -- all the same size: what the longest word fits
+		most.MaxTextSize, most.Parent = 12, label
+		traitChips[b] = item[1] or false
+		b.Activated:Connect(function()
+			if item[1] and locked({ pass = "SandboxPlus" }) then
+				return
+			end
+			trait = item[1]
+			for chip, t in traitChips do
+				pick(chip, t == (trait or false))
+			end
+		end)
+		pick(b, i == 1)
+	end
 	local spacer = Instance.new("Frame")
-	spacer.BackgroundTransparency, spacer.Size, spacer.LayoutOrder, spacer.Parent = 1, UDim2.new(1, 0, 0, 6), 7, spawnSide
+	spacer.BackgroundTransparency, spacer.Size, spacer.LayoutOrder, spacer.Parent = 1, UDim2.new(1, 0, 0, 6), 9, spawnSide
 	local spawnButton = button(spawnSide, "SPAWN!", RED, 44, true)
-	spawnButton.Size, spawnButton.LayoutOrder, spawnButton.Rotation = UDim2.new(1, -10, 0, 78), 8, -2
+	spawnButton.Size, spawnButton.LayoutOrder, spawnButton.Rotation = UDim2.new(1, -10, 0, 78), 10, -2
 	local spawnLabel = spawnButton:FindFirstChild("Label") :: TextLabel
 	spawnLabel.TextSize, spawnLabel.TextColor3 = 44, YELLOW
 	spawnButton.Activated:Connect(function()
@@ -527,12 +572,13 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		setOpen(false)
 		spawnNow()
 	end)
-	hint(spawnSide, `Where you aim. G spawns the same again. Up to {MAX_SPAWN} at once.`, 9)
+	hint(spawnSide, `Where you aim. G spawns the same again. Up to {MAX_SPAWN} at once.`, 11)
 
 	local function showCharacter()
 		spawnColor(character.color)
 		spawnName(character.name)
 		charLock.Visible = character.pass ~= nil and Shop.locked(player, character.pass)
+			and not (character.alt and not Shop.locked(player, character.alt))
 		if shownFor == character then
 			return
 		end
@@ -728,16 +774,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		table.insert(shows, function()
 			local on = if get then get() else Audio.get(name) ~= (off == true)
 			l.Text = if on then "ON" else "OFF"
-			local fill = b:FindFirstChild("Fill")
-			local shade = fill and fill:FindFirstChildOfClass("UIGradient")
-			if shade then
-				local color = if on then Color3.fromRGB(40, 140, 70) else Color3.fromRGB(143, 46, 44)
-				shade.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, color:Lerp(WHITE, 0.25)),
-					ColorSequenceKeypoint.new(0.55, color),
-					ColorSequenceKeypoint.new(1, color:Lerp(INK, 0.35)),
-				})
-			end
+			onOff(b, on)
 		end)
 	end
 	-- a number setting: - and + by `by`, a bar between them filled from its min to its max
@@ -772,6 +809,66 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 			value.Text = if times then `x{v}` else `{math.round(v * 100)}%`
 		end)
 	end
+	-- WEATHER: the sky (client/Disasters), a row of chips for each of its two settings -------------
+	do
+		local page = pages[5]
+		local list = Instance.new("UIListLayout")
+		list.Padding, list.SortOrder, list.Parent = UDim.new(0, 10), Enum.SortOrder.LayoutOrder, page
+		local chips = {} -- [button] = { setting, value }
+		local function chipRow(title: string, name: string, order: number, items)
+			heading(page, title, order)
+			local r = row(page, order + 1, 70)
+			for i, item in items do
+				local b = button(r, item[2], item[3], 44, true)
+				b.Size, b.LayoutOrder, b.Rotation = UDim2.new(0.25, -6, 1, 0), i, if i % 2 == 0 then 1 else -1
+				local l = b:FindFirstChild("Label") :: TextLabel
+				l.TextSize, l.TextColor3, l.TextWrapped = 22, YELLOW, true
+				chips[b] = { name, item[1] }
+				b.Activated:Connect(function()
+					Audio.set(name, item[1])
+				end)
+			end
+		end
+		chipRow("TIME OF DAY", "TimeOfDay", 1, {
+			{ "Golden", "GOLDEN HOUR", Color3.fromRGB(230, 140, 40) },
+			{ "Noon", "NOON", Color3.fromRGB(60, 150, 220) },
+			{ "Sunset", "SUNSET", Color3.fromRGB(200, 70, 90) },
+			{ "Night", "NIGHT", Color3.fromRGB(30, 40, 90) },
+		})
+		chipRow("WEATHER", "Weather", 3, {
+			{ "Clear", "CLEAR", Color3.fromRGB(80, 170, 230) },
+			{ "Rain", "RAIN", Color3.fromRGB(70, 90, 130) },
+			{ "Snow", "SNOW", Color3.fromRGB(150, 190, 225) },
+			{ "Fog", "FOG", Color3.fromRGB(120, 120, 130) },
+		})
+		-- the cycles: ON / OFF each (server/World runs them)
+		heading(page, "CYCLES", 5)
+		local cycleRow = row(page, 6, 60)
+		local cycles = {} -- [button] = { setting, its name }
+		for i, c in { { "DayCycle", "DAY CYCLE" }, { "WeatherCycle", "WEATHER CYCLE" } } do
+			local b = button(cycleRow, "", Color3.fromRGB(40, 140, 70), 44, true)
+			b.Size, b.LayoutOrder, b.Rotation = UDim2.new(0.5, -6, 1, 0), i, if i == 1 then -1 else 1
+			local l = b:FindFirstChild("Label") :: TextLabel
+			l.TextSize = 22
+			cycles[b] = c
+			b.Activated:Connect(function()
+				Audio.set(c[1], not Audio.get(c[1]))
+			end)
+		end
+		hint(page, "Day cycle: time runs on from the hour picked, a whole day in 10 minutes; off stops the clock. Weather cycle: new weather every 2.5 minutes. Saved with your progress; on a server with others, the sky follows whoever joined first.", 7).AutomaticSize = Enum.AutomaticSize.Y
+		local function showPicked()
+			for b, c in chips do
+				pick(b, Audio.get(c[1]) == c[2])
+			end
+			for b, c in cycles do
+				local on = Audio.get(c[1]) == true
+				;(b:FindFirstChild("Label") :: TextLabel).Text = `{c[2]}: {if on then "ON" else "OFF"}`
+				onOff(b, on)
+			end
+		end
+		showPicked()
+		Audio.changed:Connect(showPicked)
+	end
 	heading(settingsPage, "SOUND", 1)
 	toggle("MUSIC", "MusicOff", 2, true)
 	slider("MUSIC VOLUME", "MusicVolume", 3, 0.1)
@@ -784,14 +881,16 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	slider("BONE BREAKING", "BoneScale", 11, 0.5, true)
 	slider("GRAVITY", "Gravity", 12, 0.1, true)
 	slider("DAMAGE", "DamageScale", 13, 0.5, true)
-	toggle("WHEELIE METER", "WheelieMeter", 14)
-	heading(settingsPage, "GRAPHICS", 15)
-	toggle("PERFORMANCE MODE", "PerfMode", 16, false, PerfMode.wanted, function(v: boolean)
+	slider("SLOW MOTION (Z)", "SlowPower", 14, 0.1)
+	toggle("SLOW EVERYTHING", "SlowAll", 15)
+	toggle("WHEELIE METER", "WheelieMeter", 16)
+	heading(settingsPage, "GRAPHICS", 19)
+	toggle("PERFORMANCE MODE", "PerfMode", 20, false, PerfMode.wanted, function(v: boolean)
 		Audio.set("PerfMode", if v then "on" else "off")
 	end)
-	slider("SCREEN SHAKE", "ShakeScale", 17, 0.1)
-	toggle("FLASHES", "Flashes", 18)
-	hint(settingsPage, "Saved with your progress. Gravity, ragdoll damage and burning dummies follow whoever joined the server first. Performance mode turns itself on for phones.", 19)
+	slider("SCREEN SHAKE", "ShakeScale", 21, 0.1)
+	toggle("FLASHES", "Flashes", 22)
+	hint(settingsPage, "Saved with your progress. Gravity, ragdoll damage and burning dummies follow whoever joined the server first. Slow everything: slow motion slows vehicles, monsters, grenades and rockets too. Performance mode turns itself on for phones.", 23).AutomaticSize = Enum.AutomaticSize.Y -- more than two lines
 	local function showSettingsValues()
 		for _, show in shows do
 			show()
@@ -1216,7 +1315,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	spawnNow = function() -- G, and SPAWN!: the picked character, team and count where the aim is
 		local result = aim(RANGE)
 		if result then
-			actionRemote:FireServer("spawn", result.Position, character.kind, team, count)
+			actionRemote:FireServer("spawn", result.Position, character.kind, team, count, trait)
 		end
 	end
 	return {

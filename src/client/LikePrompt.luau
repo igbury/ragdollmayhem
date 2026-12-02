@@ -1,7 +1,7 @@
 -- The asks, each a comic card top centre, gone after SHOW_TIME (or on OK):
 --  * like: "like the game?" Nothing is locked behind it and nothing is given for it (Roblox forbids
---    rewarding likes, and cannot check one anyway). Shown when the saved play time (StatPlaytime,
---    server/Progress) passes one of LIKE_AT and the player has a few stickers.
+--    rewarding likes, and cannot check one anyway). Shown at 3 minutes and at an hour of saved play
+--    time (StatPlaytime, server/Progress: time in a map, not in the menu).
 --  * favorite: Roblox's own favorite prompt, so the game is in their Favorites tomorrow. Nothing
 --    given for it either. Asked once, ever (the marks below).
 --  * group: Roblox's join prompt for the game's group, whose members get the FROST GUN
@@ -17,7 +17,6 @@ local GroupService = game:GetService("GroupService")
 local Sfx = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sfx"))
 
 local player = Players.LocalPlayer
-local LIKE_AT = { 600, 3600 } -- seconds played
 local SHOW_TIME = 12
 local INK = Color3.fromRGB(16, 15, 20)
 local PAPER = Color3.fromRGB(255, 248, 228)
@@ -48,6 +47,9 @@ end
 
 -- A card with `title` and `body`; `ok` adds an OK button. Returns its close().
 local function show(title: string, body: string, ok: boolean): () -> ()
+	while gui:FindFirstChildWhichIsA("Frame") do -- one card at a time: they share one spot
+		task.wait(0.5)
+	end
 	local card = Instance.new("Frame")
 	card.AnchorPoint = Vector2.new(0.5, 0)
 	card.Size = UDim2.fromOffset(360, if ok then 150 else 104)
@@ -125,8 +127,10 @@ end
 
 -- [ask] = { seconds played, weapons owned (the tutorial's pistol is the first) }, whichever comes first
 local ASKS = {
-	{ run = favorite, at = 180, owned = 2 },
+	{ run = like, at = 180, owned = math.huge },
+	{ run = favorite, at = 300, owned = 2 },
 	{ run = group, at = 420, owned = 3 },
+	{ run = like, at = 3600, owned = math.huge },
 }
 local function owned(): number
 	local n = 0
@@ -147,6 +151,7 @@ local function check(played: number, have: number)
 			task.delay(1, function() -- after the buy's own pop, and never over the tutorial's lines
 				while player:GetAttribute("Tutorial") ~= false do
 					player:GetAttributeChangedSignal("Tutorial"):Wait()
+					task.wait(5) -- its closing line (client/TutorialHud) has the card's spot for 4 s
 				end
 				ask.run()
 			end)
@@ -156,40 +161,11 @@ local function check(played: number, have: number)
 	lastPlayed, lastOwned = played, have
 end
 
--- Like: asked after a good moment, not just after time: a mark reached with fewer than MIN_STICKERS
--- stickers (shared/Stickers) waits for the one that makes it, and comes up once its pop (client/TutorialHud) is over.
-local MIN_STICKERS = 3
-local pending = false
-local function stickers(): number
-	local n = 0
-	for name, value in player:GetAttributes() do
-		if name:sub(1, 7) == "Sticker" and value == true then
-			n += 1
-		end
-	end
-	return n
-end
-local lastLike = lastPlayed
 player:GetAttributeChangedSignal("StatPlaytime"):Connect(function()
-	local now = player:GetAttribute("StatPlaytime") or 0
-	for _, mark in LIKE_AT do
-		if lastLike < mark and now >= mark then
-			if stickers() >= MIN_STICKERS then
-				like()
-			else
-				pending = true
-			end
-			break
-		end
-	end
-	lastLike = now
-	check(now, lastOwned)
+	check(player:GetAttribute("StatPlaytime") or 0, lastOwned)
 end)
 player.AttributeChanged:Connect(function(name)
-	if pending and name:sub(1, 7) == "Sticker" and stickers() >= MIN_STICKERS then
-		pending = false
-		task.delay(4, like)
-	elseif name:sub(1, 3) == "Own" then
+	if name:sub(1, 3) == "Own" then
 		check(lastPlayed, owned())
 	end
 end)

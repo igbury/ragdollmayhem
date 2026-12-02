@@ -37,52 +37,61 @@ local ABOUT = {
 	BoxingGloves = "Hold to box: alternating left and right punches",
 	Bat = "Huge knockback, breaks bones",
 	Pan = "BONK. Sends them flying",
-	Katana = "Fast slashes, takes limbs off",
-	Axe = "Slow and heavy, takes limbs off",
+	Katana = "Fast slashes, breaks bones",
+	Axe = "Slow and heavy, one chop breaks a limb",
 	Knife = "Click to slash; aim + click to throw",
 	Handgun = "Quick, light rounds",
 	Revolver = "Heavy rounds, breaks bones",
-	Shotgun = "8 pellets, brutal up close",
+	Shotgun = "8 pellets, a big shove up close",
 	Rifle = "Full auto, hold to fire",
-	Sniper = "One shot, pops heads",
+	Sniper = "One shot, one KO",
 	Grenade = "Two second fuse, then BOOM",
 	Molotov = "Breaks on impact, sets fire",
 	Tomato = "Harmless. Deeply humiliating",
-	Bandage = "Aim at a torn-off limb's stump and click to dress it",
+	Bandage = "Click a purple body part to patch it up",
 	Cast = "Aim at a broken arm or leg and click to set it in plaster",
 	Balloon = "Click a ragdoll's limb to tie a balloon on: 1 slows a fall, 2 hover, 3+ lift",
-	DeathSyringe = "Jab a dummy: it staggers, then drops dead",
-	HealSyringe = "Jab a dummy: fully healed, even back from the dead",
+	DeathSyringe = "Jab a dummy: it staggers, then it's a KO",
+	HealSyringe = "Jab a dummy: fully healed, even after a KO",
 	SleepSyringe = "Jab a dummy: out cold and snoring for 10 s",
-	SpeedSyringe = "Jab a dummy: it sprints about screaming, then collapses",
+	SpeedSyringe = "Jab a dummy: it zooms about, then takes a nap",
 	JellySyringe = "Jab a dummy: its bones go soft, it flops like jelly",
 	HeliumSyringe = "Jab a dummy: it floats up into the sky... then drops",
 	ShrinkSyringe = "Jab a dummy: tiny for 15 s",
 	GiantSyringe = "Jab a dummy: a giant for 15 s",
-	FireSyringe = "Jab a dummy: it burns from the inside",
+	FireSyringe = "Jab a dummy: way too spicy, it catches fire",
 	ExplosiveSyringe = "Jab a dummy: it beeps for 3 s, then BOOM",
-	ZombieSyringe = "Jab a dummy, alive or dead: it comes back a zombie",
+	ZombieSyringe = "Jab a dummy: it comes back a zombie",
 	Rocket = "Flies straight, blows up anything",
-	Crowbar = "Knocks the weapon out of their hands",
+	Crowbar = "Knocks the weapon out of their hands, hooks and flings them",
 	Sledgehammer = "Floors them, the ground shakes",
-	Spear = "Long thrust, skewers up to three",
-	Lightsaber = "Glows, slices limbs clean off",
-	Chainsaw = "Hold to saw: pins them down",
+	Spear = "Long thrust, hits up to three",
+	Lightsaber = "Glows, one swing breaks a limb",
+	Chainsaw = "Hold: brrrm, pins them down",
 	Lasso = "Rope them, yank them in, drag them along",
-	Taser = "Wires in: down and twitching",
+	Taser = "Zap: hair up, down they go",
 	Frostgun = "Freezes them solid for a few seconds",
-	Boilgun = "Scalding spray: shoves and burns",
+	Boilgun = "Steaming hot spray: shoves them about",
 	Flamethrower = "Hold to spray fire, sets them alight",
-	Minigun = "Hold: spins up, then shreds",
-	Harpoon = "Spears them and reels them in",
+	Minigun = "Hold: spins up, then a storm of bullets",
+	Harpoon = "Hooks them and reels them in",
 	Grapple = "Click: zip there, WASD steers (on them: flying kick)",
 	Gravgun = "Right click: pull a body in and hold it. Click: launch it (empty: punt)",
 	BalloonGun = "Ties a balloon to the limb you hit: 1 slows a fall, 2 hover, 3+ lift",
+	NailGun = "Nails stay in them. Near a wall or the floor: nails the limb to it",
+	ShrinkRay = "Each hit shrinks them by a quarter, down to a quarter of their size",
+	GrowRay = "Each hit makes them half as big again, 4 times at most",
+	RiftGun = "Click: cyan rift. Right click: violet rift. In one, out the other, at the same speed",
+	Railgun = "Hold to charge: one beam through everything in line",
+	GrenadeLauncher = "Six lobbed grenades, then a reload",
+	Extinguisher = "Hold: foam puts out fires, they slip. Aim + click: bash",
+	Binoculars = "Right click: look and zoom. Click: spot a dummy through walls",
+	Magnet = "Hold: pull the ragdolls in front of you to you. Right click: throw them away",
 	LeafBlower = "Hold: blow them off their feet. Aim down: hover",
 	Shield = "Throw it: it spins flat, glances off walls and always comes back to you",
 	WebShot = "Click: web them to the wall behind them",
 	GroundSlam = "Click: leap and slam the ground, throws everyone near",
-	CosmicPower = "Hold: a cosmic beam from your hand fries them",
+	CosmicPower = "Hold: a cosmic beam from your hand zaps them",
 	LaserVisor = "Hold: short green lasers from your visor",
 	FlameOn = "Burn all over. Double jump: fly. Click: fireball (close: fire punch). Right: flame beam",
 	TNT = "Three second fuse, huge blast",
@@ -252,7 +261,12 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	local function buy(i: number)
 		local short = (Progression.PRICE[weapons[i].id] or 0) - (player:GetAttribute(Progression.CASH) or 0)
 		if short > 0 then
-			game:GetService("MarketplaceService"):PromptProductPurchase(player, Shop.packFor(short).product)
+			local offer = Shop.offer(weapons[i].id) -- its own pass opens it at once
+			if offer then
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(offer).pass)
+			else
+				game:GetService("MarketplaceService"):PromptProductPurchase(player, Shop.packFor(short).product)
+			end
 			return
 		end
 		ReplicatedStorage.Remotes.Action:FireServer("buy", weapons[i].id)
@@ -273,6 +287,10 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		end
 		if need then
 			flash(`LOCKED: {need}`)
+			local pass = weapons[i] and Shop.PASS_ONLY[weapons[i].id]
+			if pass and Shop.locked(player, pass) then
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(Shop.offer(weapons[i].id) or pass).pass)
+			end
 			if need == Progression.GROUP_NEED and game.CreatorType == Enum.CreatorType.Group then
 				task.spawn(pcall, game:GetService("GroupService").PromptJoinAsync, game:GetService("GroupService"), game.CreatorId)
 			end
@@ -848,8 +866,8 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	if not Release.out() then
 		task.delay(Release.left() + 0.5, function() relock(); checkAfford() end) -- the update's new things open (shared/Release)
 	end
-	for _, key in { "AllWeapons", "AllGuns", "AllMelee", "AllExplosives", "Anime", "Doomsday" } do -- passes that unlock (shared/Shop)
-		player:GetAttributeChangedSignal("Pass" .. key):Connect(relock)
+	for _, item in Shop.PASSES do -- passes that unlock (shared/Shop)
+		player:GetAttributeChangedSignal(Shop.attribute(item.key)):Connect(relock)
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if api.building and api.building() and input.KeyCode ~= Enum.KeyCode.F then return end -- BUILD (F still drags): Q, 1-5 are the build bar's (Toolbox)
@@ -991,7 +1009,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 			hubAbout.Text = wait > 0 and string.format("Ready in %.1f s", wait) or `Ability · click to use · {chosen.cd} s cooldown`
 		else
 			local need = missing(pick)
-			hubAbout.Text = (need == Progression.GROUP_NEED or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
+			hubAbout.Text = (need == Progression.GROUP_NEED or need and Shop.PASS_ONLY[weapons[pick].id] or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
 		end
 		hubPage.Text = pageName[page]
 		hubPage.TextColor3 = pageColor[page] or Color3.new(1, 1, 1)

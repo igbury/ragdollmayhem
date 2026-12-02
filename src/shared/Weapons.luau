@@ -6,7 +6,7 @@
 -- dmg scales the body-zone damage of a punch, push is the knockback speed,
 -- chip is the radius of map knocked out where it lands.
 -- hurt is the kind of injury it leaves on a dummy (see hit() on the server): blunt = bruises and
--- broken bones, bullet = bleeding wounds and shattered bones, blade = deep cuts; a blade with
+-- broken bones, bullet = wounds and shattered bones, blade = deep cuts; a blade with
 -- dmg >= 4 (the axe, the katana) takes limbs off; a bullet with dmg >= 4 is a heavy round.
 -- pellets / spread: a shotgun fires that many rays, each turned off the aim by up to `spread`.
 -- hip: from the hip a shot leaves within this many radians of the crosshair; aiming (right
@@ -33,7 +33,7 @@ return {
 	{ id = "Crowbar", name = "CROWBAR", tag = "melee", short = "CRW", kind = "melee", aimSwing = true, hurt = "blunt", cd = 0.45, range = 10, dmg = 2, push = 60, chip = 1.5 },
 	{ id = "Sledgehammer", name = "SLEDGEHAMMER", tag = "melee", short = "SLDG", kind = "melee", aimSwing = true, hurt = "blunt", cd = 1.1, range = 11, dmg = 4, push = 130, chip = 3.5, knockdown = 2.5 },
 	{ id = "Spear", name = "SPEAR", tag = "melee", short = "SPR", kind = "melee", hurt = "blade", cd = 0.75, range = 15, dmg = 3, push = 45 },
-	{ id = "Lightsaber", name = "LIGHTSABER", tag = "melee", short = "LSBR", kind = "melee", aimSwing = true, hurt = "blade", cd = 0.4, range = 12, dmg = 4, push = 30, chip = 1.5 },
+	{ id = "Lightsaber", name = "ENERGY SWORD", tag = "melee", short = "ESWD", kind = "melee", aimSwing = true, hurt = "blade", cd = 0.4, range = 12, dmg = 4, push = 30, chip = 1.5 },
 	{ id = "Chainsaw", name = "CHAINSAW", tag = "melee", short = "CHNS", kind = "melee", auto = true, hurt = "blade", cd = 0.12, range = 9, dmg = 1.2, push = 6, knockdown = 1 },
 	{ id = "Lasso", name = "LASSO", tag = "melee", short = "LSO", kind = "thrown", cd = 1.5, range = 45 },
 	-- slavic shield: thrown flat and spinning, it flies `range` studs at `speed`, glances off what it meets
@@ -47,6 +47,9 @@ return {
 	{ id = "Shotgun", name = "SHOTGUN", tag = "gun", short = "SHTG", kind = "gun", hurt = "bullet", cd = 0.95, range = 110, dmg = 1.3, push = 34, chip = 1.2, pellets = 8, spread = 0.09 },
 	{ id = "Rifle", name = "RIFLE", tag = "gun", short = "RFL", kind = "gun", hurt = "bullet", auto = true, cd = 0.09, range = 400, dmg = 1, push = 16, chip = 1 },
 	{ id = "Sniper", name = "HEAVY SNIPER", tag = "gun", short = "SNPR", kind = "gun", hurt = "bullet", cd = 1.6, range = 700, dmg = 21, push = 390, chip = 2.5, torsoKill = true }, -- the head bursts (dmg >= 4), the chest or stomach kills outright
+	-- railgun: the trigger held for `spinUp` charges it, then one beam goes through everything in line (dummies,
+	-- up to 4 walls, each with a hole of `chip` studs) and the charge starts over (server/Specials railgun)
+	{ id = "Railgun", name = "RAILGUN", tag = "gun", short = "RAIL", kind = "gun", auto = true, spinUp = 1.1, single = true, cd = 0.1, range = 500, dmg = 12, push = 200, chip = 3 },
 	{ id = "Taser", name = "TASER", tag = "gun", short = "TSR", kind = "gun", hurt = "blunt", cd = 1.2, range = 35, dmg = 1, push = 5 },
 	{ id = "Frostgun", name = "FROST GUN", tag = "gun", short = "FRST", kind = "gun", cd = 0.8, range = 120, dmg = 1 },
 	{ id = "Boilgun", name = "BOIL GUN", tag = "gun", short = "BOIL", kind = "gun", cd = 0.9, range = 30, dmg = 1, push = 35 },
@@ -61,9 +64,31 @@ return {
 	-- balloon gun: each hit ties a balloon to the limb it struck (server/Specials): one slows a fall,
 	-- two hold the body where it is, three and more carry it up
 	{ id = "BalloonGun", name = "BALLOON GUN", tag = "gun", short = "BLN", kind = "gun", cd = 0.45, range = 220 },
+	-- nail gun: its nails stay in the body; near a wall or the floor they nail the limb to it (server/Specials)
+	{ id = "NailGun", name = "NAIL GUN", tag = "gun", short = "NAIL", kind = "gun", hurt = "bullet", auto = true, cd = 0.16, range = 160, dmg = 0.7, push = 10 },
+	-- shrink ray (blue) / grow ray (red): no harm; each hit rescales the dummy for good (server/Specials sizeRay):
+	-- blue takes a quarter of its first size off (down to a quarter), red adds half its size now (4 times at most)
+	{ id = "ShrinkRay", name = "SHRINK RAY", tag = "gun", short = "SHRK", kind = "gun", cd = 0.6, range = 200 },
+	{ id = "GrowRay", name = "GROW RAY", tag = "gun", short = "GROW", kind = "gun", cd = 0.6, range = 200 },
+	-- rift gun: click opens the cyan rift, right click the violet one, on a flat wall, floor or ceiling; whatever goes
+	-- into one comes out of the other at the same speed, turned to face out of it (server/Rifts, client/Rifts).
+	-- `alt` is the right mouse's shot (client mouse button 2, server weaponById)
+	{ id = "RiftGun", name = "RIFT GUN", tag = "gun", short = "RIFT", kind = "gun", cd = 0.3, range = 400,
+		alt = { id = "RiftGunB", equipId = "RiftGun", cooldownGroup = "RiftGun", kind = "gun", cd = 0.3, range = 400 } },
 	-- leaf blower: held, a wind cone out to `range` that topples dummies and blows them away at up to
 	-- `push` studs/s (server/Specials blow); aimed down, `thrust` studs/s a tick lifts you (client useWeapon)
 	{ id = "LeafBlower", name = "LEAF BLOWER", tag = "gun", short = "BLOW", kind = "gun", auto = true, cd = 0.1, range = 24, push = 60, thrust = 24 },
+	-- fire extinguisher: held, a cone of foam puts out fires (burning dummies and the floor), and a dummy that
+	-- stands in it slips and goes down (server/Specials foam); right mouse + click swings the tank itself
+	{ id = "Extinguisher", name = "FIRE EXTINGUISHER", tag = "gun", short = "FOAM", kind = "gun", auto = true, cd = 0.1, range = 20, push = 26,
+		heavy = { id = "ExtinguisherBash", equipId = "Extinguisher", cooldownGroup = "ExtinguisherBash", kind = "melee", hurt = "blunt", cd = 0.9, range = 9, dmg = 3, push = 100, chip = 1.5, knockdown = 2 } },
+	-- binoculars: right mouse raises them and zooms as the sniper's scope does (client/BinocularView); a click
+	-- spots the dummy under the cross: everyone sees it through walls for `spot` s (server/Specials spot)
+	{ id = "Binoculars", name = "BINOCULARS", tag = "gun", short = "BINO", kind = "scope", cd = 0.5, range = 900, spot = 15 },
+	-- magnet (assets/magnet): held, a cone out to `range` that drops the dummies in it and pulls them in to the
+	-- holder at up to `push` studs/s; they hang a few studs in front until it is let go (server/Specials pull)
+	{ id = "Magnet", name = "MAGNET", tag = "gun", short = "MAG", kind = "gun", auto = true, cd = 0.1, range = 70, push = 55,
+		alt = { id = "MagnetPush", equipId = "Magnet", cooldownGroup = "MagnetPush", kind = "gun", cd = 0.8, range = 40, push = 110 } },
 	-- cosmic power: an ability, no weapon in hand: held, a beam of comic cosmic energy from the palm that
 	-- holds on the dummy under the crosshair (server/Specials cosmic, client Fx Cosmic)
 	{ id = "CosmicPower", name = "COSMIC POWER", tag = "power", short = "CSMC", kind = "gun", auto = true, cd = 0.1, range = 70, dmg = 0.5, push = 20 },
@@ -90,9 +115,12 @@ return {
 	{ id = "C4", name = "C4", tag = "thrown", short = "C4", kind = "thrown", cd = 0.6, speed = 45 },
 	{ id = "Landmine", name = "LANDMINE", tag = "thrown", short = "MINE", kind = "thrown", cd = 1.0 },
 	{ id = "Rocket", name = "ROCKET LAUNCHER", tag = "heavy", short = "RPG", kind = "rocket", cd = 2.2, range = 500, speed = 140 },
+	-- grenade launcher: lobs a grenade that goes off on the first thing it meets (a blast of `blast`); `mag`
+	-- shots, then `reload` s (the same count on the client and the server) (server/Specials lob)
+	{ id = "GrenadeLauncher", name = "GRENADE LAUNCHER", tag = "heavy", short = "GL", kind = "rocket", cd = 0.55, mag = 6, reload = 2.6, speed = 105, blast = 0.7 },
 	-- TOOLS
-	-- bandage: aim at the stump of a torn-off limb (within `range`) and click: it is dressed and stops
-	-- bleeding (server Body.playerBandage; client MedicAim shows which stump the click would take)
+	-- bandage: aim at a purple body part (within `range`) and click: it is patched up
+	-- (server Body.playerBandage; client MedicAim lights up the part)
 	{ id = "Bandage", name = "BANDAGE", tag = "tool", short = "BNDG", kind = "bandage", cd = 0.8, range = 10 },
 	-- cast: aim at an arm or a leg with a broken bone and click: it goes in a plaster cast (server
 	-- Body.playerCast; client MedicAim lights up the limb)
@@ -102,7 +130,7 @@ return {
 	{ id = "Balloon", name = "BALLOONS", tag = "tool", short = "BLNS", kind = "balloon", cd = 0.5, range = 10 },
 	-- syringes: aim at a dummy within `range` and click (server Body.playerSyringe); one mesh, the serum's
 	-- colour set per id (client/WeaponMeshes VARIANTS)
-	{ id = "DeathSyringe", name = "DEATH SYRINGE", tag = "tool", short = "DTH", kind = "syringe", cd = 1.5, range = 9 },
+	{ id = "DeathSyringe", name = "KO SYRINGE", tag = "tool", short = "KO", kind = "syringe", cd = 1.5, range = 9 },
 	{ id = "HealSyringe", name = "HEALING SYRINGE", tag = "tool", short = "HEAL", kind = "syringe", cd = 1.5, range = 9 },
 	-- the serums (server/Serums)
 	{ id = "SleepSyringe", name = "SLEEP SYRINGE", tag = "tool", short = "ZZZ", kind = "syringe", cd = 1.5, range = 9 },

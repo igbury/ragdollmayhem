@@ -14,6 +14,7 @@ local Lighting = game:GetService("Lighting")
 
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Disasters"))
 local Sfx = require(ReplicatedStorage.Shared:WaitForChild("Sfx"))
+local Settings = require(ReplicatedStorage.Shared:WaitForChild("Settings"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local WeaponMeshes = require(script.Parent:WaitForChild("WeaponMeshes"))
 local Meshes = script.Parent:WaitForChild("DisasterMeshes")
@@ -168,8 +169,33 @@ local flashCC = Instance.new("ColorCorrectionEffect") -- the lightning's flash
 flashCC.Name = "DisasterFlash"
 local moods = {} -- { { mood, ends, wind } }, newest last
 local weather: Part? = nil
-local emitters: { [string]: ParticleEmitter } = {}
-local dayTime: number? = nil -- the ClockTime the night replaced
+local emitters: { ParticleEmitter } = {} -- named rain / snow / ash
+
+-- The world's own sky under the moods: the hour server/Sky keeps in workspace "SkyClock" and the
+-- host's WEATHER (shared/Settings, the Toolbox WEATHER tab). A disaster's tint wins while it lasts;
+-- its rain / snow / ash too, else this weather's.
+local WEATHERS = {
+	Clear = { tint = WHITE, bright = 0, sat = 0 },
+	Rain = { tint = Color3.fromRGB(200, 208, 222), bright = -0.06, sat = -0.25, weather = "rain" },
+	Snow = { tint = Color3.fromRGB(225, 238, 255), bright = 0.03, sat = -0.3, weather = "snow" },
+	Fog = { tint = Color3.fromRGB(225, 225, 230), bright = 0, sat = -0.2, fog = 0.62 },
+}
+local DUSK = 19.6 -- the zombies' night: dark, but you still see them coming
+local airDensity: number? = nil -- server/Map's Atmosphere density, what clear air is
+
+local function world()
+	return WEATHERS[Settings.get(Settings.host(), "Weather")] or WEATHERS.Clear
+end
+
+-- the hour to show: the server's, dusk in place of day while the zombies are up
+local function skyHour(): number
+	local hour = workspace:GetAttribute("SkyClock") or Settings.CLOCK.Golden
+	local top = moods[#moods]
+	if top and top.mood.night and hour > 6 and hour < 18 then
+		return DUSK
+	end
+	return hour
+end
 
 local function makeWeather()
 	weather = Instance.new("Part")
@@ -177,49 +203,49 @@ local function makeWeather()
 	weather.Anchored, weather.CanCollide, weather.CanQuery, weather.CanTouch = true, false, false, false
 	weather.Transparency, weather.Size = 1, Vector3.new(140, 1, 140)
 	weather.Parent = folder
-	local function emitter(name: string, color: Color3, size: number, squash: number, speed: number, life: number, rate: number)
+	-- the rain falls over a smaller square: fast drops are near the camera only an instant, so they
+	-- have to come thick there, and one emitter tops out well short of that: four of them
+	local rainBox = weather:Clone()
+	rainBox.Name, rainBox.Size, rainBox.Parent = "Rain", Vector3.new(70, 1, 70), weather
+	local function emitter(name: string, color: Color3, size: number, squash: number, speed: number, life: number, rate: number, on: Part?)
 		local e = Instance.new("ParticleEmitter")
 		e.Name, e.Texture, e.Color = name, SMOKE_TEXTURE, ColorSequence.new(color)
 		e.Size, e.Squash = NumberSequence.new(size), NumberSequence.new(squash)
 		e.Transparency = NumberSequence.new(0.25)
 		e.Speed, e.Lifetime, e.Rate = NumberRange.new(speed, speed * 1.2), NumberRange.new(life), rate
 		e.EmissionDirection, e.LightInfluence, e.Enabled = Enum.NormalId.Bottom, 0.5, false
-		e.Parent = weather
-		emitters[name] = e
+		e.Parent = on or weather
+		table.insert(emitters, e)
+		return e
 	end
-	emitter("rain", Color3.fromRGB(200, 220, 255), 0.35, 3, 110, 0.75, 500)
+	for _ = 1, 4 do
+		local e = emitter("rain", Color3.fromRGB(215, 230, 255), 0.6, 1.5, 80, 1.1, 600, rainBox)
+		e.LightInfluence, e.Transparency = 0.15, NumberSequence.new(0.1) -- seen at night too
+	end
 	emitter("snow", WHITE, 0.7, 0, 14, 4, 320)
 	emitter("ash", Color3.fromRGB(90, 84, 80), 0.6, 0, 9, 5, 140)
 end
 
 local function applyMood()
 	local top = moods[#moods]
-	if not top then
-		TweenService:Create(grade, TweenInfo.new(2), { TintColor = WHITE, Brightness = 0, Saturation = 0 }):Play()
-		if dayTime then
-			TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = dayTime }):Play()
-			dayTime = nil
-		end
-		for _, e in emitters do
-			e.Enabled = false
-		end
-		return
-	end
-	local m = top.mood
+	local base = world()
+	local m = if top then top.mood else base
 	TweenService:Create(grade, TweenInfo.new(2), { TintColor = m.tint, Brightness = m.bright, Saturation = m.sat }):Play()
-	if m.night and not dayTime then
-		dayTime = Lighting.ClockTime
-		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = 19.6 }):Play() -- dusk: dark, but you still see them coming
-	elseif not m.night and dayTime then
-		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = dayTime }):Play()
-		dayTime = nil
+	local air = Lighting:FindFirstChild("MapAtmosphere") :: Atmosphere?
+	if air then
+		airDensity = airDensity or air.Density
+		TweenService:Create(air, TweenInfo.new(3), { Density = base.fog or airDensity }):Play()
 	end
 	if not weather then
 		makeWeather()
 	end
-	for name, e in emitters do
-		e.Enabled = name == m.weather
-		e.Acceleration = if top.wind then top.wind * 25 else Vector3.zero
+	local falling = if top and top.mood.weather then top.mood.weather else base.weather
+	if Players.LocalPlayer:GetAttribute("Map") == "FACTORY" and not top then
+		falling = nil -- under the factory roof
+	end
+	for _, e in emitters do
+		e.Enabled = e.Name == falling
+		e.Acceleration = if top and top.wind then top.wind * 25 else Vector3.zero
 	end
 end
 
@@ -923,9 +949,28 @@ function Disasters.start()
 	gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "DisasterHud", false, true, 20
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		if weather then -- the rain / snow / ash comes down round the camera
 			weather.CFrame = CFrame.new(camPos() + UP * 35)
+			weather.Rain.CFrame = weather.CFrame
+		end
+		-- the clock eases to the sky's hour the short way round midnight: smooth through the server's
+		-- once-a-second steps, a few seconds for a new pick
+		local from = Lighting.ClockTime
+		local gap = (skyHour() - from + 12) % 24 - 12
+		Lighting.ClockTime = (from + gap * math.min(dt * 1.5, 1)) % 24
+	end)
+	-- the host's weather, and in or out of the factory
+	Players.LocalPlayer:GetAttributeChangedSignal("Map"):Connect(applyMood)
+	task.spawn(function()
+		local was = nil
+		while true do -- ponytail: polled, the host can change or leave; a signal per host if it ever matters
+			local base = world()
+			if base ~= was then
+				was = base
+				applyMood()
+			end
+			task.wait(0.5)
 		end
 	end)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Disaster") :: RemoteEvent

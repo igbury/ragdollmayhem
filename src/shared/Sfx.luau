@@ -71,6 +71,7 @@ Sfx.HARPOON_FIRE = "109368172093538"
 Sfx.HARPOON_REEL = "132479081664639"
 Sfx.HEAVY_GATE_SLIDE = "120654279942960"
 Sfx.HELICOPTER_ROTOR_LOOP = "84171383695662"
+Sfx.JET_ENGINE_LOOP = "82496091617037" -- toolbox "jet-engine-loop fixed" (3.2 s, loaded in Studio 2026-12-01)
 Sfx.ICE_FREEZE = "111305399115984"
 Sfx.ICE_SHATTER = "79843959446676"
 Sfx.KNIFE_HIT = "127431794336583"
@@ -179,9 +180,21 @@ Sfx.WEAPON = {
 	Harpoon = { fire = { Sfx.HARPOON_FIRE or Sfx.BOW_RELEASE, Sfx.HARPOON_FIRE and 1 or 0.8 }, hit = { Sfx.KNIFE_HIT, 1 } },
 	Grapple = { fire = { Sfx.HARPOON_FIRE or Sfx.BOW_RELEASE, Sfx.HARPOON_FIRE and 1.3 or 1 }, hit = { Sfx.CROWBAR_HIT, 0.8 } },
 	Gravgun = { fire = { Sfx.ROCKET_JUMP_POP, 0.7 }, hit = { Sfx.BODY_THUD, 0.9 } },
+	NailGun = { fire = { Sfx.HARPOON_FIRE or Sfx.HANDGUN, 2, 0.55 }, hit = BULLET },
 	BalloonGun = { fire = { Sfx.ROCKET_JUMP_POP, 1.6, 0.8 } },
+	ShrinkRay = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 1.5 or 1.8, 0.8 } },
+	GrowRay = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 0.7 or 1.1, 0.8 } },
+	RiftGun = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 2.0 or 2.2, 0.7 } },
+	RiftGunB = { fire = { Sfx.FROST_RAY or Sfx.REVOLVER_SHOT, Sfx.FROST_RAY and 1.25 or 1.5, 0.7 } },
 	Balloon = { fire = { Sfx.ROCKET_JUMP_POP, 2.4, 0.35 } },
 	LeafBlower = { fire = { Sfx.DASH_WHOOSH, 0.45, 0.9 } }, -- once every HUSH s
+	Railgun = { fire = { Sfx.SNIPER_SHOT, 1.5 } },
+	GrenadeLauncher = { fire = { Sfx.ROCKET_JUMP_POP, 0.85 } },
+	Extinguisher = { fire = { Sfx.BOIL_BLAST or Sfx.DASH_WHOOSH, Sfx.BOIL_BLAST and 1.25 or 0.7, 0.7 } }, -- once every HUSH s
+	ExtinguisherBash = { hit = { Sfx.PAN_HIT, 0.75 }, swing = { Sfx.MELEE_SWING_HEAVY, 0.85 } },
+	Binoculars = { fire = { Sfx.DRY_FIRE_CLICK, 1.5, 0.6 } },
+	Magnet = { fire = { Sfx.TASER_ZAP or Sfx.DASH_WHOOSH, Sfx.TASER_ZAP and 0.55 or 0.5, 0.45 } }, -- a low hum, once every HUSH s
+	MagnetPush = { fire = { Sfx.DASH_WHOOSH or Sfx.TASER_ZAP, 0.8, 0.8 } }, -- right mouse: the blast away
 	Shield = { fire = { Sfx.DASH_WHOOSH, 1.3, 0.8 } },
 	WebShot = { fire = { Sfx.LASSO_THROW or Sfx.DASH_WHOOSH, 1.5, 0.8 } },
 	GroundSlam = { fire = { Sfx.SLEDGEHAMMER_SLAM or Sfx.AXE_HIT, Sfx.SLEDGEHAMMER_SLAM and 0.8 or 0.6 } }, -- on landing
@@ -205,7 +218,7 @@ Sfx.WEAPON = {
 	ZombieSyringe = { fire = { Sfx.SYRINGE_JAB } },
 }
 -- s between fire sounds of the fast auto weapons (server/Specials.hushed, client useWeapon)
-Sfx.HUSH = { Flamethrower = 0.45, Chainsaw = 0.5, LeafBlower = 0.3, CosmicPower = 0.35, FlameBeam = 0.45 }
+Sfx.HUSH = { Flamethrower = 0.45, Chainsaw = 0.5, LeafBlower = 0.3, CosmicPower = 0.35, FlameBeam = 0.45, Extinguisher = 0.4, Magnet = 0.5 }
 Sfx.SHATTER = { Sfx.GLASS_BOTTLE_SHATTER, 1, 0.8 } -- a molotov bottle breaking
 Sfx.THUD = { Sfx.BODY_THUD, 1, 1 } -- a body hitting the ground or a wall hard (impacts)
 -- a bullet's impact on what is not a body, by material (anything else: concrete)
