@@ -416,11 +416,121 @@ Co to potwierdza (trzymać się tego dalej):
   5. Przegląd wszystkich klatek, poprawki i dopiero wtedy wysyłka.
 - Biała kreska fali startu (5,2–6,6 s) nie przeszkadzała na tyle, żeby ją wymienić; zostaje, dopóki Agor nie powie inaczej.
 
+## Przejście do gry: decyzje Agora (wywiad, 2026-12-02)
+
+Po v7 Agor wybrał „wywiad i do gry”. Odpowiedzi z czterech rund:
+
+| Sprawa | Decyzja |
+|---|---|
+| Nazwa | **HEAVEN'S ARMORY** (plansza tytułowa i HUD) |
+| Jak się odpala | **Ult ładowany paskiem** (nie moc w ekwipunku, nie podmiana CATACLYSM) |
+| Co ładuje pasek | trafienia manekinów (po trochu) i KO (dużo więcej); pasek rośnie, gdy się gra |
+| Tempo | pełny pasek po ok. 3 min normalnej gry (ok. 15 KO) |
+| Klawisz | **U** na komputerze + duży przycisk ULT na ekranie (telefon, pad), świeci przy pełnym pasku |
+| Dostęp | **pierwsze użycie za darmo, raz na konto** (zapis w danych gracza); potem **nowy osobny pass**. Pass zakłada Agor w panelu Roblox i podaje ID; do tego czasu w kodzie jest miejsce na ID. Bez passa pełny pasek po darmowym użyciu pokazuje zachętę do kupna |
+| Cel | manekin, na którego gracz patrzy; jeśli żaden, najbliższy w promieniu ok. 60 studów; jeśli nie ma żadnego, ult się nie odpala, a pasek zostaje pełny |
+| Długość | **pełny film (ok. 40 s) + przycisk POMIŃ**; pominięcie skacze do wbicia kolosa i KO |
+| Miejsce | **osobna, ukryta scena** z placem i domami z podglądu, poza mapą; gracz i cel trafiają tam na czas filmu i wracają |
+| Skutek | cel dostaje **KO** (ragdoll, kasa jak za zwykłe KO); po powrocie na mapie zostaje na chwilę **pole mieczy**, które potem znika |
+| W trakcie | gracz nietykalny, świat na mapie działa dalej; po powrocie stoi tam, skąd odpalił |
+| Dźwięk | **SFX i epicka muzyka** z Creator Store, sprawdzone w Studio (skill `roblox-sfx`) |
+| Wydanie | **najpierw tylko build dev** (`src/`); do publicznego (`live/`) po teście i akceptacji Agora |
+| Wydajność | na komputerze pełne efekty; na telefonie i w PerfMode mniej portali, mieczy i cząstek, ale ten sam montaż i karty |
+
+### Plan przejścia do gry (etapy)
+
+1. **Pętla rozgrywki**, na razie bez filmu z efektami:
+   - pasek ulta na serwerze (ładowanie z trafień i KO), HUD z paskiem, przycisk ULT i klawisz U;
+   - darmowe pierwsze użycie zapisane w danych gracza, sprawdzanie passa (miejsce na ID);
+   - wybór celu na serwerze, nietykalność, przeniesienie na ukrytą scenę i powrót;
+   - POMIŃ, KO celu z kasą, pole mieczy po powrocie;
+   - test w Studio.
+2. **Scena i kamera:**
+   - plac i domy w Roblox z modeli finishera (import siatek: przez Studio albo upload za zgodą Agora);
+   - ruch kamery, postaci i kluczowych obiektów zapisany z Blendera do modułu Luau (`--bake`, jak `assets/menu/play_intro.py`);
+   - odtwarzacz filmu na jednym zegarze, z trzymaniem sekundy do zrzutów.
+3. **Efekty:** przeniesienie elementów `anime_fx` do Roblox (wstęgi jako MeshParty lub Beamy z teksturą, karty i cięcia w ScreenGui, Bloom w Lighting), portale i deszcz mieczy.
+4. **Dźwięk:** SFX i muzyka przez skill `roblox-sfx`.
+5. **Wydajność i telefon:** lżejsza wersja w PerfMode, pomiary, test Agora, potem `tools/promote.py` do `live/`.
+
+#### Etap 1 zrobiony (2026-12-02, build dev, bez commita)
+
+Pliki:
+- `src/shared/HeavensArmory.luau`: zasady i liczby (pasek 100, KO +5, trafienie +0,5 najwyżej co 0,5 s, zasięg 60, długość 40,8 s, POMIŃ do 31,4 s);
+- `src/server/HeavensArmory.luau`: ładowanie paska, wybór celu, darmowe użycie i pass, nietykalność (atrybut `God`), KO z kasą jak za atak anime;
+- `src/client/HeavensArmory.luau`: pasek z przyciskiem ULT nad paskiem broni, klawisz U, film na jednym zegarze z POMIŃ i trzymaniem sekundy do zrzutów (`workspace` atrybut `UltHold`, tylko w Studio), pole mieczy po powrocie;
+- podpięcia: `init.server` (trafienie, KO, start), `init.client` (start, główny HUD gaśnie w czasie filmu), `Progress` (zapis `ultFree`), `Shop` (pass HEAVEN'S ARMORY z ID 0 i ceną zastępczą 199).
+
+Jak działa scena: film gra na kliencie, na placu zbudowanym 2600 studów nad mapą, z kopiami gracza i celu. Prawdziwa postać czeka w miejscu, zakotwiczona i nietykalna, a prawdziwy manekin dostaje KO na mapie po filmie. Dla gracza wygląda to jak przeniesienie na scenę, a nie rusza fizyki ani AI manekinów.
+
+Na razie film to **animatik z Partów**, nie ostateczny film:
+- ładowanie przy postaci, start w górę, noc;
+- kopuła 80 złotych dysków, deszcz 120 mieczy;
+- kolos z zawieszeniem i okręgiem, czarna i biała klatka, plansza HEAVEN'S ARMORY, odjazd.
+
+Etapy 2–3 podmienią to na bake z Blendera i prawdziwe efekty.
+
+Test w Studio przez MCP (mapa ARENA i FACTORY), z prawdziwym wejściem: PLAY, U i klik w POMIŃ.
+- Działa:
+  - pasek, PRESS U! przy pełnym, start filmu;
+  - HUD gry schowany w czasie filmu;
+  - POMIŃ skacze do zawieszenia;
+  - powrót kamery do pierwszej osoby;
+  - KO zaliczone (kasa +10 za każdym razem);
+  - darmowe użycie zapisane;
+  - pole mieczy na mapie.
+- Konsola bez błędów z nowych modułów.
+- Niesprawdzone:
+  - zapis w DataStore (Studio nie ma dostępu do API);
+  - zakup passa (ID 0);
+  - telefon i przycisk na ekranie dotykowym;
+  - dwóch graczy.
+- Uwaga do testów: asystent Studio cofa typ kamery, jeśli wywołanie `execute_luau` trafi na koniec filmu, więc koniec filmu sprawdzać bez wywołań kodu w tym czasie.
+- Panel ADMIN, sekcja You: przycisk „Ult ready (HEAVEN'S ARMORY)” (pasek pełny od razu, darmowe użycie wraca). Agor potwierdził: „działa”.
+
+#### Etap 2 zrobiony (2026-12-02): scena i ruch z Blendera
+
+Decyzja Agora: modele sceny **wgrać jako siatki** (a nie EditableMesh, który zmieściłby w filmie najwyżej 4 siatki naraz).
+- `assets/finisher/export_game.py` (przez Blender MCP):
+  - 29 unikalnych siatek sceny (plac, 3 domy, miecz, średni miecz, portal, obręcz, krąg, 4 części kolosa, brama z 8 szprychami, chmury, krater, 6 kamieni) jako 60 kawałków w `assets/finisher/upload/HeavensArmory.fbx`;
+  - kolory z palety `Tex_HA_Palette.png` (siatki w scenie nie mają UV, kolor jest z materiału ściany);
+  - materiały z emisją od 1,5 jako osobne kawałki „Neon”;
+  - manifest `src/client/HeavensArmoryFilm/Meshes.luau`.
+- `assets/finisher/bake_film.py` (przez Blender MCP, 28 s):
+  - każda klatka filmu: kamera z FOV, 632 obiekty sceny (miejsce, obrót, skala, widoczność), gracz i manekin jako ruch stawów R15 (Transform stawu) plus położenie LowerTorso;
+  - ścieżki uproszczone metodą Douglasa–Peuckera;
+  - dane w `src/client/HeavensArmoryFilm/` (Camera, Figures, Actors1–3, moduły do 300 KB).
+- Osie: świat Blender→Roblox `(x, z, −y)`; rig w Blenderze patrzy w −Y, lewa ręka na +X.
+- `src/client/HeavensArmoryFilm/init.luau` odtwarza zapis, a gdy w ReplicatedStorage nie ma modelu `HeavensArmory`, gra animatik z etapu 1.
+- `Fx.luau` nie ustawia FOV w czasie filmu, bo nadpisywał FOV kamery filmu.
+- Test w Studio z blokami zamiast siatek: scena się zbudowała (1930 części, obie postacie). Klatka 146 ma ten sam układ co v7: gracz w powietrzu, domy w tle. FOV był nadpisany przez `Fx.luau`, po poprawce sprawdzone (film ustawia swój FOV).
+- Agor zaimportował `HeavensArmory.fbx` (60 MeshPartów, nazwy i rozmiary zgodne). Model jest w ReplicatedStorage jako `HeavensArmory`, a drugi, podwójny import usunąłem.
+
+Porównanie z renderem v7 (klatki 146, 230, 455, 600, 800, 950, 1000 i cały film puszczony bez zatrzymywania) znalazło 5 błędów, wszystkie poprawione:
+1. **Luźne wierzchołki.** Siatki sceny mają wierzchołki bez ścian (miecz 84, brama 192), które importer Robloxa wyrzuca, więc pudełka kawałków w manifeście były złe. `export_game.py` je teraz usuwa i wszystkie 60 rozmiarów zgadza się z importem.
+2. **FOV.** Kamera w Blenderze dopasowuje sensor w pionie (44° w pionie), a bake brał ten kąt za poziomy i dawał 25,6°, więc kadr był 1,8 raza za ciasny. `bake_film.py` liczy FOV według sensor fit (`vertical_fov`).
+3. **Stawy awatara.** Nowe awatary mają AnimationConstraint zamiast Motor6D (te same C0, C1, Transform). Odtwarzacz obsługuje oba rodzaje i ustawia `IsKinematic`, bez tego ręce wisiały na fizyce.
+4. **Obrót z importu.** 3D Importer obraca siatki o pół obrotu wokół Y (x i z odwrócone). Przy okrągłych portalach tego nie widać, ale domy stały tyłem, a krater był obrócony. Film obraca każdy kawałek z powrotem (`IMPORT_TURN`).
+5. **Płaskie siatki.** Roblox nie rysuje tyłu siatek, a tarcze bramy i warstwy portalu są płaskie. Ustawiłem `DoubleSided` 14 płaskim kawałkom zaimportowanego modelu. Da się to zrobić tylko w trybie edycji, w grze ta właściwość nie działa. **Agor musi zapisać miejsce.**
+
+Po poprawkach kadry, postacie, domy (drzwi i okna), krater i kolos zgadzają się z renderem. Cały film działa: scena stoi po 0,1 s, film trwa 41 s, potem kamera wraca do gry i jest KO z kasą. Studio w tle ma 15 fps także bez filmu, więc pomiar wydajności zostaje na etap 5.
+
+Różnice na etap 3 (wygląd, nie ruch):
+- portale całe żółte od Neonu: brak ciemnych pierścieni i pomarańczowej, przezroczystej poświaty z shadera komiksowego;
+- środek bramy ciemny (w renderze świeci światło i shader);
+- noc w grze ciemnoszara: plac i chmury bez ciepłego blasku, niebo przed nocą niebieskie zamiast zachodu;
+- wstęgi, cięcia, iskry, kurz, karty komiksowe.
+
+#### Uwagi Agora po etapie 2 (2026-12-02)
+
+1. **Usunąć kadr z napisem.** Plansza „HEAVEN'S ARMORY” po uderzeniu kolosa (klatki 967–975) wyleciała z filmu i z zapasowego animatiku. Zrobione.
+2. **Neony są za mocne i wyglądają jak flary.** Do zrobienia w etapie 3: portale, okna, klejnoty mieczy i brama mają nie rozlewać się w żółte plamy. Mają mieć kształt i kolor jak w renderze v7 (pomarańczowa obwódka, ciemne pierścienie, biały środek). Kierunek: mniej kawałków z materiałem Neon, ciemniejsze kolory neonu, słabszy Bloom.
+
+Uwagi do testów: trzymanie klatki (`UltHold`) dłużej niż 45,8 s kończy ult na serwerze, więc wraca HUD i FOV 70. Na czas testu trzeba z serwera ustawić `UltActive` z powrotem na true.
+
 ## Otwarte pytania (do Agora)
 
-- Nowa długość całości (v2 ma 20 s i jest za szybki).
-- Nazwa ruchu na planszy tytułowej (propozycja robocza: SKY ARSENAL).
-- Później: jak ładuje się ult, czy inni gracze to widzą (na razie gra jest jednoosobowa), pomijanie.
+- ID nowego passa HEAVEN'S ARMORY (Agor zakłada go w panelu Roblox).
 
 ## Powiązane
 

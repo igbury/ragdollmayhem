@@ -870,6 +870,7 @@ local function kill(d)
 		end
 		if by then -- a kill for the weapon progression (zombies count)
 			Tutorial.event(by, "kill") -- killed before grabbing it by F: the grab hint is skipped
+			require(script.HeavensArmory).ko(by) -- the ult's bar
 			local paid = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
 			local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
 			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud)
@@ -1267,6 +1268,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 	if typeof(culprit) == "Instance" then
 		Tutorial.event(culprit, "hit") -- the controls hints (server/Tutorial)
 		Progress.Funnels.first(culprit, "FirstHit")
+		require(script.HeavensArmory).hit(culprit) -- the ult's bar (server/HeavensArmory)
 		if not culprit:GetAttribute("HasHit") then
 			culprit:SetAttribute("HasHit", true) -- client/TutorialHud: the punch hint is no longer needed
 		end
@@ -4704,3 +4706,5 @@ require(script.MapReset).start({
 		end
 	end,
 })
+-- HEAVEN'S ARMORY, the ult: its bar, target and KO (server/HeavensArmory; the film: client/HeavensArmory)
+require(script.HeavensArmory).start({ dummies = dummies, kill = kill, touch = Progress.touch, remotes = remotes })

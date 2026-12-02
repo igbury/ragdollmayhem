@@ -30,6 +30,9 @@ Shop.PASSES = {
 	{ key = "Sniper", name = "HEAVY SNIPER", price = 149, pass = 2105764584 },
 	{ key = "Flamethrower", name = "FLAMETHROWER", price = 149, pass = 2104462630 },
 	{ key = "RiftGun", name = "RIFT GUN", price = 149, pass = 2105188630 },
+	-- the ult (shared/HeavensArmory): the first use is free, this keeps it after. pass 0 until Agor makes
+	-- it in Creator Hub: till then nobody is locked out (Shop.locked) and the price is a placeholder
+	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 199, pass = 0 },
 }
 
 -- Cash packs: developer products, bought again and again (server/Shop's ProcessReceipt pays them,
