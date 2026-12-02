@@ -3746,7 +3746,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
-	gui.Enabled = not Menu.active
+	gui.Enabled = not Menu.active and not player:GetAttribute("UltActive") -- off for HEAVEN'S ARMORY's film
 
 	-- fists
 	-- holding one with F the arms still show: the left pumping as you run, the right reaching for
@@ -4530,5 +4530,6 @@ require(script:WaitForChild("TutorialHud")).start()
 require(script:WaitForChild("MedicAim")).start(dummyFolder)
 require(script:WaitForChild("Disasters")).start() -- tornado, tsunami, meteors, nuke (server/Disasters)
 require(script:WaitForChild("CashHud")).start() -- the cash counter, top right
+require(script:WaitForChild("HeavensArmory")).start() -- the ult: its bar, U, and the film (shared/HeavensArmory)
 require(script:WaitForChild("ReleaseCountdown")).start() -- the update's countdown, top centre (shared/Release)
 require(script:WaitForChild("HitFeel")) -- our blows' combo counter and KO moment (Fx.ourHit)

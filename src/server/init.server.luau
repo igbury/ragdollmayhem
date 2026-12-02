@@ -852,8 +852,12 @@ local RESPAWN: any = { MAX_BODIES = 20, POOF = 5, BEHIND = { 30, 22, 14 } }
 -- Who did what is happening to `d` now: whoever's action this thread is running (Wanted.act: their
 -- attack, their rocket, their grenade's fuse, their molotov's fire, their arrow; false for a soldier's
 -- rocket), else the last one who hurt, threw, dropped or carried it (a landing, a machine
--- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself.
+-- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself. The target of a player's ult is theirs
+-- whatever finishes it off while their film plays (server/HeavensArmory).
 local function blameOf(d): (Player?, string?)
+	if d.ultBy then
+		return d.ultBy, "Ability" -- paid like an anime attack (Progression.cash)
+	end
 	local by, weapon = Wanted.culprit(), Wanted.weapon()
 	if by == nil and d.blameAt and os.clock() - d.blameAt < BLAME_FOR then
 		by, weapon = d.blame, d.blameWeapon
@@ -870,6 +874,7 @@ local function kill(d)
 		end
 		if by then -- a kill for the weapon progression (zombies count)
 			Tutorial.event(by, "kill") -- killed before grabbing it by F: the grab hint is skipped
+			require(script.HeavensArmory).ko(by) -- the ult's bar
 			local paid = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
 			local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
 			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud)
@@ -1267,6 +1272,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 	if typeof(culprit) == "Instance" then
 		Tutorial.event(culprit, "hit") -- the controls hints (server/Tutorial)
 		Progress.Funnels.first(culprit, "FirstHit")
+		require(script.HeavensArmory).hit(culprit) -- the ult's bar (server/HeavensArmory)
 		if not culprit:GetAttribute("HasHit") then
 			culprit:SetAttribute("HasHit", true) -- client/TutorialHud: the punch hint is no longer needed
 		end
@@ -4704,3 +4710,5 @@ require(script.MapReset).start({
 		end
 	end,
 })
+-- HEAVEN'S ARMORY, the ult: its bar, target and KO (server/HeavensArmory; the film: client/HeavensArmory)
+require(script.HeavensArmory).start({ dummies = dummies, kill = kill, touch = Progress.touch, remotes = remotes })

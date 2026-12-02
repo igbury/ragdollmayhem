@@ -98,6 +98,7 @@ local function snapshot(player: Player)
 	end
 	data.tutorial = player:GetAttribute("Tutorial") == false -- done (server/Tutorial)
 	data.hints = player:GetAttribute("HintsDone") == true -- the controls hints too
+	data.ultFree = player:GetAttribute("UltFreeUsed") == true -- HEAVEN'S ARMORY's free use spent (server/HeavensArmory)
 	data.settings = {}
 	for name in Progress.SETTINGS do
 		data.settings[name] = player:GetAttribute(name)
@@ -263,6 +264,9 @@ local function load(player: Player)
 	end
 	player:SetAttribute("Tutorial", not (type(data) == "table" and data.tutorial == true))
 	player:SetAttribute("HintsDone", type(data) == "table" and data.hints == true)
+	if type(data) == "table" and data.ultFree == true then
+		player:SetAttribute("UltFreeUsed", true)
+	end
 	local settings = type(data) == "table" and type(data.settings) == "table" and data.settings or {}
 	for name, kind in Progress.SETTINGS do
 		if type(settings[name]) == kind and player:GetAttribute(name) == nil then -- not changed while loading

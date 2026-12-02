@@ -150,6 +150,7 @@ button(you, "God mode", TEAL, 2, function() ask("god") end)
 button(you, "Super speed", TEAL, 3, function() ask("speed") end)
 button(you, "Heal", GREEN, 4, function() ask("heal") end)
 button(you, "Reset kills and stats", RED, 5, function() ask("reset") end)
+button(you, "Ult ready (HEAVEN'S ARMORY)", GOLD, 6, function() ask("ult") end)
 
 local wanted = section("Wanted level", 6)
 for stars = 0, 5 do

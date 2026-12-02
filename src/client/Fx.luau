@@ -203,7 +203,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 	if humanoid then
 		humanoid.CameraOffset = Fx.cameraOffset + shakeOffset
 	end
-	camera.FieldOfView = BASE_FOV + Fx.fovBoost + shakeMag * 5 * left + fovKick
+	if not player:GetAttribute("UltActive") then -- HEAVEN'S ARMORY's film keys its own (client/HeavensArmoryFilm)
+		camera.FieldOfView = BASE_FOV + Fx.fovBoost + shakeMag * 5 * left + fovKick
+	end
 end)
 
 -- Hitstop: the effects (Fx's clock), the camera's shake and kick and our viewmodel (Fx.timeScale) all
