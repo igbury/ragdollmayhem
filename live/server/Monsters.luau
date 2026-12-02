@@ -9,6 +9,7 @@ local Definitions = require(ReplicatedStorage.SharedLive.Mythology)
 local Rig = require(ReplicatedStorage.SharedLive.MythRig)
 local Ragdoll = require(ReplicatedStorage.SharedLive.Ragdoll)
 local Sfx = require(ReplicatedStorage.SharedLive.Sfx)
+local SlowTime = require(ReplicatedStorage.SharedLive.SlowTime)
 local Map = require(script.Parent.Map)
 local Funnels = require(script.Parent.Funnels)
 local Monsters = {}
@@ -325,7 +326,7 @@ local function flat(v)
 	return v.Magnitude > 0.01 and v.Unit or Vector3.zAxis
 end
 local function state(d, name, duration)
-	d.state, d.since, d.untilTime = name, workspace:GetServerTimeNow(), workspace:GetServerTimeNow() + (duration or 0)
+	d.state, d.since, d.untilTime = name, SlowTime.now(), SlowTime.now() + (duration or 0)
 	d.model:SetAttribute("MonsterState", name)
 	d.model:SetAttribute("StateSince", d.since)
 	d.model:SetAttribute("StateUntil", d.untilTime)
@@ -347,7 +348,7 @@ local function release(d)
 	voice(d, Sfx.ZOMBIE_ATTACK)
 	state(d, "Roar", ROAR) -- MythRig plays its ChainBreak clip; client/MythPresentation announces it
 	d.moving = 0
-	task.delay(SNAP, function() -- the chains hold while it strains, then go at the clip's burst
+	SlowTime.delay(SNAP, function() -- the chains hold while it strains, then go at the clip's burst
 		if d.state == "Caged" or not d.model.Parent then return end
 		unchain(d)
 		if events then events:FireAllClients("loose", d.kind, d.root.Position) end
@@ -356,7 +357,7 @@ end
 local drop
 -- Chains it once its pose has settled (the server poses it at 20 Hz), unless it got out again meanwhile.
 local function chainSoon(d)
-	task.delay(0.25, function()
+	SlowTime.delay(0.25, function()
 		if d.state == "Caged" and d.model.Parent then chainUp(d) end
 	end)
 end
@@ -369,11 +370,11 @@ local function recall(d)
 	d.prompt.ActionText = "Release"
 	d.prompt.Enabled = false
 	state(d, "Defeat", DEFEAT)
-	task.delay(DEFEAT, function()
+	SlowTime.delay(DEFEAT, function()
 		if d.state ~= "Defeat" or not d.model.Parent then return end
 		d.model:PivotTo(CFrame.new(d.home) * d.turn)
 		state(d, "Spawn", RISE)
-		task.delay(RISE, function()
+		SlowTime.delay(RISE, function()
 			if d.state ~= "Spawn" or not d.model.Parent then return end
 			state(d, "Caged")
 			d.prompt.Enabled = true
@@ -395,7 +396,7 @@ function Monsters.damage(part, damage, _direction, player)
 	end
 	local wasCaged = d.state == "Caged"
 	release(d)
-	local now = workspace:GetServerTimeNow()
+	local now = SlowTime.now()
 	d.model:SetAttribute("HurtAt", now)
 	-- its weak point (the Cyclops' eye, Talos' ankle seal): it staggers, and the swing it was winding up is lost
 	if not wasCaged and part:GetAttribute("WeakPoint") and STUNNABLE[d.state] and now >= (d.stunReady or 0) then
@@ -478,7 +479,7 @@ end
 -- The nearest dummy anywhere on the arena map (over its ground, not one it gave up on): (model, torso).
 local function findTarget(d)
 	local best, torso, distance = nil, nil, math.huge
-	local now = os.clock()
+	local now = SlowTime.now()
 	prey.each(function(model, part)
 		if (d.skip[model] or 0) > now then return end
 		local gap = (part.Position - d.root.Position).Magnitude
@@ -489,7 +490,7 @@ end
 -- No dummy left: a random spot on the arena ground, never in another boss's pit.
 local function wanderGoal(d)
 	for _ = 1, 6 do
-		local spot = Vector3.new(math.random(-240, 240), 0, math.random(-240, 240))
+		local spot = Vector3.new(math.random(-400, 240), 0, math.random(-240, 240))
 		local y = groundAt(spot + Vector3.yAxis * 30, 0)
 		local pit = false
 		for kind, frame in LAIRS do
@@ -505,8 +506,8 @@ local function face(d, position)
 end
 -- Walls in its way get knocked down (structures only: the floor and the unbreakable stay).
 local function smash(d, at)
-	if os.clock() < (d.nextSmash or 0) then return end
-	d.nextSmash = os.clock() + 0.4
+	if SlowTime.now() < (d.nextSmash or 0) then return end
+	d.nextSmash = SlowTime.now() + 0.4
 	Map.blast(at, 4 * d.def.scale, 70, nil, true)
 end
 local function move(d, direction, speed, dt)
@@ -549,7 +550,7 @@ local function startEating(d, model, torso)
 	torso.CFrame = d.root.CFrame * CFrame.new(0, 4.6 * d.def.scale, -3.4 * d.def.scale) * CFrame.Angles(math.pi / 2, 0, 0)
 	local weld = Instance.new("WeldConstraint")
 	weld.Name, weld.Part0, weld.Part1, weld.Parent = "BossBite", d.root, torso, torso
-	d.meal, d.weld, d.nextBite = model, weld, os.clock() + 0.5
+	d.meal, d.weld, d.nextBite = model, weld, SlowTime.now() + 0.5
 	d.moving = 0
 	d.model:SetAttribute("AttackClip", nil) -- the Recovery after a meal is not a swing's
 	state(d, "Eat", EAT_TIME)
@@ -568,8 +569,8 @@ local function chew(d, now)
 		prey.eat(model)
 		voice(d, Sfx.ZOMBIE_DEATH, 0.7) -- a satisfied belch
 		state(d, "Recovery", d.def.recovery)
-	elseif os.clock() >= d.nextBite then
-		d.nextBite = os.clock() + BITE_EVERY
+	elseif SlowTime.now() >= d.nextBite then
+		d.nextBite = SlowTime.now() + BITE_EVERY
 		prey.bite(model, d.root.Position + Vector3.yAxis * 5 * d.def.scale)
 	end
 end
@@ -601,7 +602,7 @@ local function think(d, now)
 	if d.moving == 0 and (d.state == "Chase" or d.state == "Return") then
 		d.stuck = (d.stuck or 0) + 1
 		if d.stuck >= 30 then -- 3 s
-			if d.chasing then d.skip[d.chasing] = os.clock() + 12 end
+			if d.chasing then d.skip[d.chasing] = SlowTime.now() + 12 end
 			d.goal, d.stuck = nil, 0
 		end
 	else d.stuck = 0 end
@@ -747,9 +748,10 @@ function Monsters.start(remotes, api)
 	local accumulator, poseClock = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
 		debug.profilebegin("MythEncounters")
-		accumulator += dt
 		poseClock += dt
-		local now = workspace:GetServerTimeNow()
+		dt *= SlowTime.all()
+		accumulator += dt
+		local now = SlowTime.now()
 		local tickBrain = accumulator >= 0.1
 		local tickPose = poseClock >= 1 / 20
 		if tickPose then poseClock %= 1 / 20 end

@@ -233,6 +233,8 @@ Helicopter.build = function()
 	return buildFromKit() or build()
 end -- (also for a look at it in Studio)
 
+local SlowTime = require(game:GetService("ReplicatedStorage").SharedLive.SlowTime)
+
 -- Flies `model` from its pivot to `goal` (a position) at SPEED, nose first, tilting into it.
 local function fly(model: Model, goal: Vector3)
 	local start = model:GetPivot().Position
@@ -241,7 +243,7 @@ local function fly(model: Model, goal: Vector3)
 	local duration = (goal - start).Magnitude / SPEED
 	local t = 0
 	while t < duration and model.Parent do
-		t += RunService.Heartbeat:Wait()
+		t += RunService.Heartbeat:Wait() * SlowTime.all()
 		local a = math.min(t / duration, 1)
 		local eased = a * a * (3 - 2 * a)
 		local at = start:Lerp(goal, eased)
@@ -261,7 +263,9 @@ local function rope(from: Vector3, ground: Vector3, seconds: number)
 	p.Color, p.Material = Color3.fromRGB(70, 60, 44), Enum.Material.Fabric
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	p.Parent = folder
-	task.delay(seconds, p.Destroy, p)
+	SlowTime.delay(seconds, function()
+		p:Destroy()
+	end)
 end
 
 -- Comes over `target` (a point on the ground), lets one trooper down a rope per kind in `kinds`
@@ -290,9 +294,9 @@ function Helicopter.drop(target: Vector3, kinds: { string }, land: (CFrame, stri
 			rope(door.Position, hit.Position, 2.5)
 			land(CFrame.lookAt(hit.Position + Vector3.yAxis * 3, target * Vector3.new(1, 0, 1) + Vector3.yAxis * (hit.Position.Y + 3)), kind)
 		end
-		task.wait(DROP_EVERY)
+		SlowTime.wait(DROP_EVERY)
 	end
-	task.wait(1)
+	SlowTime.wait(1)
 	fly(model, over - away * 40 + Vector3.yAxis * 20)
 	fly(model, target - away * FROM + Vector3.yAxis * CRUISE)
 	model:Destroy()

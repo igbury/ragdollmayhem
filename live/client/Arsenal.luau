@@ -31,26 +31,27 @@ local KINDS = {
 	medical = { color = Color3.fromRGB(95, 190, 75), ink = Color3.fromRGB(30, 70, 25), label = "MEDIC" }, -- bandage, cast
 	ability = { color = Color3.fromRGB(165, 90, 230), ink = Color3.fromRGB(60, 20, 110), label = "ANIME" }, -- the ANIME ATTACKS pass
 	misc = { color = Color3.fromRGB(255, 140, 40), ink = Color3.fromRGB(130, 50, 0), label = "MISC" }, -- gadgets (MISC below)
-	power = { color = Color3.fromRGB(30, 200, 110), ink = Color3.fromRGB(0, 70, 40), label = "DOOMSDAY" }, -- the Doomsday Pack (shared/Shop.DOOMSDAY)
+	power = { color = Color3.fromRGB(30, 200, 110), ink = Color3.fromRGB(0, 70, 40), label = "DOOMSDAY" }, -- the Doomsday Pack (shared/Shop.PASS_ONLY)
 	ride = { color = Color3.fromRGB(212, 240, 36), ink = Color3.fromRGB(90, 110, 0), label = "RIDES" }, -- the bike and scooter (RIDES below)
 	premium = { color = Color3.fromRGB(255, 196, 30), ink = Color3.fromRGB(150, 70, 0), label = "PREMIUM" }, -- bookmark only: the ANIME and DOOMSDAY cards
 }
 -- the bookmark a category's cards sit under, when not its own
 local TAB_OF = { ability = "premium", power = "premium" }
 -- RIDES: a card each; a click puts the vehicle down in front of you (server "spawn", server/Bike)
-local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" } }
--- the categories a game pass opens (shared/Shop key): their bookmark and their cards ask for the pass until it is owned
-local PASS_OF = { ability = "Anime", power = "Doomsday" }
--- true when category `k` is locked: the pass purchase is prompted instead
-local function promptPass(k: string): boolean
-	local key = PASS_OF[k]
-	if not key or not Shop.locked(player, key) then return false end
-	MarketplaceService:PromptGamePassPurchase(player, Shop.item(key).pass)
+local RIDES = { { id = "Bike", name = "Bike" }, { id = "Scooter", name = "Scooter" },
+	{ id = "Moto", name = "Motorcycle" }, { id = "RedCoupe", name = "Sports Car", ahead = 16 }, { id = "MonsterTruck", name = "Monster Truck", ahead = 17 },
+	{ id = "Chopper", name = "Helicopter", ahead = 22 }, { id = "AttackHeli", name = "Attack Helicopter" }, { id = "Jet", name = "Fighter Jet" }, { id = "Tank", name = "Tank", ahead = 24 },
+	{ id = "MegaDozer", name = "Mega Dozer", ahead = 34 }, { id = "UFO", name = "UFO", ahead = 30 } }
+-- true when `id` (a weapon, a ride, or an ability: the ANIME pass) is locked behind its game pass: the purchase is prompted instead
+local function promptPass(id: string, ability: boolean): boolean
+	local key = Shop.PASS_ONLY[id] or (if ability then "Anime" else nil)
+	if not key or not Shop.locked(player, key) or player:GetAttribute(Progression.own(id)) or Shop.unlocks(player, id) then return false end
+	MarketplaceService:PromptGamePassPurchase(player, Shop.item(Shop.offer(id) or key).pass)
 	return true
 end
 local TABS = { "melee", "gun", "thrown", "medical", "misc", "ride", "premium" } -- the bookmarks, top down
 -- weapons pulled out of their tag's bookmark into MISC
-local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true }
+local MISC = { BalloonGun = true, Taser = true, LeafBlower = true, Gravgun = true, Grapple = true, Balloon = true, Lasso = true, Extinguisher = true, Binoculars = true, Magnet = true }
 local function kindOf(w): string
 	local tag = w.tag
 	return if MISC[w.id] then "misc" elseif tag == "heavy" or tag == "thrown" then "thrown" elseif tag == "tool" then "medical" elseif KINDS[tag] then tag else "ability"
@@ -292,13 +293,23 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		turners[0].Visible = spread > 0 and not turning
 		turners[1].Visible = (spread + 1) * 2 < #layout and not turning
 	end
+	-- SKIP: the Robux button beside BUY on what its own pass (or the VEHICLE PACK) opens at once (shared/Shop.offer);
+	-- shown while locked, BUY narrows to make room
+	local function strip(card, locked: boolean)
+		if not card.skip then return end
+		local on = locked and not card.skipOff and not Release.waits(card.ride or card.w.id)
+		card.skip.Visible = on
+		card.button.Position = UDim2.fromScale(if on then 0.28 else 0.5, 0.95)
+		card.button.Size = UDim2.fromScale(if on then 0.46 else 0.8, 0.17)
+	end
 	local function refresh(keepPage: boolean?)
 		for _, card in order do
 			if card.ride then -- RIDES: RIDE once bought, else its price (BUY when the cash covers it)
 				local need = Progression.missing(player, card.ride)
-				local afford = need and not Release.waits(card.ride) and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
+				local afford = need and Progression.PRICE[card.ride] and not Release.waits(card.ride) and (player:GetAttribute(Progression.CASH) or 0) >= Progression.PRICE[card.ride]
 				card.button.Text = if afford then `BUY {need}` else need or "RIDE"
 				card.button.BackgroundColor3 = if afford then KINDS.medical.ink else BLACK
+				strip(card, need ~= nil)
 				local c = KINDS.ride
 				card.gradient.Color = shading(if need and not afford then c.color:Lerp(GREY, 0.65) else c.color, c.ink)
 				continue
@@ -314,6 +325,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			card.button.BackgroundColor3 = if afford then KINDS.medical.ink elseif equipped then WHITE else BLACK
 			card.button.TextColor3 = if equipped and not lock then BLACK else WHITE
 			card.glyphs.Enabled = card.button.TextColor3 == WHITE -- black on white needs no outline
+			strip(card, lock ~= nil and lock ~= false)
 			-- locked out of reach: the panel fades toward grey; equipped: a heavy frame
 			local c = KINDS[card.kind]
 			local dim = lock and not afford
@@ -405,6 +417,17 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		end)
 		tween:Play()
 	end
+	-- the close button: a red X on the book's top right corner, as round as the page-turn arrows
+	local closeButton = letters(book, "X", {
+		Name = "Close", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.065, 0.092),
+		ZIndex = 55, BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(232, 70, 56), TextColor3 = WHITE,
+	})
+	new("UIAspectRatioConstraint", closeButton, { AspectRatio = 1 })
+	new("UISizeConstraint", closeButton, { MinSize = Vector2.new(44, 44) })
+	new("UICorner", closeButton, { CornerRadius = UDim.new(0.5, 0) })
+	ink(closeButton, INK).LineJoinMode = Enum.LineJoinMode.Round
+	new("UIPadding", closeButton, { PaddingTop = UDim.new(0.22, 0), PaddingBottom = UDim.new(0.16, 0) })
+	closeButton:SetAttribute("Quiet", true) -- closing has its own sound
 	turners[0].Activated:Connect(function() turn(-1) end)
 	turners[1].Activated:Connect(function() turn(1) end)
 
@@ -453,10 +476,10 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 			if opening then turn(1, true) end -- the cover turns over to the left
 		end
 	end
-	-- cards: the weapons cheapest first (free ones first, the group's Frostgun and the Doomsday powers last), then the abilities
+	-- cards: the weapons cheapest first (free ones first, the group's Frostgun and what only a pass opens last), then the abilities
 	local entries = {}
 	for i, w in weapons do
-		local price = Progression.PRICE[w.id] or (if Progression.GROUP[w.id] or w.tag == "power" then math.huge else 0)
+		local price = Progression.PRICE[w.id] or (if Progression.GROUP[w.id] or Shop.PASS_ONLY[w.id] then math.huge else 0)
 		table.insert(entries, { i = i, w = w, price = price })
 	end
 	table.sort(entries, function(a, b)
@@ -467,7 +490,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		table.insert(entries, { i = api.attackFrom + k, orb = a.color, w = { id = a.id, name = a.name, tag = "ability" } })
 	end
 	for _, r in RIDES do
-		table.insert(entries, { i = "ride:" .. r.id, ride = r.id, w = { id = r.id, name = r.name, tag = "ride" } })
+		table.insert(entries, { i = "ride:" .. r.id, ride = r.id, ahead = r.ahead, w = { id = r.id, name = r.name, tag = "ride" } })
 	end
 	for _, e in entries do
 		local i, w = e.i, e.w
@@ -535,9 +558,13 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		})
 		hit.Activated:Connect(function()
 			if Release.waits(e.ride or (w and w.id) or "") then return end -- not out yet: no buying, no cash pack (shared/Release)
+			if promptPass(w.id, kindOf(w) == "ability") then return end -- its pass is not owned
 			if e.ride and Progression.missing(player, e.ride) then -- not theirs yet: buy it (short: the cash pack that covers it)
 				local short = Progression.PRICE[e.ride] - (player:GetAttribute(Progression.CASH) or 0)
-				if short > 0 then
+				local offer = Shop.offer(e.ride) -- its own pass or the VEHICLE PACK opens it at once
+				if short > 0 and offer then
+					MarketplaceService:PromptGamePassPurchase(player, Shop.item(offer).pass)
+				elseif short > 0 then
 					MarketplaceService:PromptProductPurchase(player, Shop.packFor(short).product)
 				else
 					ReplicatedStorage.Remotes.Action:FireServer("buy", e.ride) -- stays open: the card turns to RIDE (refresh)
@@ -549,20 +576,45 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 				if not root then return end
 				local params = RaycastParams.new()
 				params.FilterDescendantsInstances = { player.Character }
-				local ahead = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * 8
+				local ahead = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * (e.ahead or 8)
 				local hitGround = workspace:Raycast(ahead + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
 				ReplicatedStorage.Remotes.Action:FireServer("spawn", if hitGround then hitGround.Position else ahead - Vector3.new(0, 3, 0), e.ride)
 				setOpen(false)
 				return
 			end
-			if promptPass(kindOf(w)) then return end -- an ANIME / DOOMSDAY card without its pass
 			if i <= #weapons and api.locked(i) and Progression.PRICE[w.id] then
 				api.buy(i) -- stays open: the card turns to EQUIP once it is theirs (refresh below)
 				return
 			end
 			choose(i); setOpen(false)
 		end)
-		local card = { i = i, kind = if e.ride then "ride" else kindOf(w), tab = if e.ride then "ride" else TAB_OF[kindOf(w)] or kindOf(w), ride = e.ride, glyphs = glyphs, frame = frame, button = equip, stroke = stroke, gradient = gradient, vp = vp, w = w, turn = turnIcon, hover = false, unhover = nil :: any, holder = nil :: Frame? }
+		local id = e.ride or w.id
+		local skipKey = (Shop.item(id) or Shop.VEHICLES[id]) and Shop.offer(id)
+		local skip = skipKey and letters(frame, `SKIP R$ {Shop.item(skipKey).price}`, {
+			AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromScale(0.4, 0.17), Position = UDim2.fromScale(0.75, 0.95),
+			BackgroundTransparency = 0, BackgroundColor3 = KINDS.premium.color, TextColor3 = BLACK, ZIndex = 49, Visible = false,
+		})
+		if skip then
+			skip:FindFirstChildOfClass("UIStroke"):Destroy() -- black on gold needs no glyph outline
+			ink(skip, 2)
+			new("UIPadding", skip, { PaddingTop = UDim.new(0.2, 0), PaddingBottom = UDim.new(0.1, 0), PaddingLeft = UDim.new(0.05, 0), PaddingRight = UDim.new(0.05, 0) })
+			new("UITextSizeConstraint", skip, { MaxTextSize = 24 })
+			skip.Activated:Connect(function()
+				MarketplaceService:PromptGamePassPurchase(player, Shop.item(skipKey).pass)
+			end)
+		end
+		local card = { skip = skip, skipOff = false, i = i, kind = if e.ride then "ride" else kindOf(w), tab = if e.ride then "ride" else TAB_OF[kindOf(w)] or kindOf(w), ride = e.ride, glyphs = glyphs, frame = frame, button = equip, stroke = stroke, gradient = gradient, vp = vp, w = w, turn = turnIcon, hover = false, unhover = nil :: any, holder = nil :: Frame? }
+		if skip then
+			task.spawn(function() -- the real price, as set in Creator Hub; off sale: no SKIP
+				local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, Shop.item(skipKey).pass, Enum.InfoType.GamePass)
+				if not (ok and info) then return end
+				skip.Text = `SKIP R$ {info.PriceInRobux or Shop.item(skipKey).price}`
+				if not info.IsForSale then
+					card.skipOff = true
+					strip(card, false)
+				end
+			end)
+		end
 		-- hover: the panel grows from its centre, drawn over its neighbours
 		local grow = new("UIScale", frame, {})
 		local function hover(on)
@@ -668,6 +720,7 @@ function Arsenal.start(gui, weapons, models, fist, icon, about, api, choose, clo
 		end)
 	end
 	backdrop.Activated:Connect(function() setOpen(false) end)
+	closeButton.Activated:Connect(function() setOpen(false) end)
 	UIS.InputBegan:Connect(function(input, processed)
 		if processed or UIS:GetFocusedTextBox() then return end
 		if input.KeyCode == Enum.KeyCode.J then setOpen(not isOpen)

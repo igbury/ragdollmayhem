@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Shop = require(ReplicatedStorage.SharedLive.Shop)
 local Progression = require(ReplicatedStorage.SharedLive.Progression)
+local HeavensArmory = require(ReplicatedStorage.SharedLive.HeavensArmory)
 
 local Admin = {}
 
@@ -103,6 +104,11 @@ function Admin.start(remotes: Folder, api)
 				humanoid.Health = humanoid.MaxHealth
 			end
 			return "Healed."
+		end,
+		ult = function(player) -- HEAVEN'S ARMORY's bar full at once, its free use back (server/HeavensArmory)
+			player:SetAttribute(HeavensArmory.CHARGE, HeavensArmory.FULL)
+			player:SetAttribute(HeavensArmory.FREE_USED, nil)
+			return "HEAVEN'S ARMORY ready: aim at a dummy and press U."
 		end,
 		pass = function(player, key)
 			if typeof(key) ~= "string" or not Shop.item(key) then

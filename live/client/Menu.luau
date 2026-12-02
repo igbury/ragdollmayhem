@@ -62,18 +62,20 @@ local SEAMS = {
 local SCENE = {
 	avatar = { x = 0.5, y = 0.5, zoom = 1.6 / 1.2 }, -- where the avatar sits in the scene (MenuPuppet.new)
 }
--- The shop page: three rows of three. Only the top seam slants: a panel with two slanted edges nests
+-- The shop page: rows of four, four and three. Only the top seam slants: a panel with two slanted edges nests
 -- one CanvasGroup in another, and those came out plain white now and then (STATS did too). One cut
 -- each always renders.
 local SHOP_SEAMS = {
 	R1 = { Vector2.new(0, 0.35), Vector2.new(1, 0.3) }, -- under the top row
 	R2 = { Vector2.new(0, 0.7), Vector2.new(1, 0.7) }, -- over the bottom row (level: one slanted cut per panel at most)
-	VA = { Vector2.new(0.34, 0), Vector2.new(0.34, 1) }, -- top row
-	VB = { Vector2.new(0.68, 0), Vector2.new(0.68, 1) },
-	VC = { Vector2.new(0.31, 0), Vector2.new(0.31, 1) }, -- middle row
-	VD = { Vector2.new(0.65, 0), Vector2.new(0.65, 1) },
-	VE = { Vector2.new(0.33, 0), Vector2.new(0.33, 1) }, -- bottom row
-	VF = { Vector2.new(0.69, 0), Vector2.new(0.69, 1) },
+	VA = { Vector2.new(0.25, 0), Vector2.new(0.25, 1) }, -- top row
+	VB = { Vector2.new(0.49, 0), Vector2.new(0.49, 1) },
+	VC = { Vector2.new(0.76, 0), Vector2.new(0.76, 1) },
+	VD = { Vector2.new(0.23, 0), Vector2.new(0.23, 1) }, -- middle row
+	VE = { Vector2.new(0.51, 0), Vector2.new(0.51, 1) },
+	VF = { Vector2.new(0.74, 0), Vector2.new(0.74, 1) },
+	VG = { Vector2.new(0.33, 0), Vector2.new(0.33, 1) }, -- bottom row
+	VH = { Vector2.new(0.67, 0), Vector2.new(0.67, 1) },
 }
 -- The stats page: three columns between a top and a bottom row, tilted the other way from the shop;
 -- one slanted edge per panel at most, like the shop (SHOP_SEAMS says why).
@@ -346,6 +348,7 @@ type Panel = {
 	color: Color3,
 	ink: Color3,
 	inset: number?,
+	art: Frame?, -- background silhouettes, kept on the bounding box (layoutPage)
 	burst: Frame?, -- rays centre, kept on the polygon's centroid -- share of the bounding box the overlay (titles) covers, centred on the panel
 	outer: GuiObject?,
 	clip: Frame?,
@@ -376,15 +379,17 @@ end
 local SKY = Color3.fromRGB(60, 140, 225)
 local LIME = Color3.fromRGB(110, 190, 60)
 local SHOP_PANELS: { Panel } = {
-	{ edges = { "TOP", "VA", "R1", "LEFT" }, inside = Vector2.new(0.15, 0.15), color = SKY, ink = Color3.fromRGB(15, 50, 120) },
-	{ edges = { "TOP", "VB", "R1", "VA" }, inside = Vector2.new(0.5, 0.15), color = YELLOW, ink = Color3.fromRGB(235, 105, 25) },
-	{ edges = { "TOP", "RIGHT", "R1", "VB" }, inside = Vector2.new(0.85, 0.15), color = RED, ink = Color3.fromRGB(140, 15, 30) },
-	{ edges = { "R1", "VC", "R2", "LEFT" }, inside = Vector2.new(0.15, 0.5), color = LIME, ink = Color3.fromRGB(30, 90, 25) },
-	{ edges = { "R1", "VD", "R2", "VC" }, inside = Vector2.new(0.5, 0.5), color = RED, ink = Color3.fromRGB(140, 15, 30) },
-	{ edges = { "R1", "RIGHT", "R2", "VD" }, inside = Vector2.new(0.85, 0.5), color = SKY, ink = Color3.fromRGB(15, 50, 120) },
-	{ edges = { "R2", "VE", "BOTTOM", "LEFT" }, inside = Vector2.new(0.15, 0.85), color = SKY, ink = Color3.fromRGB(15, 50, 120) }, -- BACK
-	{ edges = { "R2", "VF", "BOTTOM", "VE" }, inside = Vector2.new(0.5, 0.85), color = YELLOW, ink = Color3.fromRGB(235, 105, 25) },
-	{ edges = { "R2", "RIGHT", "BOTTOM", "VF" }, inside = Vector2.new(0.85, 0.85), color = LIME, ink = Color3.fromRGB(30, 90, 25) },
+	{ edges = { "TOP", "VA", "R1", "LEFT" }, inside = Vector2.new(0.12, 0.15), color = SKY, ink = Color3.fromRGB(15, 50, 120) },
+	{ edges = { "TOP", "VB", "R1", "VA" }, inside = Vector2.new(0.38, 0.15), color = YELLOW, ink = Color3.fromRGB(235, 105, 25) },
+	{ edges = { "TOP", "VC", "R1", "VB" }, inside = Vector2.new(0.62, 0.15), color = RED, ink = Color3.fromRGB(140, 15, 30) },
+	{ edges = { "TOP", "RIGHT", "R1", "VC" }, inside = Vector2.new(0.88, 0.15), color = LIME, ink = Color3.fromRGB(30, 90, 25) },
+	{ edges = { "R1", "VD", "R2", "LEFT" }, inside = Vector2.new(0.12, 0.5), color = LIME, ink = Color3.fromRGB(30, 90, 25) },
+	{ edges = { "R1", "VE", "R2", "VD" }, inside = Vector2.new(0.38, 0.5), color = RED, ink = Color3.fromRGB(140, 15, 30) },
+	{ edges = { "R1", "VF", "R2", "VE" }, inside = Vector2.new(0.62, 0.5), color = SKY, ink = Color3.fromRGB(15, 50, 120) },
+	{ edges = { "R1", "RIGHT", "R2", "VF" }, inside = Vector2.new(0.88, 0.5), color = YELLOW, ink = Color3.fromRGB(235, 105, 25) },
+	{ edges = { "R2", "VG", "BOTTOM", "LEFT" }, inside = Vector2.new(0.17, 0.85), color = SKY, ink = Color3.fromRGB(15, 50, 120) }, -- BACK
+	{ edges = { "R2", "VH", "BOTTOM", "VG" }, inside = Vector2.new(0.5, 0.85), color = YELLOW, ink = Color3.fromRGB(235, 105, 25) },
+	{ edges = { "R2", "RIGHT", "BOTTOM", "VH" }, inside = Vector2.new(0.83, 0.85), color = LIME, ink = Color3.fromRGB(30, 90, 25) },
 }
 local STATS_PANELS: { Panel } = {
 	{ edges = { "TOP", "V1", "R1", "LEFT" }, inside = Vector2.new(0.2, 0.12), color = RED, ink = Color3.fromRGB(140, 15, 30) },
@@ -504,6 +509,10 @@ local function layoutPage(pg: Frame, panels: { Panel })
 			cut(g:FindFirstChildOfClass("UIGradient") :: UIGradient, size, line.a - at, line.n)
 			origin = at
 		end
+		if p.art then
+			p.art.Position = UDim2.fromOffset(lo.X - origin.X, lo.Y - origin.Y)
+			p.art.Size = UDim2.fromOffset(box.X, box.Y)
+		end
 		-- titles sit on the polygon's area centroid (a plain mean of the corners leans toward
 		-- corners that bunch up, like SHOP's two at the bottom-left)
 		local area, centre = 0, Vector2.zero
@@ -533,10 +542,40 @@ local function layoutPage(pg: Frame, panels: { Panel })
 		kick(p)
 	end
 end
+-- ADMIN: a red rubber stamp over STATS's bottom-right corner, admins only (server/Admin sets the
+-- attribute). It opens the admin panel (client/AdminPanel), whose own top-left button hides while
+-- the menu is up, so the corner under Roblox's top bar stays clear.
+local stamp = new("Frame", page, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromScale(0.09, 0.07), Rotation = -6, ZIndex = 6, Visible = false })
+new("Frame", stamp, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(4, 5), BackgroundColor3 = BLACK })
+local stampFace = new("Frame", stamp, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(224, 40, 40) })
+stroke(stampFace, 3)
+letters(stampFace, "ADMIN", { Position = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64) })
+local stampScale = new("UIScale", stamp, {})
+local function placeStamp()
+	local corner = PANELS[1].poly and (PANELS[1].poly :: { Vector2 })[2] -- where V1 meets H1
+	if corner then
+		stamp.Position = UDim2.fromOffset(corner.X - 12, corner.Y)
+	end
+end
+function Menu.setAdminVisible(on: boolean)
+	stamp.Visible = on
+end
+local function adminChanged()
+	Menu.setAdminVisible(player:GetAttribute("Admin") == true)
+end
+adminChanged()
+player:GetAttributeChangedSignal("Admin"):Connect(adminChanged)
+local adminPanel = nil -- client/AdminPanel, once it has loaded (it waits for the server's remote)
+task.spawn(function()
+	adminPanel = require(script.Parent:WaitForChild("AdminPanel")) :: any
+	adminPanel.button.Visible = not Menu.active
+end)
+
 local function layout()
 	layoutPage(page, PANELS)
 	layoutPage(shopPage, SHOP_PANELS)
 	layoutPage(statsPage, STATS_PANELS)
+	placeStamp()
 end
 page:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 layout()
@@ -587,12 +626,132 @@ local function title(p: Panel, n: number, text: string, color: Color3, withValue
 end
 
 local statP, shopP, mapP, playP, sceneP = PANELS[1], PANELS[2], PANELS[3], PANELS[4], PANELS[5]
+
+-- Background art: flat silhouettes a shade darker than the panel, over its rays. Each sits
+-- in a square (scale 0..1 inside it) so the shapes keep their proportions on any screen.
+local function icon(art: Frame, x: number, y: number, size: number, rotation: number): Frame
+	local f = new("Frame", art, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(size, size), Rotation = rotation })
+	new("UIAspectRatioConstraint", f, { DominantAxis = Enum.DominantAxis.Height })
+	return f
+end
+local function blob(parent: Instance, c: Color3, x: number, y: number, w: number, h: number, round: number?, rotation: number?): Frame
+	local f = new("Frame", parent, { BackgroundColor3 = c, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h), Rotation = rotation or 0 })
+	if round then
+		new("UICorner", f, { CornerRadius = UDim.new(round, 0) })
+	end
+	return f
+end
+local function ring(parent: Instance, c: Color3, x: number, y: number, w: number, h: number, width: number)
+	local f = new("Frame", parent, { BackgroundTransparency = 1, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
+	new("UICorner", f, { CornerRadius = UDim.new(0.5, 0) })
+	local s = new("UIStroke", f, { Color = c })
+	local function fit()
+		s.Thickness = (f.Parent :: GuiObject).AbsoluteSize.X * width
+	end
+	f:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+end
+local function sparkle(parent: Instance, c: Color3, x: number, y: number, s: number)
+	blob(parent, c, x - s * 0.08, y - s / 2, s * 0.16, s, 0.5)
+	blob(parent, c, x - s / 2, y - s * 0.08, s, s * 0.16, 0.5)
+end
+local function glyph(parent: Instance, c: Color3, text: string, x: number, y: number, s: number)
+	new("TextLabel", parent, { BackgroundTransparency = 1, Font = FONT, Text = text, TextScaled = true, TextColor3 = c, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(s, s) })
+end
+local function dashes(parent: Instance, c: Color3, points: { Vector2 })
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local n = math.max(1, math.floor((b - a).Magnitude / 0.075))
+		for k = 0, n - 1 do
+			local at = a:Lerp(b, (k + 0.5) / n)
+			new("Frame", parent, { BackgroundColor3 = c, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(at.X, at.Y), Size = UDim2.fromScale(0.04, 0.018), Rotation = math.deg(math.atan2(b.Y - a.Y, b.X - a.X)) })
+		end
+	end
+end
+local function artOf(p: Panel): (Frame, Color3)
+	p.art = new("Frame", p.content, { BackgroundTransparency = 1, ZIndex = 3 }) -- over the rays, which washed it out
+	return p.art :: Frame, p.color:Lerp(p.ink, 0.35)
+end
+do -- STATS: a bar chart bottom-left, a trophy top-right
+	local art, c = artOf(statP)
+	local chart = icon(art, 0.16, 0.72, 0.5, -6)
+	for i, h in { 0.35, 0.6, 0.45, 0.85 } do
+		blob(chart, c, 0.04 + (i - 1) * 0.24, 0.92 - h, 0.17, h)
+	end
+	blob(chart, c, 0, 0.92, 1, 0.06)
+	local cup = icon(art, 0.82, 0.3, 0.5, 10)
+	ring(cup, c, 0.06, 0.1, 0.3, 0.3, 0.07)
+	ring(cup, c, 0.64, 0.1, 0.3, 0.3, 0.07)
+	blob(cup, c, 0.2, 0.04, 0.6, 0.22)
+	blob(cup, c, 0.2, 0.1, 0.6, 0.42, 0.45)
+	blob(cup, c, 0.44, 0.48, 0.12, 0.24)
+	blob(cup, c, 0.3, 0.7, 0.4, 0.1)
+	blob(cup, c, 0.22, 0.8, 0.56, 0.14, 0.15)
+end
+do -- SHOP: a shopping bag bottom-left, a shining coin top-right
+	local art, c = artOf(shopP)
+	local bag = icon(art, 0.2, 0.7, 0.55, -8)
+	ring(bag, c, 0.34, 0.06, 0.32, 0.4, 0.035) -- a thin handle (a thick one read as a padlock)
+	blob(bag, c, 0.1, 0.3, 0.8, 0.66, 0.06)
+	blob(bag, shopP.color, 0.1, 0.4, 0.8, 0.025) -- the folded top
+	blob(bag, shopP.color, 0.31, 0.33, 0.05, 0.05, 0.5) -- where the handle goes in
+	blob(bag, shopP.color, 0.64, 0.33, 0.05, 0.05, 0.5)
+	local coin = icon(art, 0.84, 0.3, 0.42, 8)
+	blob(coin, c, 0.12, 0.12, 0.76, 0.76, 0.5)
+	ring(coin, c, 0.02, 0.02, 0.96, 0.96, 0.03)
+	glyph(coin, shopP.color, "$", 0.25, 0.22, 0.5)
+	sparkle(coin, c, 1.08, 0.08, 0.3)
+	sparkle(coin, c, -0.1, 0.9, 0.22)
+	sparkle(coin, c, 1.15, 0.72, 0.18)
+end
+do -- MAP: a tilted map grid, a dashed route to an X, a compass on the left
+	local art, c = artOf(mapP)
+	local grid = new("Frame", art, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.3, 1.6), Rotation = -6 })
+	local faint = mapP.color:Lerp(mapP.ink, 0.15) -- the grid stays behind the route and compass
+	for i = 1, 13 do
+		blob(grid, faint, i / 14, 0, 0.004, 1)
+	end
+	for i = 1, 7 do
+		blob(grid, faint, 0, i / 8, 1, 0.008)
+	end
+	local route = icon(art, 0.84, 0.55, 0.85, 0)
+	dashes(route, c, { Vector2.new(0.05, 0.85), Vector2.new(0.3, 0.55), Vector2.new(0.55, 0.72), Vector2.new(0.78, 0.3) })
+	blob(route, c, 0.74, 0.14, 0.24, 0.06, nil, 45)
+	blob(route, c, 0.74, 0.14, 0.24, 0.06, nil, -45)
+	local compass = icon(art, 0.1, 0.42, 0.6, -10)
+	ring(compass, c, 0.12, 0.12, 0.76, 0.76, 0.05)
+	blob(compass, c, 0.46, 0.02, 0.08, 0.96, 0.5)
+	blob(compass, c, 0.22, 0.47, 0.56, 0.06, 0.5)
+	blob(compass, c, 0.4, 0.4, 0.2, 0.2, nil, 45)
+	glyph(compass, c, "N", 0.6, -0.12, 0.3)
+end
 statP.burst = rays(statP.content :: GuiObject, 0.5, 0.5, 22, 60, 0, Color3.fromRGB(185, 130, 245), 0.3, 14) -- light purple
 title(statP, 1, "STATS", YELLOW, false) -- yellow on purple
 shopP.burst = rays(shopP.content :: GuiObject, 0.5, 0.5, 22, 60, 0, Color3.fromRGB(150, 205, 80), 0.3, 14) -- light green
 title(shopP, 2, "SHOP", YELLOW, false) -- yellow on green
 mapP.burst = rays(mapP.content :: GuiObject, 0.5, 0.5, 18, 70, 0, Color3.fromRGB(255, 120, 100), 0.35, -10)
 local mapValue = title(mapP, 3, "MAP", WHITE, true) :: TextLabel -- white on red
+-- The map picker: a yellow arrow each side of the name banner (the half of the panel clicked picks
+-- the way, mapP.onClick), a dot per map under it.
+local ARROW_X = { 0.07, 0.93 }
+local function arrow(side: number, text: string): Frame
+	local holder = new("Frame", mapP.overlay, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(ARROW_X[side], 0.8), Size = UDim2.fromScale(0.3, 0.3), Rotation = side == 1 and -6 or 6, ZIndex = 3 })
+	new("UIAspectRatioConstraint", holder, { DominantAxis = Enum.DominantAxis.Height })
+	new("Frame", holder, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(4, 5), BackgroundColor3 = BLACK, ZIndex = 3 })
+	local face = new("Frame", holder, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 212, 38), ZIndex = 3 })
+	stroke(face, 3)
+	letters(face, text, { Position = UDim2.fromScale(0.15, 0.12), Size = UDim2.fromScale(0.7, 0.8), TextColor3 = BLACK, ZIndex = 3 })
+	return holder
+end
+local mapArrows = { arrow(1, "<"), arrow(2, ">") }
+local dotRow = new("Frame", mapP.overlay, { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.99), Size = UDim2.fromScale(0.5, 0.1), ZIndex = 3 })
+new("UIListLayout", dotRow, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8) })
+local mapDots = {}
+for i in MAPS do
+	mapDots[i] = new("Frame", dotRow, { SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundColor3 = BLACK, ZIndex = 3 })
+	new("UICorner", mapDots[i], { CornerRadius = UDim.new(0.5, 0) })
+	new("UIStroke", mapDots[i], { Thickness = 2, Color = BLACK }) -- round joins: a mitred stroke squares the dot
+end
 local modeP: Panel? = PANELS[6]
 local modeValue: TextLabel? = nil
 if modeP then
@@ -602,23 +761,30 @@ end
 
 playP.burst = rays(playP.content :: GuiObject, 0.5, 0.5, 22, 60, 0, ORANGE, 0.3, 14)
 local playO = playP.overlay :: Frame
+playO.ZIndex = 6 -- over the other panels' outlines and titles: the burst breaks out of its frame
 local burst = new("ImageLabel", playO, {
 	BackgroundTransparency = 1,
 	Image = BURST_IMAGE,
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromScale(0.7, 1.05),
+	Size = UDim2.fromScale(1.1, 1.5),
 	ScaleType = Enum.ScaleType.Fit,
 })
+for i, deg in { -32, -12, 10, 30, 148, 168, 190, 212 } do -- action sparks off the burst's sides (top and bottom would cross SHOP and MAP)
+	local a = math.rad(deg)
+	local spark = new("Frame", burst, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + math.cos(a) * 0.5, 0.5 + math.sin(a) * 0.5), Size = UDim2.new(0.05 + (i % 2) * 0.03, 0, 0, 6), Rotation = deg, BackgroundColor3 = BLACK })
+	new("UICorner", spark, { CornerRadius = UDim.new(0.5, 0) })
+end
+local playBoost = 1 -- the burst's hover lift, eased in the idle step
 local burstScale = new("UIScale", burst, {})
 local playText, playTextBack = bigLetters(playO, "PLAY!", YELLOW, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.55, 0.5), Rotation = -4, ZIndex = 2 })
 playP.words = { playText, playTextBack }
 
 -- Shop page: the game passes (shared/Shop), one per panel in list order, BACK bottom-left.
--- A pass not on sale yet (id 0) says SOON!, an owned one OWNED; a click on the rest opens the purchase.
-local SHOP_BACK = 7 -- bottom-left, like BACK on the stats page
-local SHOP_SLOTS = { 1, 2, 3, 4, 5, 6, 8, 9 }
-local SHOP_TITLE = { YELLOW, RED, YELLOW, YELLOW, YELLOW, YELLOW, WHITE, RED, YELLOW } -- per panel, against its colour
+-- A pass not on sale yet (id 0, or off sale in Creator Hub) says SOON!, an owned one OWNED; a click on the rest opens the purchase.
+local SHOP_BACK = 9 -- bottom-left, like BACK on the stats page
+local SHOP_SLOTS = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 11 }
+local SHOP_TITLE = { YELLOW, RED, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, RED, WHITE, RED, YELLOW } -- per panel, against its colour
 for n, item in Shop.PASSES do
 	local i = SHOP_SLOTS[n]
 	if not i then
@@ -627,25 +793,25 @@ for n, item in Shop.PASSES do
 	local p = SHOP_PANELS[i]
 	p.burst = rays(p.content :: GuiObject, 0.5, 0.5, 22, 60, 0, p.color:Lerp(WHITE, 0.35), 0.3, i % 2 == 0 and 14 or -14)
 	local price = title(p, i, item.name, SHOP_TITLE[i], true) :: TextLabel
-	local robux = item.price
+	local robux, onSale = item.price, item.pass > 0
 	local function show()
 		local owned = Shop.owns(player, item.key)
-		price.Text = if owned then "OWNED" else "R$ " .. robux
-		p.word = if owned then "OWNED!" elseif item.pass > 0 then nil else "SOON!"
+		price.Text = if owned then "OWNED" elseif onSale then "R$ " .. robux else "SOON!"
+		p.word = if owned then "OWNED!" elseif onSale then nil else "SOON!"
 	end
 	show()
 	player:GetAttributeChangedSignal(Shop.attribute(item.key)):Connect(show)
 	if item.pass > 0 then
 		task.spawn(function() -- the real price, as set in Creator Hub
 			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, item.pass, Enum.InfoType.GamePass)
-			if ok and info and info.PriceInRobux then
-				robux = info.PriceInRobux
+			if ok and info then
+				robux, onSale = info.PriceInRobux or robux, info.IsForSale
 				show()
 			end
 		end)
 	end
 	p.onClick = function()
-		if item.pass > 0 and not Shop.owns(player, item.key) then
+		if onSale and not Shop.owns(player, item.key) then
 			MarketplaceService:PromptGamePassPurchase(player, item.pass)
 		end
 	end
@@ -692,6 +858,11 @@ layout() -- again, now the bursts exist
 
 -- The player scene: speed lines behind the avatar on its chair, name in a caption box.
 rays(sceneP.content :: GuiObject, 0.5, 0.45, 40, 4, 120, WHITE, 0.45, 0, 160)
+for _, g in { { 0.95, 0.03, 0.7 }, { 0.8, 0.07, 0.75 }, { 0.6, 0.11, 0.75 }, { 0.38, 0.14, 0.75 } } do -- the spotlight on the floor under the chair: stacked, so it fades out top and bottom too
+	local glow = new("Frame", sceneP.content, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.78), Size = UDim2.fromScale(g[1], g[2]), BackgroundColor3 = Color3.fromRGB(150, 210, 255), ZIndex = 3 })
+	new("UICorner", glow, { CornerRadius = UDim.new(0.5, 0) })
+	new("UIGradient", glow, { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, g[3]), NumberSequenceKeypoint.new(1, 1) }) })
+end
 local viewport = new("ViewportFrame", sceneP.content, {
 	BackgroundTransparency = 1,
 	Size = UDim2.fromScale(1, 1),
@@ -730,7 +901,12 @@ local function squash(label: TextLabel)
 end
 
 local function refresh()
-	mapValue.Text = "< " .. MAPS[mapIndex] .. " >"
+	mapValue.Text = MAPS[mapIndex]
+	for i, dot in mapDots do
+		local on = i == mapIndex
+		dot.Size = UDim2.fromScale(on and 1 or 0.6, on and 1 or 0.6)
+		dot.BackgroundColor3 = on and YELLOW or BLACK
+	end
 	Menu.mapIndex = mapIndex
 	if modeValue then
 		modeValue.Text = "< " .. MODES[modeIndex] .. " >"
@@ -770,6 +946,9 @@ local function handOff()
 		camera.CFrame = MenuPuppet.chaseCamera(head.Position, fwd, MenuPuppet.headBack(head), 0)
 	end
 	Menu.active = false
+	if adminPanel then
+		adminPanel.button.Visible = true
+	end
 	camera.CameraType = Enum.CameraType.Custom
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	ContextActionService:UnbindAction("MenuSink")
@@ -842,7 +1021,12 @@ local function play()
 end
 
 mapP.onClick = function()
-	mapIndex = mapIndex % #MAPS + 1
+	local box = mapValue.Parent :: Frame
+	local side = if UserInputService:GetMouseLocation().X < box.AbsolutePosition.X + box.AbsoluteSize.X / 2 then 1 else 2
+	mapIndex = (mapIndex - 1 + (side == 1 and -1 or 1)) % #MAPS + 1
+	local a, home = mapArrows[side], UDim2.fromScale(ARROW_X[side], 0.8)
+	a.Position = home + UDim2.fromOffset(side == 1 and -12 or 12, 0)
+	tween(a, 0.18, { Position = home }, Enum.EasingStyle.Back)
 	refresh()
 	squash(mapValue)
 end
@@ -968,10 +1152,41 @@ end
 SHOP_PANELS[SHOP_BACK].onClick = backToMenu
 STATS_PANELS[6].onClick = backToMenu
 
+local function overStamp(screen: Vector2): boolean
+	if not stamp.Visible or current ~= MENU_FACE or turning then
+		return false
+	end
+	local at = screen - GuiService:GetGuiInset() - stamp.AbsolutePosition -- same offsets as panelAt
+	return at.X >= 0 and at.Y >= 0 and at.X <= stamp.AbsoluteSize.X and at.Y <= stamp.AbsoluteSize.Y
+end
+local stampHot = false
 local hit = new("TextButton", back, { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 })
+-- Press squish: the hovered title (or the stamp) squashes on the way down, springs back up.
+local function press(down: boolean)
+	if stampHot then
+		tween(stampScale, down and 0.08 or 0.18, { Scale = down and 0.94 or 1.08 }, Enum.EasingStyle.Back)
+	elseif hovered and hovered.wordScales then
+		for _, s in hovered.wordScales :: { UIScale } do
+			tween(s, down and 0.08 or 0.18, { Scale = down and 0.94 or 1.15 }, Enum.EasingStyle.Back)
+		end
+	end
+end
+hit.MouseButton1Down:Connect(function()
+	press(true)
+end)
+hit.MouseButton1Up:Connect(function()
+	press(false)
+end)
 hit.Activated:Connect(function()
 	if leaving then
 		skipped = true
+		return
+	end
+	if Menu.active and overStamp(UserInputService:GetMouseLocation()) then
+		pow("ADMIN!")
+		if adminPanel then
+			adminPanel.setOpen(true)
+		end
 		return
 	end
 	local p = panelAt(UserInputService:GetMouseLocation())
@@ -981,7 +1196,14 @@ hit.Activated:Connect(function()
 	end
 end)
 table.insert(tickers, function()
-	local p = if turning then nil else panelAt(UserInputService:GetMouseLocation())
+	local mouse = UserInputService:GetMouseLocation()
+	local onStamp = overStamp(mouse)
+	if onStamp ~= stampHot then
+		stampHot = onStamp
+		tween(stampScale, 0.18, { Scale = onStamp and 1.08 or 1 }, Enum.EasingStyle.Back)
+		tween(stamp, 0.18, { Rotation = onStamp and -8 or -6 }, Enum.EasingStyle.Back)
+	end
+	local p = if turning or onStamp then nil else panelAt(mouse)
 	if p and not p.onClick then
 		p = nil -- the scene is not a button
 	end
@@ -1028,7 +1250,8 @@ table.insert(tickers, function(t: number)
 		entry[2].Rotation = r
 	end
 	burst.Rotation = math.sin(t * 1.6) * 6
-	burstScale.Scale = 1 + math.abs(math.sin(t * 3)) * 0.08
+	playBoost += ((hovered == playP and 1.08 or 1) - playBoost) * 0.25
+	burstScale.Scale = (1 + math.abs(math.sin(t * 3)) * 0.08) * playBoost
 	playText.Rotation = -4 + math.sin(t * 3) * 3
 	playTextBack.Rotation = playText.Rotation
 end)

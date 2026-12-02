@@ -12,9 +12,16 @@
 --    the grab path (init.server grab "gravgun" / punt / release).
 --  * BalloonGun: a balloon on a string tied to the limb it hits; 1 brakes a fall, 2 hover, 3+ lift.
 --  * Balloon (item): the same balloon, tied by hand to the limb in reach that the crosshair is on.
+--  * NailGun: every nail stays in the body it hits; with a wall or the floor close behind the limb it goes on
+--    into that and the limb hangs nailed to it.
+--  * ShrinkRay / GrowRay: each hit rescales the dummy for good (sizeRay). Blue takes RAY_SHRINK of its size at
+--    its first hit off, down to RAY_MIN of it; red makes it RAY_GROW times its size now, RAY_GROWS times at most.
+--  * RiftGun: two rifts (server/Rifts): whatever goes into one comes out of the other.
 --  * LeafBlower: held, a cone of wind: dummies in it stagger back, BLOW_TOPPLE s of it knocks them down
 --    and blows them away (marked like a punt: a wall they hit hurts); loose parts blow away too. Aimed
 --    at the ground it lifts the one holding it (client useWeapon, weapon.thrust).
+--  * Magnet: held, a cone that knocks the dummies in it down and pulls them in to hang just in front (pull);
+--    right mouse (MagnetPush) blasts the held ones and those in a wide cone away (repel).
 --  * WebShot: sticks the dummy to the wall behind it (or the floor) for a while.
 --  * GroundSlam: the landing of the client's leap: a shockwave that throws the dummies round it.
 --  * LaserVisor: worn on the head while it is out; held, short green laser bolts from its slit.
@@ -33,9 +40,11 @@
 --    and steamed dry it is a KO
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Settings = require(ReplicatedStorage.SharedLive.Settings)
+local Rifts = require(script.Parent.Rifts)
 
 local Specials = {}
 
@@ -77,8 +86,11 @@ local spin = {} -- [Player] = { since, last }: the minigun's spin-up
 local nextPatch = {} -- [Player] = when the flamethrower may light the floor again
 local lastSound = {} -- [Player] = { [weapon id] = os.clock() } (HUSH)
 
+Specials.fires = {} -- burning patches on the floor (Specials.patch)
+
 function Specials.init(deps)
 	K = deps
+	Rifts.init(deps)
 	-- the Laser Visor goes on and off the head with the weapon out (wearVisor, below)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(char)
@@ -94,13 +106,20 @@ function Specials.init(deps)
 	end
 	task.spawn(Specials.flameTouch)
 	Players.PlayerRemoving:Connect(function(player)
-		for _, list in { charges[player], mines[player] } do
-			for _, p in list do
-				p:Destroy()
-			end
-		end
-		charges[player], mines[player], spin[player], nextPatch[player], lastSound[player] = nil, nil, nil, nil, nil
+		Specials.clearPlayer(player)
+		spin[player], nextPatch[player], lastSound[player] = nil, nil, nil
 	end)
+end
+
+-- `player`'s C4 and mines go (they left, or reset the map: server/MapReset).
+function Specials.clearPlayer(player: Player)
+	for _, list in { charges[player], mines[player] } do
+		for _, p in list do
+			p:Destroy()
+		end
+	end
+	charges[player], mines[player] = nil, nil
+	player:SetAttribute("C4Out", nil)
 end
 
 -- A clip of shared/Sfx by name, at `position`; nothing while that clip is not uploaded / approved yet.
@@ -317,10 +336,9 @@ local function flame(weapon, player: Player, char: Model, origin: Vector3, dir: 
 		nextPatch[player] = os.clock() + 0.8
 		task.spawn(function() -- the floor it licks burns for a few seconds (no holes: not a molotov)
 			K.fx:FireAllClients("Fire", nil, ray.Position, 4, 3)
-			for _ = 1, 6 do
+			Specials.patch(ray.Position, 5, 6, function()
 				K.smash(ray.Position, 5, 3, Vector3.zero, 0, "fire")
-				task.wait(0.5)
-			end
+			end)
 		end)
 	end
 end
@@ -620,6 +638,7 @@ local function placeC4(weapon, player: Player, char: Model, origin: Vector3, dir
 	p.Parent = workspace
 	p:SetNetworkOwner(nil)
 	p.AssemblyLinearVelocity = dir * weapon.speed + UP * 10
+	require(script.Parent.SlowMo).thrown(p)
 	table.insert(list, p)
 	player:SetAttribute("C4Out", #list) -- clients put the detonator in the left hand
 	p.Destroying:Once(function() -- fizzled out, timed out or set off
@@ -894,7 +913,7 @@ local function tieBalloon(d, limb: BasePart, at: Vector3)
 	balloon.Parent = balloonFolder
 	table.insert(L.balloons, { part = balloon, force = force, a0 = a0, born = os.clock() })
 	if not liftLoop then
-		liftLoop = game:GetService("RunService").Heartbeat:Connect(liftStep)
+		liftLoop = RunService.Heartbeat:Connect(liftStep)
 	end
 end
 
@@ -1002,6 +1021,204 @@ local function tieByHand(weapon, player: Player, char: Model, origin: Vector3, d
 	tieBalloon(d, limb, result.Position)
 end
 
+-- Nail gun: a nail that meets a body stays in it for good, on the limb it hit, wherever the body goes. One that
+-- has a wall or the floor within NAIL_REACH behind the limb goes on into that too: the limb is held there, the
+-- rest hangs from it. A living body is let go after NAIL_HOLD s (every new nail starts it again), a dead one
+-- stays up; being picked up, anything that tears it NAIL_TORN studs off, or the wall breaking frees the limb.
+local NAIL_LONG, NAIL_IN = 1.5, 0.7 -- studs, and how much of it is in the body
+local NAIL_REACH = 3
+local NAIL_HOLD = 10
+local NAIL_TORN = 3.5
+local NAIL_MAX = 180 -- nails there are at once, the oldest go
+local NAIL_PINS = 40 -- limbs nailed up at once, the oldest are let go
+local NAIL_LINES = { "OW! A nail?!", "I'm not a picture frame!", "Get it OUT!", "That's going to rust!", "I'm stuck!" }
+local nails: { { BasePart } } = {} -- shank, head
+local nailPins: { any } = {} -- { d, limb, wall, a0, a1, align, untilTime }
+local nailLoop = false
+
+local function nailPart(size: Vector3, color: Color3): Part
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color, p.Material = "Nail", size, color, Enum.Material.Metal
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = false, false, false, false, true
+	p.RootPriority = -127 -- the body's parts lead, never a nail
+	return p
+end
+
+local function pullNail(i: number)
+	for _, p in table.remove(nails, i) :: { BasePart } do
+		p:Destroy()
+	end
+end
+
+local function stickNail(limb: BasePart, at: Vector3, dir: Vector3)
+	local shank = nailPart(Vector3.new(0.13, 0.13, NAIL_LONG), Color3.fromRGB(150, 156, 166))
+	shank.CFrame = CFrame.lookAlong(at - dir * (NAIL_LONG / 2 - NAIL_IN), dir)
+	local head = nailPart(Vector3.new(0.12, 0.42, 0.42), Color3.fromRGB(196, 201, 210))
+	head.Shape = Enum.PartType.Cylinder
+	head.CFrame = shank.CFrame * CFrame.new(0, 0, NAIL_LONG / 2) * CFrame.Angles(0, math.pi / 2, 0)
+	for _, p in { shank, head } do -- both the limb's own (sever): they go wherever it does, cut off too
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = limb, p
+		weld.Parent = p
+		p.Parent = limb
+	end
+	table.insert(nails, { shank, head })
+	for i = #nails, 1, -1 do
+		if not nails[i][1]:IsDescendantOf(workspace) then
+			pullNail(i)
+		end
+	end
+	if #nails > NAIL_MAX then
+		pullNail(1)
+	end
+end
+
+local function unpin(i: number)
+	local pin = table.remove(nailPins, i)
+	pin.align:Destroy()
+	pin.a0:Destroy()
+	pin.a1:Destroy()
+end
+
+local function watchPins()
+	if nailLoop then
+		return
+	end
+	nailLoop = true
+	task.spawn(function()
+		while #nailPins > 0 do
+			task.wait(0.2)
+			local now = os.clock()
+			for i = #nailPins, 1, -1 do
+				local pin = nailPins[i]
+				local d = pin.d
+				if not (pin.limb:IsDescendantOf(workspace) and pin.wall:IsDescendantOf(workspace) and pin.wall.Anchored) or d.heldBy
+					or (d.state ~= "Dead" and now > pin.untilTime and pin.limb:IsDescendantOf(d.model))
+					or (pin.a0.WorldPosition - pin.a1.WorldPosition).Magnitude > NAIL_TORN then
+					unpin(i)
+				end
+			end
+		end
+		nailLoop = false
+	end)
+end
+
+local function pinLimb(d, limb: BasePart, at: Vector3, wall: BasePart, spot: Vector3)
+	takeOver(d)
+	if d.state ~= "Dead" then
+		K.knockDown(d, NAIL_HOLD, "Knocked down")
+	end
+	local hangs = false
+	for _, pin in nailPins do
+		if pin.d == d then
+			pin.untilTime = os.clock() + NAIL_HOLD -- nailed again: longer, by every nail in it
+			hangs = hangs or pin.limb == limb
+		end
+	end
+	if hangs then
+		return
+	end
+	local mass = 0
+	for _, part in bodyParts(d) do
+		mass += part:GetMass()
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Name, a1.Name = "Nailed", "Nailed"
+	a0.Parent, a1.Parent = limb, wall
+	a0.WorldPosition, a1.WorldPosition = at, spot
+	local align = Instance.new("AlignPosition")
+	align.Name = "Nailed"
+	align.Attachment0, align.Attachment1 = a0, a1
+	align.MaxForce, align.MaxVelocity, align.Responsiveness = mass * workspace.Gravity * 8, 40, 60
+	align.Parent = workspace.Terrain -- (in the body, sever would take the wall for its next limb)
+	table.insert(nailPins, { d = d, limb = limb, wall = wall, a0 = a0, a1 = a1, align = align, untilTime = os.clock() + NAIL_HOLD })
+	if #nailPins > NAIL_PINS then
+		unpin(1)
+	end
+	watchPins()
+end
+
+local function nailGun(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local d, result, target = shoot(char, origin, dir, weapon.range, weapon, player)
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, target, result ~= nil, d ~= nil)
+	if not (d and result) then
+		return -- (a nail in a wall is the client's: Fx)
+	end
+	local limb = limbOf(d, result.Instance)
+	if limb then
+		stickNail(limb, target, dir)
+		play("ARROW_HIT_BODY", target, 1.5, 0.7)
+	end
+	K.hit(d, result.Instance, dir, weapon.dmg, weapon.push, weapon.hurt, target, origin)
+	if not (limb and limb:IsDescendantOf(d.model)) or d.frozenUntil or d.webbedUntil or d.model:GetAttribute("TutorialFor") then
+		return
+	end
+	local params = exclude(char, workspace:FindFirstChild("Dummies") or d.model, workspace:FindFirstChild("Gibs") or d.model)
+	params.RespectCanCollide = true
+	local back = workspace:Raycast(target, dir * NAIL_REACH, params)
+	if back and back.Instance:IsA("BasePart") and back.Instance.Anchored then
+		pinLimb(d, limb, target, back.Instance, back.Position + back.Normal * 0.45)
+		play("ARROW_HIT_WALL", back.Position, 1.4, 0.8)
+		if d.state ~= "Dead" and math.random() < 0.35 then
+			K.say(d, NAIL_LINES[math.random(#NAIL_LINES)])
+		end
+	end
+end
+
+-- The shrink and grow rays (see the top). The size changes over RAY_STEPS frames about the floor under the
+-- body (ScaleTo itself scales about the model's pivot: a grown body would sink into the floor). It takes
+-- d.serumSize as its token too: a ray cancels a serum's resize (server/Serums) and its way back to 1.
+local RAY_SHRINK, RAY_MIN = 0.25, 0.25 -- shares of the size at the first ray hit
+local RAY_GROW, RAY_GROWS = 1.5, 4
+local RAY_STEPS = 8
+local SHRINK_RAY_LINES = { "Hey! Down here!", "Everything got huge!", "Don't step on me!", "My voice feels smaller!" }
+local GROW_RAY_LINES = { "I AM HUGE!", "Who's laughing now?!", "Tiny people everywhere!", "Mind the ceiling!" }
+
+local function sizeRay(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local d, result, target = shoot(char, origin, dir, weapon.range, weapon, player)
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, target, result ~= nil, d ~= nil)
+	local model = d and d.model
+	local root = model and (model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso")) :: BasePart?
+	if not (model and root and model.Parent) then
+		return
+	end
+	d.rayBase = d.rayBase or model:GetScale()
+	-- the size the last ray is taking it to (still on the way there), unless a serum resized it since
+	local now = if d.rayToken and d.serumSize == d.rayToken then d.rayScale else model:GetScale()
+	local to = now
+	if weapon.id == "ShrinkRay" then
+		to = math.max(now - d.rayBase * RAY_SHRINK, d.rayBase * RAY_MIN)
+	elseif (d.rayGrows or 0) < RAY_GROWS then
+		d.rayGrows = (d.rayGrows or 0) + 1
+		to = now * RAY_GROW
+	end
+	if math.abs(to - now) < 1e-4 then
+		return -- as small (or as often grown) as it goes
+	end
+	local token = os.clock()
+	d.serumSize, d.rayToken, d.rayScale = token, token, to
+	play("ROCKET_JUMP_POP", target, if to < now then 1.8 else 0.6, 0.8)
+	if d.state ~= "Dead" and math.random() < 0.5 then
+		K.say(d, if to < now then SHRINK_RAY_LINES[math.random(#SHRINK_RAY_LINES)] else GROW_RAY_LINES[math.random(#GROW_RAY_LINES)])
+	end
+	local floor = workspace:Raycast(root.Position, Vector3.new(0, -8 * now, 0), exclude(model))
+	local feet = if floor then floor.Position else root.Position
+	task.spawn(function()
+		local from = model:GetScale()
+		for i = 1, RAY_STEPS do
+			if not model.Parent or d.serumSize ~= token then
+				return
+			end
+			local before, pivot = model:GetScale(), model:GetPivot()
+			local after = from + (to - from) * i / RAY_STEPS
+			model:ScaleTo(after)
+			-- ScaleTo kept the pivot still; move the body so the floor point stays still instead
+			model:PivotTo(model:GetPivot() + (feet - pivot.Position) * (1 - after / before))
+			task.wait(0.04)
+		end
+	end)
+end
+
 -- The leaf blower (see the top). One call per cd while the trigger is held.
 local BLOW_CONE = math.cos(math.rad(25))
 local BLOW_TOPPLE = 0.35 -- s of steady wind that takes a dummy off its feet
@@ -1055,6 +1272,152 @@ local function blow(weapon, player: Player, char: Model, origin: Vector3, dir: V
 			end
 		end
 	end
+end
+
+-- Railgun: the server lets a shot through once the charge is up (Specials.spinning, weapon.single: the charge
+-- starts over after it). The beam goes through every dummy and monster in line and RAIL_WALLS walls, each
+-- with a hole blown in it.
+local RAIL_WALLS, RAIL_BODIES = 4, 8
+local function railgun(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	spin[player] = nil
+	local skip = { char }
+	local from, left, walls, bodies = origin, weapon.range, 0, 0
+	local landed = false
+	while left > 0 and bodies < RAIL_BODIES do
+		local result = workspace:Spherecast(from, 0.35, dir * left, exclude(table.unpack(skip)))
+		if not result then
+			break
+		end
+		landed = true
+		local gone = math.max((result.Position - from):Dot(dir), 0)
+		local d = K.dummyOf(result.Instance)
+		if d then
+			bodies += 1
+			table.insert(skip, d.model)
+			K.hit(d, result.Instance, dir, weapon.dmg, weapon.push, "bullet", result.Position, origin)
+		elseif K.Monsters.damage(result.Instance, weapon.dmg * 10, dir, player) then
+			bodies += 1
+			table.insert(skip, result.Instance:FindFirstAncestorOfClass("Model") or result.Instance)
+		else
+			table.insert(skip, result.Instance)
+			K.Map.blast(result.Position, weapon.chip, 60)
+			walls += 1
+			if walls > RAIL_WALLS then
+				left = gone -- stopped here
+				break
+			end
+		end
+		K.fx:FireAllClients("RailHit", char, result.Position)
+		from += dir * gone
+		left -= gone
+	end
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, from + dir * math.max(left, 0), landed, true)
+end
+
+-- Grenade launcher: the server flies the grenade (the client's throw arc is the same path) until it meets
+-- something, then it goes off there.
+local function lob(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	K.fx:FireAllClients("Shot", char, weapon.id, origin, origin + dir * 8, false, true)
+	task.spawn(function()
+		local p = Instance.new("Part")
+		p.Name = "LauncherGrenade"
+		p.Size = Vector3.new(0.45, 0.45, 0.9)
+		p.Color = Color3.fromRGB(70, 92, 52)
+		p.Material = Enum.Material.Metal
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		local smoke = Instance.new("Smoke")
+		smoke.Size, smoke.RiseVelocity, smoke.Opacity = 0.6, 0.5, 0.25
+		smoke.Color = Color3.fromRGB(210, 206, 200)
+		smoke.Parent = p
+		local params = exclude(char)
+		local position, velocity = origin + dir * 2.5, dir * weapon.speed + UP * 12
+		local wall = workspace:Raycast(origin, dir * 2.5, params) -- something right at the muzzle
+		p.CFrame = CFrame.lookAlong(position, velocity)
+		p.Parent = workspace
+		local t = 0
+		while not wall and t < 5 do
+			local dt = RunService.Heartbeat:Wait() * require(script.Parent.SlowMo).clock.all()
+			t += dt
+			local nextVelocity = velocity - UP * workspace.Gravity * dt
+			local step = (velocity + nextVelocity) / 2 * dt
+			wall = workspace:Raycast(position, step, params)
+			position += step
+			velocity = nextVelocity
+			p.CFrame = CFrame.lookAlong(position, velocity) * CFrame.Angles(0, 0, t * 12)
+		end
+		p:Destroy()
+		if wall then
+			position = wall.Position + wall.Normal * 0.3
+		end
+		require(script.Parent.Wanted).act(player, weapon.id) -- whatever this does is the shooter's
+		K.explode(position, K.Sfx.GRENADE_BOOM, weapon.blast)
+	end)
+end
+
+-- Fire extinguisher: one call per cd while the trigger is held. Dummies in the cone stop burning, are
+-- pushed back, and after FOAM_SLIP s of it slip and go down; fires on the floor there go out (Specials.patch).
+local FOAM_SLIP = 0.6
+local foamed = setmetatable({}, { __mode = "k" }) -- [dummy] = { since, last }
+local FOAM_LINES = { "My eyes!", "I can't see!", "It's everywhere!", "Cold! COLD!" }
+local function foam(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local now = os.clock()
+	local params = exclude(char)
+	K.fx:FireAllClients("Foam", char, origin, dir, weapon.range)
+	for model, d in K.dummies do
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		local to = torso and torso.Position - origin
+		if to and to.Magnitude < weapon.range and to.Unit:Dot(dir) > FLAME_CONE then
+			local seen = workspace:Raycast(origin, to, params)
+			if not seen or seen.Instance:IsDescendantOf(model) then
+				if d.burningUntil then
+					d.burningUntil = now -- its burn loop ends at the next tick
+					model:SetAttribute("Burning", nil)
+				end
+				local f = foamed[d]
+				if not f or now - f.last > 0.4 then
+					f = { since = now, last = now }
+					foamed[d] = f
+					if d.state == "Awake" then
+						K.say(d, FOAM_LINES[math.random(#FOAM_LINES)], "shout")
+					end
+				end
+				f.last = now
+				local flat = dir * Vector3.new(1, 0, 1)
+				if now - f.since < FOAM_SLIP then
+					torso.AssemblyLinearVelocity += flat * weapon.push * 0.12
+				else
+					takeOver(d)
+					if d.state ~= "Dead" then
+						K.knockDown(d, 1.8, "Knocked down")
+					end
+					setVelocity(d, flat * weapon.push * (1 - 0.5 * to.Magnitude / weapon.range), 2)
+					d.punt = { by = player, untilTime = now + 1 }
+				end
+			end
+		end
+	end
+	local wall = workspace:Raycast(origin, dir * weapon.range, params)
+	local tip = if wall then wall.Position else origin + dir * weapon.range
+	for _, fire in Specials.fires do
+		if not fire.out and (fire.position - tip).Magnitude < fire.radius + 3 then
+			fire.out = true
+			K.fx:FireAllClients("Douse", nil, fire.position)
+		end
+	end
+end
+
+-- A burning patch on the floor: `tick` runs every 0.5 s, `times` times, unless foam puts it out. Yields.
+function Specials.patch(position: Vector3, radius: number, times: number, tick: () -> ())
+	local fire = { position = position, radius = radius, out = false }
+	table.insert(Specials.fires, fire)
+	for _ = 1, times do
+		if fire.out then
+			break
+		end
+		tick()
+		task.wait(0.5)
+	end
+	table.remove(Specials.fires, table.find(Specials.fires, fire))
 end
 
 -- Cosmic Power (an ability, bare hands): held, a beam from the right palm to the dummy under the
@@ -1429,6 +1792,134 @@ local function shieldThrow(weapon, player: Player, char: Model, origin: Vector3,
 	char:SetAttribute("ShieldOut", nil)
 end
 
+-- The binoculars: the dummy the line passes closest to, its head or chest in plain sight, is marked for everyone
+-- (client/BinocularView mark). No cast along the line: across the map a dummy is a few pixels wide, and a bike
+-- or a post would swallow a fat one.
+local SPOT_OFF = 3 -- studs off the line
+local function spot(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local params = exclude(char)
+	local best, bestOff = nil, SPOT_OFF
+	for model in K.dummies do
+		for _, name in { "UpperTorso", "Head" } do
+			local part = model:FindFirstChild(name) :: BasePart?
+			local to = if part then part.Position - origin else Vector3.zero
+			local along = to:Dot(dir)
+			local off = (to - dir * along).Magnitude
+			if along > 0 and along < weapon.range and off < bestOff then
+				local seen = workspace:Raycast(origin, to, params)
+				if not seen or seen.Instance:IsDescendantOf(model) then
+					best, bestOff = model, off
+				end
+			end
+		end
+	end
+	if best then
+		K.fx:FireAllClients("Spot", char, best, weapon.spot)
+		play("UI_NOTIFICATION", origin)
+	end
+end
+
+-- Magnet: held, the dummies in a cone in front are knocked down and pulled in to a spot PULL_HOLD studs in
+-- front of the holder, where they hang while it is held; one caught keeps coming even out of the cone
+-- (pulled: the last tick that had it). The client draws the field (Fx Magnet) from the torsos it sends.
+local PULL_CONE = math.cos(math.rad(30))
+local PULL_HOLD = 6 -- studs in front of the holder's root where the bodies end up
+local PULL_KEEP = 0.35 -- s: a body caught this recently is still pulled wherever it is
+local PULL_MAX = 8 -- bodies at once
+local pulled: { [any]: { by: Player, last: number } } = setmetatable({}, { __mode = "k" }) :: any
+local PUSH_FREE = 1 -- s a body thrown off (repel) is let go of by the pull, even with the trigger still held
+local pushed: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- [d] = os.clock() of the throw
+local function pull(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local now = os.clock()
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	local spot = root.Position + (if flat.Magnitude > 0.05 then flat.Unit else root.CFrame.LookVector) * PULL_HOLD + UP * 1.5
+	local params = exclude(char)
+	local caught, torsos = 0, {}
+	for model, d in K.dummies do
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		local to = torso and torso.Position - origin
+		if not to or caught >= PULL_MAX then
+			continue
+		end
+		if now - (pushed[d] or -math.huge) < PUSH_FREE then
+			continue
+		end
+		local p = pulled[d]
+		local held = p and p.by == player and now - p.last < PULL_KEEP and to.Magnitude < weapon.range * 1.3
+		if not held then
+			if to.Magnitude > weapon.range or to.Magnitude < 0.1 or to.Unit:Dot(dir) < PULL_CONE then
+				continue
+			end
+			local seen = workspace:Raycast(origin, to, params)
+			if seen and not seen.Instance:IsDescendantOf(model) then
+				continue
+			end
+		end
+		pulled[d] = { by = player, last = now }
+		caught += 1
+		table.insert(torsos, torso)
+		takeOver(d)
+		if d.state ~= "Dead" then
+			K.knockDown(d, 1.5, "Knocked down")
+		end
+		local way = spot - (torso :: BasePart).Position
+		local speed = math.min(weapon.push, way.Magnitude * 5) -- full speed far off, easing into the spot
+		-- (+ a little lift: the velocity is set once a tick, gravity pulls it down in between)
+		setVelocity(d, (if way.Magnitude > 0.05 then way.Unit * speed else Vector3.zero) + UP * workspace.Gravity * 0.05)
+	end
+	K.fx:FireAllClients("Magnet", char, origin, dir, weapon.range, torsos)
+end
+
+-- Magnet, right mouse (MagnetPush): the poles flipped. Whatever it holds, and whatever is in a wide cone in
+-- front, is blasted away from the holder, lifted, and lands its first hits hard (a punt, like the gravity gun's).
+local PUSH_CONE = math.cos(math.rad(50))
+local function repel(weapon, player: Player, char: Model, origin: Vector3, dir: Vector3)
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local now = os.clock()
+	local params = exclude(char)
+	local torsos = {}
+	local ahead = Vector3.new(dir.X, 0, dir.Z)
+	ahead = if ahead.Magnitude > 0.05 then ahead.Unit else root.CFrame.LookVector
+	for model, d in K.dummies do
+		local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+		local to = torso and torso.Position - origin
+		if not to or to.Magnitude < 0.1 then
+			continue
+		end
+		local p = pulled[d]
+		if not (p and p.by == player and now - p.last < 1) then -- not ours just now: only in range, in the cone, in sight
+			if to.Magnitude > weapon.range or to.Unit:Dot(dir) < PUSH_CONE then
+				continue
+			end
+			local seen = workspace:Raycast(origin, to, params)
+			if seen and not seen.Instance:IsDescendantOf(model) then
+				continue
+			end
+		end
+		pulled[d], pushed[d] = nil, now
+		table.insert(torsos, torso)
+		takeOver(d)
+		if d.state ~= "Dead" then
+			K.knockDown(d, 2.5, "Knocked down")
+		end
+		local away = Vector3.new(to.X, 0, to.Z)
+		away = if away.Magnitude > 0.05 then away.Unit + ahead else ahead -- out from us, bent along the aim
+		away = if away.Magnitude > 0.05 then away.Unit else ahead
+		-- the closer, the harder (a held body sits ~6 studs out: full power)
+		local power = weapon.push * math.clamp(1.3 - to.Magnitude / weapon.range, 0.5, 1)
+		setVelocity(d, away * power + UP * 40, 4)
+		d.punt = { by = player, untilTime = now + GRAV_PUNT_TIME }
+	end
+	K.fx:FireAllClients("MagnetPush", char, origin, dir, torsos)
+end
+
 local HANDLERS = {
 	FlameOn = flameOn,
 	FlameBeam = flameBeam,
@@ -1438,6 +1929,12 @@ local HANDLERS = {
 	GroundSlam = groundSlam,
 	CosmicPower = cosmic,
 	LeafBlower = blow,
+	Magnet = pull,
+	MagnetPush = repel,
+	Railgun = railgun,
+	GrenadeLauncher = lob,
+	Extinguisher = foam,
+	Binoculars = spot,
 	Flamethrower = flame,
 	Frostgun = frost,
 	Boilgun = boil,
@@ -1447,6 +1944,11 @@ local HANDLERS = {
 	Grapple = grapple,
 	Gravgun = gravPunt,
 	BalloonGun = balloonGun,
+	NailGun = nailGun,
+	ShrinkRay = sizeRay,
+	GrowRay = sizeRay,
+	RiftGun = function(...) Rifts.fire(...) end,
+	RiftGunB = function(...) Rifts.fire(...) end,
 	Balloon = tieByHand,
 	C4 = placeC4,
 	Landmine = placeMine,
@@ -1466,7 +1968,10 @@ function Specials.spinning(weapon, player: Player): boolean
 		spin[player] = s
 		local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
 		if head then
-			play("MINIGUN_SPIN_UP", head.Position)
+			play("MINIGUN_SPIN_UP", head.Position, weapon.single and 1.7 or 1)
+			if weapon.single then
+				K.fx:FireAllClients("Charge", player.Character, weapon.spinUp)
+			end
 		end
 	end
 	s.last = now

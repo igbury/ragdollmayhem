@@ -14,11 +14,10 @@
 --
 -- Car space: ground under the middle of the car at y 0, front toward -Z (the model's LookVector).
 --
--- The tank (server/Tank.luau) is a kind here too: it fills in KINDS.Tank's build / preview / wreck
--- and uses the shared pieces below (PoliceCar.parts). A tank's pieces turn with its turret, so every
--- piece keeps its own origin ("Origin": the piece's ground point seen from its collider) and the part
--- it is mounted on (its "Mount" joint's Part0); car attributes Armor (blast reach factor), WreckAt and
--- CrashAt override the car defaults.
+-- The other vehicles (server/Tank, MonsterTruck, Chopper, Bike) are kinds here too: each fills in its KINDS entry
+-- (build, preview and so on) and uses the shared pieces below (PoliceCar.parts). Every piece keeps its own
+-- origin ("Origin": the piece's ground point seen from its collider) and the part it is mounted on (its
+-- "Mount" joint's Part0); the car attribute CrashAt overrides the cars' CRASH.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -29,6 +28,7 @@ local RunService = game:GetService("RunService")
 local CarVoxels = require(script.Parent.CarVoxels)
 local Map = require(script.Parent.Map)
 local Sfx = require(ReplicatedStorage.SharedLive.Sfx)
+local SlowTime = require(ReplicatedStorage.SharedLive.SlowTime)
 
 local PoliceCar = {}
 
@@ -47,9 +47,9 @@ local SPECS = {
 		track = 3.2, front = -5.0, rear = 5.2, siren = false, seatY = 0.8,
 		cabin = { size = Vector3.new(6.0, 1.4, 8.0), at = Vector3.new(0, 3.95, 1.0) },
 	},
-	Tank = { label = "Tank", wheel = "Tank_Wheel", fit = Vector3.new(11.5, 8, 21) }, -- built by server/Tank.luau
 	Bike = { label = "Bike", fit = Vector3.new(2.6, 4, 7.2) }, -- built by server/Bike.luau
 	Scooter = { label = "Scooter", fit = Vector3.new(2.4, 4.6, 4.8) }, -- server/Bike.luau too
+	Moto = { label = "Motorcycle", fit = Vector3.new(3, 4, 8) }, -- server/Bike.luau too (MonsterTruck, Chopper, Tank: modules of those names)
 }
 PoliceCar.KINDS = SPECS
 
@@ -64,7 +64,6 @@ local LOOSE_LIFE = 6 -- seconds the wreck's frame lies about, like the map's loo
 local CRASH = 30 -- studs/s lost within CRASH_WINDOW that count as a crash
 local CRASH_WINDOW = 0.12
 local WRECK_AT = 0.45 -- share of its cubes a car can lose before it falls apart (a structure: 0.9)
-local BROKEN_AT = 0.4 -- share of a piece's own cubes gone that marks it "Broken" (a tank's track stops pulling, its gun firing)
 
 local owned: { [Player]: { Model } } = {}
 
@@ -245,9 +244,6 @@ local function wreck(car: Model, from: Vector3, power: number)
 	end
 	local spec = SPECS[car.Name] or SPECS.PoliceCar
 	task.defer(function() -- once the driver is clear of it
-		if spec.wreck then
-			spec.wreck(car, from, power) -- the tank: what flies off whole leaves car.Panels first
-		end
 		local panels = car:FindFirstChild("Panels")
 		for _, panel in if panels then panels:GetChildren() else {} do
 			shatter(panel :: Model)
@@ -255,8 +251,8 @@ local function wreck(car: Model, from: Vector3, power: number)
 		local chassis = car.PrimaryPart :: BasePart
 		for _, w in car:GetChildren() do
 			if w:IsA("BasePart") and w.Name:match("^Wheel") then
-				-- a car's wheel is a plain cylinder with its meshes turned on it; a tank's road wheel ("WheelVis") is turned itself
-				local turn = if w.Name ~= "WheelVis" and chassis.CFrame:PointToObjectSpace(w.Position).X < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity
+				-- the wheel is a plain cylinder with its meshes turned on it
+				local turn = if chassis.CFrame:PointToObjectSpace(w.Position).X < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity
 				cubes(spec.wheel, w.CFrame * turn, chassis).Parent = car
 				w:Destroy()
 			end
@@ -292,37 +288,28 @@ local function blasted(position: Vector3, radius: number, power: number)
 		if not (panels and car.Parent == workspace and car:IsA("Model")) or car:GetAttribute("Wrecked") then
 			continue
 		end
-		local r = radius * ((car:GetAttribute("Armor") :: number?) or 1) -- armour: the blast bites less deep
 		for _, panel in panels:GetChildren() do
 			local c = (panel :: Model).PrimaryPart
-			if c and not panel:GetAttribute("Shattered") and reaches(c.CFrame, c.Size, position, r + 0.5) then
+			if c and not panel:GetAttribute("Shattered") and reaches(c.CFrame, c.Size, position, radius + 0.5) then
 				local here = frameOf(panel :: Model):PointToObjectSpace(position) -- the blast in the piece's own space
-				if near(panel.Name, here, r) then
+				if near(panel.Name, here, radius) then
 					shatter(panel :: Model)
 				end
 			end
 		end
 		cubeParams.FilterDescendantsInstances = { panels }
 		local knocked = 0
-		for _, cube in workspace:GetPartBoundsInRadius(position, r + 1, cubeParams) do
-			if cube.Name == "Cube" and cube:FindFirstChild("Mount") and (cube.Position - position).Magnitude <= r + 0.25 then
-				local panel = cube.Parent and cube.Parent.Parent :: Instance
+		for _, cube in workspace:GetPartBoundsInRadius(position, radius + 1, cubeParams) do
+			if cube.Name == "Cube" and cube:FindFirstChild("Mount") and (cube.Position - position).Magnitude <= radius + 0.25 then
 				knockCube(cube, position, power)
 				knocked += 1
-				if panel then
-					local gone = ((panel:GetAttribute("Lost") :: number?) or 0) + 1
-					panel:SetAttribute("Lost", gone)
-					if gone >= ((panel:GetAttribute("Cells") :: number?) or math.huge) * BROKEN_AT then
-						panel:SetAttribute("Broken", true)
-					end
-				end
 			end
 		end
 		if knocked > 0 then
 			Sfx.play(Sfx.METAL, position)
 			local lost = ((car:GetAttribute("Lost") :: number?) or 0) + knocked
 			car:SetAttribute("Lost", lost)
-			if lost >= ((car:GetAttribute("Cubes") :: number?) or math.huge) * ((car:GetAttribute("WreckAt") :: number?) or WRECK_AT) then
+			if lost >= ((car:GetAttribute("Cubes") :: number?) or math.huge) * WRECK_AT then
 				wreck(car, position, power)
 			end
 		end
@@ -334,7 +321,7 @@ table.insert(Map.blasted, blasted)
 -- hard as it hit: the wall and the car's own panels there break alike.
 local samples: { [Model]: { t: number, v: Vector3, cool: number } } = {}
 RunService.Heartbeat:Connect(function()
-	local now = os.clock()
+	local now = SlowTime.now()
 	for car, s in samples do
 		local chassis = car.PrimaryPart
 		if not chassis or not car.Parent or car:GetAttribute("Wrecked") then
@@ -344,7 +331,7 @@ RunService.Heartbeat:Connect(function()
 		if now - s.t < CRASH_WINDOW then
 			continue
 		end
-		local v = chassis.AssemblyLinearVelocity
+		local v = chassis.AssemblyLinearVelocity / SlowTime.all()
 		local lost = s.v.Magnitude - v.Magnitude
 		if lost > ((car:GetAttribute("CrashAt") :: number?) or CRASH) and now > s.cool and s.v.Magnitude > 1 then
 			s.cool = now + 0.6
@@ -401,7 +388,6 @@ local function addPanels(model: Model, pieces: { string }, origin: CFrame, mount
 		panel:SetAttribute("Origin", collider.CFrame:ToObjectSpace(origin))
 		panel.Parent = folder
 		weld(mountOf(piece), collider, "Mount")
-		panel:SetAttribute("Cells", #CarVoxels[piece].cells // 4)
 		total += #CarVoxels[piece].cells // 4
 	end
 	return total
@@ -545,10 +531,13 @@ function PoliceCar.spawn(cf: CFrame, owner: Player?, kind: string?): Model
 	model:SetAttribute("Driver", "")
 	local chassis, seat, door, exit = (spec.build or carBody)(model, spec, cf)
 	seatUp(model, chassis, seat, cf, spec.label, door, exit, spec.eject)
+	local prompt = (chassis:FindFirstChild("Door") :: Instance):FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+	prompt.ActionText = spec.action or prompt.ActionText -- "Fly", not "Drive"
+	prompt.MaxActivationDistance = spec.reach or prompt.MaxActivationDistance -- a long one is got into from anywhere round it
 
 	CollectionService:AddTag(model, "Car")
 	model.Parent = workspace
-	samples[model] = { t = os.clock(), v = Vector3.zero, cool = 0 }
+	samples[model] = { t = SlowTime.now(), v = Vector3.zero, cool = 0 }
 	if owner then
 		local list = owned[owner] or {}
 		owned[owner] = list
@@ -581,8 +570,67 @@ function PoliceCar.fit(at: Vector3, look: Vector3, kind: string?): CFrame?
 	return nil
 end
 
--- the shared pieces server/Tank.luau builds with
-PoliceCar.parts = { box = box, weld = weld, dress = dress, addPanels = addPanels, groups = groups, LOOSE_LIFE = LOOSE_LIFE }
+-- A kind with `pad` comes out on the arena only at that place of Map.pads (the helicopter on the helipad, the tank
+-- in the hangar), wherever `player` is: on its first free spot. With none free, a car left standing there empty makes
+-- way, if it is the player's own or nobody else is near it. Where, or nil, and what to tell the player.
+local WHERE = { helipad = "on the helipad", hangar = "in the military hangar", jet = "over the road by the military base" }
+function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string)
+	local spec = SPECS[kind]
+	local where, spots = WHERE[spec.pad], Map.pads[spec.pad]
+	if not spots or player:GetAttribute("Map") ~= "ARENA" then
+		return nil, `There is no {spec.pad} on this map. Go to the ARENA.`
+	end
+	local params = OverlapParams.new()
+	params.RespectCanCollide = true
+	local function inWay(at: CFrame): ({ [Model]: boolean }, string?)
+		local cars: { [Model]: boolean } = {}
+		for _, part in workspace:GetPartBoundsInBox(at * CFrame.new(0, 0.4 + spec.fit.Y / 2, 0), spec.fit, params) do
+			local car = part:FindFirstAncestorOfClass("Model")
+			while car and not CollectionService:HasTag(car, "Car") do
+				car = car:FindFirstAncestorOfClass("Model")
+			end
+			if not car then
+				return cars, `Something is in the way. Make room {where}.`
+			end
+			cars[car] = true
+		end
+		for car in cars do
+			for _, seat in car:GetDescendants() do
+				if (seat:IsA("Seat") or seat:IsA("VehicleSeat")) and seat.Occupant then
+					return cars, `Someone is sitting in a vehicle {where}.`
+				end
+			end
+			if not table.find(owned[player] or {}, car) then
+				for _, other in Players:GetPlayers() do
+					if other ~= player and other:DistanceFromCharacter(car:GetPivot().Position) < 60 and other.Character then
+						return cars, `Another player's vehicle is {where}.`
+					end
+				end
+			end
+		end
+		return cars, nil
+	end
+	local best: CFrame?, why: string? = nil, nil
+	for _, at in spots do
+		local cars, no = inWay(at)
+		if not no and not next(cars) then
+			best = at
+			break
+		end
+		best = best or (if no then nil else at)
+		why = why or no
+	end
+	if not best then
+		return nil, why :: string
+	end
+	for car in inWay(best) do
+		car:Destroy()
+	end
+	return best, `{spec.label} is waiting {where}.`
+end
+
+-- the shared pieces the other vehicles build with
+PoliceCar.parts = { box = box, weld = weld, dress = dress, addPanels = addPanels, driverGroup = driverGroup, groups = groups, LOOSE_LIFE = LOOSE_LIFE }
 PoliceCar.fling = nil :: ((Player, Vector3) -> ())? -- set by init.server: throws a player (they own their physics)
 
 -- Toolbox WORLD's clear: every car goes.
@@ -594,11 +642,13 @@ function PoliceCar.clear()
 	end
 end
 
-Players.PlayerRemoving:Connect(function(player)
+-- Everything `player` spawned to ride goes (they left, or reset the map: server/MapReset).
+function PoliceCar.clearOwned(player: Player)
 	for _, car in table.clone(owned[player] or {}) do
 		car:Destroy()
 	end
 	owned[player] = nil
-end)
+end
+Players.PlayerRemoving:Connect(PoliceCar.clearOwned)
 
 return PoliceCar

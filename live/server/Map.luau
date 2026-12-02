@@ -2,12 +2,16 @@
 -- cubes (pillars, trees, walls, towers, arches, crates, rocks); a hit knocks out only the bricks it reaches.
 -- Broken floor cubes are hidden (not destroyed) and come back after REGEN seconds. Everything above the
 -- bedrock breaks: the grass rim round the arena is floor tiles too, and the landmarks on it are structures.
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local PhysicsService = game:GetService("PhysicsService")
 local TweenService = game:GetService("TweenService")
 local Sfx = require(game:GetService("ReplicatedStorage").SharedLive.Sfx)
 
 local Map = {}
+Map.ring = nil :: Model? -- the boxing ring (server/BoxingRing)
+Map.meteor = nil :: Model? -- the crashed meteor that spits aliens (server/MeteorAliens)
+Map.pads = {} :: { [string]: { CFrame } } -- where vehicles come out on the arena (server/PoliceCar.padSpot)
 
 local CUBE = 4 -- layout unit and floor depth
 -- Both are only what a hit splits a block into (shatter): the map itself is whole CUBE blocks. ponytail: built
@@ -112,7 +116,16 @@ Map.holds = 0
 
 -- fn() `seconds` from now, but not while a disaster holds the map: then once it is over, each at a
 -- random moment in the next few seconds, so the whole map does not snap back in one frame.
+-- Every fn still owed sits in `owed` until it runs: Map.reset runs them all at once.
+local owed: { [() -> ()]: boolean } = {}
 local function later(seconds: number, fn: () -> ())
+	local function once()
+		if owed[once] then
+			owed[once] = nil
+			fn()
+		end
+	end
+	owed[once] = true
 	task.delay(seconds, function()
 		if Map.holds > 0 then
 			repeat
@@ -120,11 +133,12 @@ local function later(seconds: number, fn: () -> ())
 			until Map.holds == 0
 			task.wait(math.random() * 6)
 		end
-		fn()
+		once()
 	end)
 end
 
 local loose = {} -- live loose cubes, oldest first
+Map.loose = loose -- (server/SlowMo)
 local function track(p: BasePart)
 	table.insert(loose, p)
 	p.Destroying:Once(function()
@@ -411,8 +425,7 @@ local function link(bricks: { BasePart }, origin: CFrame)
 	for i, b in bricks do
 		at[i] = origin:PointToObjectSpace(b.Position)
 		neighbours[b] = {}
-		-- "Fixed": held up whatever it touches (a ledge bolted to the drop tower's column)
-		grounded[b] = at[i].Y - b.Size.Y / 2 < 0.1 or b:GetAttribute("Fixed") or nil
+		grounded[b] = at[i].Y - b.Size.Y / 2 < 0.1 or nil
 		cellSize = math.max(cellSize, b.Size.X, b.Size.Y, b.Size.Z)
 	end
 	local cells, cellOf = {}, {}
@@ -599,7 +612,7 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 			local around = neighbours[whole] or {}
 			for _, p in stay do
 				neighbours[p] = {}
-				grounded[p] = origin:PointToObjectSpace(p.Position).Y - p.Size.Y / 2 < 0.1 or p:GetAttribute("Fixed") or nil
+				grounded[p] = origin:PointToObjectSpace(p.Position).Y - p.Size.Y / 2 < 0.1 or nil
 			end
 			for i, p in stay do
 				for j = i + 1, #stay do
@@ -661,6 +674,25 @@ local function arenaSkin(kind: string, piece: string, fallback: string, paint: C
 end
 Map.arenaSkin = arenaSkin
 
+-- The room a whole structure takes ("Room", "RoomSize"), and waiting until no vehicle stands in it: one coming back
+-- round a parked tank threw it on the roof.
+local function roomOf(model: Model, origin: CFrame, pieces: { BasePart })
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, p in pieces do
+		local at = origin:PointToObjectSpace(p.Position)
+		lo, hi = lo:Min(at - p.Size / 2), hi:Max(at + p.Size / 2)
+	end
+	model:SetAttribute("Room", origin * CFrame.new((lo + hi) / 2))
+	model:SetAttribute("RoomSize", (hi - lo - Vector3.one):Max(Vector3.one)) -- what only touches it does not count
+end
+local cars = OverlapParams.new()
+cars.FilterType = Enum.RaycastFilterType.Include
+local function vehicleIn(model: Model): boolean
+	cars.FilterDescendantsInstances = CollectionService:GetTagged("Car")
+	local at = model:GetAttribute("Room") :: CFrame?
+	return at ~= nil and #workspace:GetPartBoundsInBox(at, model:GetAttribute("RoomSize") :: Vector3, cars) > 0
+end
+
 local function buildSkin(kind: string, origin: CFrame, skin, kit: Instance, Voxels)
 	local model = Instance.new("Model")
 	model.Name = kind
@@ -689,6 +721,13 @@ local function buildSkin(kind: string, origin: CFrame, skin, kit: Instance, Voxe
 	model:SetAttribute("Origin", origin)
 	model:SetAttribute("Total", total)
 	model:SetAttribute("Skinned", true)
+	local boxes = {}
+	for _, p in model:GetChildren() do
+		if p.Name == "SkinBox" then
+			table.insert(boxes, p)
+		end
+	end
+	roomOf(model, origin, boxes)
 	model.Parent = folder
 end
 
@@ -749,7 +788,7 @@ local function buildStructure(kind: string, origin: CFrame, layered: boolean?, k
 	local model = Instance.new("Model")
 	model.Name = kind
 	local bricks = {}
-	layered = layered and not INSTANT[kind]
+	layered = layered and not INSTANT[kind] and not Map.resetting -- (Map.reset: all of it back at once)
 	-- add(x, y, z, color, material, size?): a cube of `size` (default CUBE) on the cube grid.
 	-- add(cframe, size, color, material): a box of any Vector3 size, placed in origin space. Returns the part.
 	-- The second argument, a Random seeded by where the structure stands: the same spot always builds the
@@ -781,6 +820,7 @@ local function buildStructure(kind: string, origin: CFrame, layered: boolean?, k
 	model:SetAttribute("Origin", origin)
 	model:SetAttribute("Total", bulk(bricks))
 	link(bricks, origin)
+	roomOf(model, origin, bricks)
 	model.Parent = folder
 	if not layered then
 		for _, cube in bricks do
@@ -888,6 +928,9 @@ local function damaged(model: Model)
 		end
 	end
 	later(REGEN, function()
+		while vehicleIn(model) do
+			task.wait(1)
+		end
 		discard(model)
 		if model:GetAttribute("Origin") then
 			buildStructure(model.Name, model:GetAttribute("Origin"), true)
@@ -955,13 +998,33 @@ local function repair(model: Model)
 	discard(model) -- same frame as the new one appears: the bricks that stayed never blink
 end
 
+-- The whole map as the server built it, now (server/MapReset, R held): every tile and fallen structure owed
+-- comes back, every damaged one is mended, the loose bricks go. Whole at once, no sliding in.
+Map.resetting = false
+function Map.reset()
+	Map.resetting = true
+	for once in table.clone(owed) do
+		task.spawn(once) -- (a fallen structure waits there while a car is still in its room)
+	end
+	for _, model in folder:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute("Origin") and not model:GetAttribute("Rebuilding")
+			and bulk(model:GetChildren()) < (model:GetAttribute("Total") or 0) - 1 then
+			repair(model)
+		end
+	end
+	Map.resetting = false
+	for _, p in table.clone(loose) do
+		p:Destroy()
+	end
+end
+
 -- Each hit restarts the structure's clock; IDLE_REPAIR after the last one it mends itself.
 local lastHit = setmetatable({}, { __mode = "k" }) -- [model] = os.clock() of its latest hit
 local function idleCheck(model: Model, stamp: number)
 	if lastHit[model] ~= stamp or model.Parent ~= folder or not model:GetAttribute("Origin") then
 		return -- hit again since, or fell down whole (it rebuilds on its own)
 	end
-	if model:GetAttribute("Rebuilding") or Map.holds > 0 then -- a disaster on: mend after it
+	if model:GetAttribute("Rebuilding") or Map.holds > 0 or vehicleIn(model) then -- a disaster on: mend after it
 		task.delay(1, idleCheck, model, stamp)
 		return
 	end
@@ -1048,8 +1111,8 @@ end
 Map.dropUnbuilt = dropUnbuilt
 
 -- Carve a crater. `inner` leaves an untouched island in the middle (ring crater). `standing`: only
--- break structures (walls, pillars), not the floor tiles in reach.
-function Map.blast(position: Vector3, radius: number, power: number, inner: number?, standing: boolean?)
+-- break structures (walls, pillars), not the floor tiles in reach. Returns how many pieces it broke.
+function Map.blast(position: Vector3, radius: number, power: number, inner: number?, standing: boolean?): number
 	local function inside(tile: BasePart): boolean
 		local d, h = ((tile.Position - position) * Vector3.new(1, 0, 1)).Magnitude, tile.Size.X * 0.71
 		return d + h <= radius and d - h >= (inner or 0)
@@ -1089,6 +1152,7 @@ function Map.blast(position: Vector3, radius: number, power: number, inner: numb
 	for _, f in Map.blasted do
 		f(position, radius, power)
 	end
+	return #broken
 end
 
 -- Rip a rectangular slab out of the floor and throw it up as cubes.
@@ -1151,10 +1215,11 @@ end
 
 -- Mayhem Park ---------------------------------------------------------------------------------
 -- The destructible arena (2*HALF square, x east, -z north) is split into themed zones round a
--- stone plaza: a statue to the north, a little town (NE), a park (NW), a ragdoll bowling lane
+-- stone plaza: a statue to the north, a little town (NE), a park (NW), a boxing ring
 -- (SW) and a building site (SE), joined by cobbled paths. Outside it, on the grass rim, the
--- landmarks: a launch ramp with a target to land on (N), a parkour canyon (E), a drop tower (W),
--- a trampoline field (S) and rooftops (NW). All of it breaks; only the bedrock under it does not. Plan: the "Ragdoll Mayhem — nowa mapa" design.
+-- landmarks: a launch ramp with the pools to land in (N), a parkour canyon (E), a military base (W,
+-- past the forest, on the WEST extension),
+-- a helipad (S) and rooftops (NW). All of it breaks; only the bedrock under it does not. Plan: the "Ragdoll Mayhem — nowa mapa" design.
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 
@@ -1164,7 +1229,6 @@ local PATH = Color3.fromRGB(160, 150, 136)
 local ASPHALT = Color3.fromRGB(78, 77, 86)
 local PAVEMENT = Color3.fromRGB(132, 130, 138)
 local PARK = { Color3.fromRGB(46, 140, 72), Color3.fromRGB(40, 126, 64) }
-local LANE = Color3.fromRGB(206, 160, 100)
 local SAND = Color3.fromRGB(200, 164, 110)
 local MARBLE = Color3.fromRGB(226, 222, 214)
 local WATER = Color3.fromRGB(70, 150, 220)
@@ -1392,8 +1456,8 @@ local function floorLook(x: number, z: number, ix: number, iz: number): (Color3,
 	if x > 0 and z < 0 then -- town: a street between two rows of houses, pavement round them
 		return math.abs(x - 52) < 4 and ASPHALT or PAVEMENT, math.abs(x - 52) < 4 and Enum.Material.Asphalt or Enum.Material.Pavement
 	end
-	if x < 0 and z > 0 and math.abs(z - 52) < 5 and x < -24 then -- the bowling lane
-		return LANE, Enum.Material.WoodPlanks
+	if math.abs(x + 50) < 15 and math.abs(z - 51) < 15 then -- round the boxing ring
+		return PAVEMENT, Enum.Material.Pavement
 	end
 	if x > 0 and z > 0 then -- building site
 		return SAND, Enum.Material.Sand
@@ -1415,6 +1479,7 @@ Map.CRATER = VOLCANO + Vector3.new(2, 26, -2) -- the top of its lava crater (the
 local WATER = { { 144, 240, -64, 64 }, { -64, -32, 208, 240 } } -- the lake (E) and the park's pond (S)
 -- the lake's island (Talos's lair) and the causeway out to it from the west shore
 local DRY = { { 160, 240, -32, 32 }, { 144, 160, -16, 16 } }
+local WEST = { -432, -256, -144, 144 } -- past the rim's west edge: the military base (server/MilitaryBase)
 local function within(x: number, z: number, r): boolean
 	return x > r[1] and x < r[2] and z > r[3] and z < r[4]
 end
@@ -1437,6 +1502,12 @@ local function rimLook(x: number, z: number): (Color3, Enum.Material, boolean?)
 		return BASALT, Enum.Material.Basalt
 	elseif volcano < 64 then
 		return ASH, Enum.Material.Ground
+	end
+	if x < -80 and x > -304 and math.abs(z) < 16 then -- the road from the arena through the forest to the hangar
+		return Color3.fromRGB(104, 92, 72), Enum.Material.Asphalt -- warm: greys go navy in this light
+	end
+	if within(x, z, { -416, -256, -128, 128 }) then -- the base's yard
+		return Color3.fromRGB(176, 154, 116), Enum.Material.Pavement
 	end
 	if within(x, z, DRY[2]) then -- the causeway to the island
 		return PATH, Enum.Material.Cobblestone
@@ -1461,7 +1532,7 @@ local function rimLook(x: number, z: number): (Color3, Enum.Material, boolean?)
 	return GRASS[2], Enum.Material.Grass
 end
 
--- What is not part of the map itself: the signs' anchors and the bowling pins.
+-- What is not part of the map itself: the signs' anchors.
 local landmarks = Instance.new("Folder")
 landmarks.Name = "Landmarks"
 local function solid(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
@@ -1499,6 +1570,7 @@ local function sign(text: string, position: Vector3, color: Color3)
 	label.Parent = gui
 	gui.Parent = anchor
 end
+Map.sign = sign -- server/Pools names its own
 
 -- A landmark: a structure (it breaks brick by brick, what nothing holds up falls, it mends itself) made of
 -- boxes of any size, `boxes(add)` calling add(cframe, size, color, material) in `origin` space (world
@@ -1533,144 +1605,129 @@ local function building(name: string, x0: number, x1: number, z0: number, z1: nu
 	end)
 end
 
--- A pad that throws whatever lands on it straight up. Dummies (server-owned) are thrown here;
--- a player's client owns its character, so it reads the "Bounce" attribute (the pad's pieces keep it)
--- and jumps itself. Square, so it breaks into bricks like everything else.
-local function trampoline(name: string, position: Vector3, width: number, bounce: number)
-	landmark(name, function(add)
-		add(CFrame.new(position + Vector3.yAxis * 0.6), Vector3.new(width + 1.2, 1.2, width + 1.2), Color3.fromRGB(57, 208, 230), Enum.Material.Neon)
-		local pad = add(CFrame.new(position + Vector3.yAxis * 0.7), Vector3.new(width, 1.4, width), Color3.fromRGB(43, 42, 51), Enum.Material.Rubber)
-		pad.Name = "Trampoline"
-		pad:SetAttribute("Bounce", bounce)
-		local recent = setmetatable({}, { __mode = "k" })
-		pad.Touched:Connect(function(other)
-			local model = other:FindFirstAncestorOfClass("Model")
-			if not model or Players:GetPlayerFromCharacter(model) or recent[model] and os.clock() - recent[model] < 0.4 then
-				return
-			end
-			if model:FindFirstChildOfClass("Humanoid") then
-				recent[model] = os.clock()
-				for _, part in model:GetDescendants() do
-					if part:IsA("BasePart") and not part.Anchored then
-						local v = part.AssemblyLinearVelocity
-						part.AssemblyLinearVelocity = Vector3.new(v.X * 0.6, bounce, v.Z * 0.6)
-					end
-				end
-			elseif not other.Anchored then -- a cut-off limb, a crate brick
-				local v = other.AssemblyLinearVelocity
-				other.AssemblyLinearVelocity = Vector3.new(v.X, bounce * 0.8, v.Z)
-			end
-		end)
-	end)
+-- The helipad (assets/helipad, put in the place by its install.luau): meshes over invisible solid parts. It does
+-- not break: its parts are a folder deeper than a structure's bricks, where blasts find nothing to knock out.
+local function helipad(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("Helipad") :: Model?
+	if not kit then
+		warn("no ServerStorage.Helipad: run assets/helipad/install.luau in Edit and save the place")
+		return
+	end
+	local pad = kit:Clone()
+	pad:PivotTo(at)
+	pad.Parent = folder
+	Map.pads.helipad = { at * CFrame.new(0, 1.6 / 0.28, 0) } -- the middle of its deck (helipad.py PLATE, in studs)
 end
 
--- Ragdoll bowling: ten real pins at the far end of the lane. A board counts them down; they
--- stand again a few seconds after the last one falls.
-local PIN_RESET = 6
-local function bowling(laneZ: number, headX: number)
-	local pins = {}
-	local stand = CFrame.Angles(0, 0, math.pi / 2)
-	for row = 0, 3 do
-		for i = 0, row do
-			local home = CFrame.new(headX - row * 2.2, 2.3, laneZ + (i - row / 2) * 2.4) * stand
-			local pin = Instance.new("Part")
-			pin.Name = "Pin"
-			pin.Shape = Enum.PartType.Cylinder
-			pin.Size = Vector3.new(4.4, 1.5, 1.5)
-			pin.Color = Color3.fromRGB(245, 242, 236)
-			pin.Material = Enum.Material.SmoothPlastic
-			pin.CustomPhysicalProperties = PhysicalProperties.new(0.4, 0.4, 0.3)
-			pin.CFrame = home
-			local stripe = Instance.new("Part")
-			stripe.Shape = Enum.PartType.Cylinder
-			stripe.Size = Vector3.new(0.5, 1.55, 1.55)
-			stripe.Color = Color3.fromRGB(214, 48, 49)
-			stripe.Material = Enum.Material.SmoothPlastic
-			stripe.Massless, stripe.CanCollide, stripe.CanQuery = true, false, false
-			stripe.CFrame = home * CFrame.new(1.2, 0, 0)
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = pin, stripe
-			weld.Parent = stripe
-			stripe.Parent = pin
-			pin.Parent = landmarks
-			table.insert(pins, { part = pin, home = home })
+-- The military hangar (assets/hangar, put in the place by its install.luau): like the helipad, it does not break.
+-- 86 wide, 93 deep, its gate 75 x 23 toward -Z of `at`. Off the ground by a hair: its floor would flicker in the grass.
+local function hangar(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("MilitaryHangar") :: Model?
+	if not kit then
+		warn("no ServerStorage.MilitaryHangar: run assets/hangar/install.luau in Edit and save the place")
+		return
+	end
+	local house = kit:Clone()
+	house:PivotTo(at + Vector3.yAxis * 0.1)
+	house.Parent = folder
+	local bays = {} -- six, nose toward the gate, the middle of the back row first: a body on the floor takes up only one
+	for _, z in { 12, -22 } do
+		for _, x in { 0, 22, -22 } do
+			table.insert(bays, house:GetPivot() * CFrame.new(x, 0, z))
 		end
 	end
-	-- side rails and a back stop, so a thrown body stays on the lane, and the board standing on the stop.
-	-- All of it breaks (a landmark): the board is looked up whenever it is written, it may be a new one.
-	local text, color = "RAGDOLL BOWLING\nthrow a dummy!", Color3.fromRGB(255, 214, 90)
-	landmark("Bowling", function(add)
-		for _, side in { -1, 1 } do
-			add(CFrame.new(headX + 22, 0.6, laneZ + side * 5.5), Vector3.new(54, 1.2, 1), Color3.fromRGB(60, 58, 68), Enum.Material.Metal)
-		end
-		add(CFrame.new(headX - 9, 2.5, laneZ), Vector3.new(1, 5, 12), Color3.fromRGB(40, 38, 46), Enum.Material.Metal)
-		local board = add(CFrame.new(headX - 9, 8, laneZ), Vector3.new(0.4, 6, 14), Color3.fromRGB(28, 26, 34), Enum.Material.SmoothPlastic)
-		board.Name = "Scoreboard"
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Right -- +X: toward whoever throws
-		gui.PixelsPerStud = 40
-		gui.LightInfluence = 0
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.TextColor3 = color
-		label.Text = text
-		label.Parent = gui
-		gui.Parent = board
-	end)
-	local function show(t: string, c: Color3)
-		text, color = t, c
-		local lane = folder:FindFirstChild("Bowling")
-		local board = lane and lane:FindFirstChild("Scoreboard")
-		local gui = board and board:FindFirstChildOfClass("SurfaceGui")
-		local label = gui and gui:FindFirstChildOfClass("TextLabel")
-		if label then
-			label.Text, label.TextColor3 = t, c
-		end
-	end
+	Map.pads.hangar = bays
+end
 
-	local function down(pin): boolean
-		return pin.part.CFrame.RightVector.Y < 0.75 or (pin.part.Position - pin.home.Position).Magnitude > 2.5
+-- The meteor (assets/meteor, put in the place by its install.luau): like the helipad, it does not break. Its pivot is
+-- the rock's centre of mass, so METEOR_Y says how deep it sits in the ground at METEOR_SCALE (21 studs long at 1).
+-- Round it, light damage: the rim tiles burnt where it hit and along a short furrow behind it (where it came from),
+-- earth thrown up round it (most in front, where it ploughed), a few chips of it and embers, a glow on the ground.
+local METEOR_SCALE, METEOR_Y = 2.2, 10
+local BURNT, SCORCHED = Color3.fromRGB(52, 40, 34), Color3.fromRGB(96, 76, 52)
+local EARTH = { Color3.fromRGB(104, 76, 50), Color3.fromRGB(78, 58, 42) }
+local function meteor(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("Meteor") :: Model?
+	if not kit then
+		warn("no ServerStorage.Meteor: run assets/meteor/install.luau in Edit and save the place")
+		return
 	end
-	local function reset()
-		for _, pin in pins do
-			pin.part.Anchored = true
-			pin.part.CFrame = pin.home
-			pin.part.AssemblyLinearVelocity = Vector3.zero
-			pin.part.AssemblyAngularVelocity = Vector3.zero
-			pin.part.Anchored = false
-			if pin.part:IsDescendantOf(workspace) then pin.part:SetNetworkOwner(nil) end
+	local rock = kit:Clone()
+	rock:ScaleTo(METEOR_SCALE)
+	rock:PivotTo(at)
+	local ground = Vector3.new(at.X, 0, at.Z)
+	local ahead = (at.LookVector * Vector3.new(1, 0, 1)).Unit -- its glowing front
+	local across = ahead:Cross(Vector3.yAxis)
+	for _, tile in rim:GetChildren() do
+		local d = Vector3.new(tile.Position.X, 0, tile.Position.Z) - ground
+		local back, side = -d:Dot(ahead), math.abs(d:Dot(across))
+		if d.Magnitude < 22 or (back > 0 and back < 40 and side < 9) then
+			tile.Color, tile.Material = BURNT, Enum.Material.Ground
+		elseif d.Magnitude < 34 or (back > 0 and back < 56 and side < 14) then
+			tile.Color, tile.Material = SCORCHED, Enum.Material.Ground
 		end
-		show("RAGDOLL BOWLING\nthrow a dummy!", Color3.fromRGB(255, 214, 90))
 	end
-	task.spawn(function()
-		reset()
-		local resetAt, shown = nil, 0
-		while true do
-			task.wait(0.25)
-			local count = 0
-			for _, pin in pins do
-				if down(pin) then
-					count += 1
-				end
-			end
-			if count > shown then
-				shown = count
-				resetAt = os.clock() + PIN_RESET
-				if count == #pins then
-					show("STRIKE!", Color3.fromRGB(255, 90, 70))
-				else
-					show(`{count} / {#pins}`, color)
-				end
-			end
-			if resetAt and os.clock() >= resetAt then
-				resetAt, shown = nil, 0
-				reset()
-			end
+	local debris = Instance.new("Folder") -- a folder deep, like Solid and Look: blasts leave it
+	debris.Name = "Debris"
+	local rng = Random.new(7)
+	local function put(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, collide: boolean): Part
+		local p = Instance.new("Part")
+		p.Anchored, p.CanTouch, p.CanCollide, p.CanQuery = true, false, collide, collide
+		p.Size, p.CFrame, p.Color, p.Material = size, cf, color, material
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = debris
+		return p
+	end
+	for i = 1, 14 do -- thrown-up earth on an oval round it, leaning outward, biggest in front
+		local a = (i - 0.5) / 14 * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local front = math.max(math.cos(a), 0)
+		local out = ahead * math.cos(a) + across * math.sin(a)
+		local spot = ground + ahead * math.cos(a) * (26 + 4 * front) + across * math.sin(a) * 19
+		local size = Vector3.new(rng:NextNumber(5, 9), rng:NextNumber(2, 3) + 3 * front, rng:NextNumber(3, 5))
+		put(size, CFrame.lookAt(spot, spot + out) * CFrame.Angles(math.rad(rng:NextNumber(18, 38)), 0, math.rad(rng:NextNumber(-12, 12))),
+			EARTH[i % 2 + 1], Enum.Material.Ground, true)
+	end
+	for i = 1, 9 do -- chips of the meteor, some still glowing
+		local a = rng:NextNumber(-math.pi, math.pi)
+		local spot = ground + (ahead * math.cos(a) + across * math.sin(a)) * rng:NextNumber(30, 48)
+		local s = rng:NextNumber(1.5, 3.2)
+		local chip = put(Vector3.new(s, s * 0.7, s * 0.9), CFrame.new(spot + Vector3.yAxis * s * 0.2)
+			* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)), Color3.fromRGB(42, 46, 59), Enum.Material.Basalt, false)
+		if i % 3 == 0 then
+			put(Vector3.one * s * 0.45, chip.CFrame * CFrame.new(0, s * 0.2, 0), Color3.fromRGB(255, 110, 20), Enum.Material.Neon, false).CastShadow = false
 		end
-	end)
+	end
+	-- lights just outside the rock (inside it one tints the whole rock): orange on the ground in front, violet over
+	-- its top (seen from all round), green out of its flanks, low: an alien glow on it and the ground round it
+	for _, l in {
+		{ ahead * 22 + Vector3.yAxis * 3, Color3.fromRGB(255, 120, 30), 26, 1.5 },
+		{ Vector3.yAxis * 30, Color3.fromRGB(170, 60, 255), 50, 4 },
+		{ across * 21 + Vector3.yAxis * 6, Color3.fromRGB(60, 255, 120), 34, 1.6 },
+		{ -across * 21 + Vector3.yAxis * 6, Color3.fromRGB(60, 255, 120), 34, 1.6 },
+	} do
+		local glow = put(Vector3.one, CFrame.new(ground + l[1]), Color3.new(), Enum.Material.SmoothPlastic, false)
+		glow.Transparency = 1
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = l[2], l[3], l[4], false
+		light.Parent = glow
+	end
+	debris.Parent = rock
+	rock.Parent = folder
+	Map.meteor = rock
+end
+
+-- The boxing ring (assets/boxingring, put in the place by its install.luau): like the helipad, it does not break.
+-- Who fights in it: server/BoxingRing.
+local function boxingRing(at: CFrame)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("BoxingRing") :: Model?
+	if not kit then
+		warn("no ServerStorage.BoxingRing: run assets/boxingring/install.luau in Edit and save the place")
+		return
+	end
+	local ring = kit:Clone()
+	ring:PivotTo(at + Vector3.yAxis * 0.05) -- off the ground by a hair: its floor would flicker in it
+	ring.Parent = folder
+	Map.ring = ring
 end
 
 -- A parked car facing `yaw`: body, glass cabin, wheels, lights. Its own origin, so its bricks line up with it.
@@ -1857,7 +1914,7 @@ local function districts(at: (string, number, number, number?) -> ())
 	sign("DOWNTOWN", Vector3.new(184, 132, 184), Color3.fromRGB(255, 220, 140))
 
 	-- S: the city park (its pond is in WATER), trees round it, a gazebo, benches, flower beds; the
-	-- Minotaur's hedge labyrinth beside the trampolines.
+	-- Minotaur's hedge labyrinth beside the helipad.
 	for _, t in { { -72, 176 }, { -40, 184 }, { -76, 214 }, { -24, 248 }, { 30, 180 }, { 60, 196 }, { 72, 244 }, { 26, 246 }, { -56, 248 }, { 44, 214 } } do
 		at(t[1] % 3 == 0 and "Pine" or "Tree", t[1], t[2])
 	end
@@ -1884,7 +1941,7 @@ local function districts(at: (string, number, number, number?) -> ())
 	sign("CITY PARK", Vector3.new(8, 28, 216), Color3.fromRGB(140, 235, 150))
 	-- the hedge labyrinth in front of the Minotaur's lair (Map.LAIRS: its pit x -83..-39, z 118..162, the gate
 	-- at z 111): in at the north, a serpentine with dead ends, out at the gate. Hedges 6 high, butted, never
-	-- overlapping (two faces in one place flicker); between the farm's silos (x < -90) and the trampolines.
+	-- overlapping (two faces in one place flicker); between the farm's silos (x < -90) and the helipad.
 	local hedge = Color3.fromRGB(44, 112, 52)
 	local maze = {}
 	for _, w in { -- { x0, x1, z0, z1 }
@@ -2332,11 +2389,15 @@ local function districts(at: (string, number, number, number?) -> ())
 			if rng:NextNumber() < 0.3 or (x > -240 and x < -196 and z > 22 and z < 66) then
 				continue -- a clearing, and the cabin's
 			end
-			at(rng:NextNumber() < 0.5 and "Pine" or "Tree", x, z)
+			local kind = rng:NextNumber() < 0.5 and "Pine" or "Tree"
+			if math.abs(z) < 24 or (gx == -244 and math.abs(z) < 74) then
+				continue -- the road to the military base, the sandbags at its gate
+			end
+			at(kind, x, z)
 		end
 	end
-	for _, t in { { -110, -60 }, { -118, 50 }, { -100, 72 } } do -- a few between the arena and the drop tower
-		at("Tree", t[1], t[2])
+	for i, t in { { -110, -64 }, { -118, 62 }, { -100, 72 }, { -160, -34 }, { -146, 38 }, { -132, -44 }, { -164, 56 }, { -120, 32 }, { -148, -62 }, { -106, -36 } } do
+		at(if i % 3 == 0 then "Pine" else "Tree", t[1], t[2]) -- thinning out toward the arena, either side of the road
 	end
 	landmark("Cabin", function(add)
 		local logs = Color3.fromRGB(110, 72, 46)
@@ -2386,7 +2447,7 @@ local function districts(at: (string, number, number, number?) -> ())
 		end)
 	end
 	ruin("TempleWest", -120, -60, -246, -216, { 16, 16, 9, 16, 4, 16 })
-	ruin("TempleEast", 34, 86, -246, -218, { 16, 6, 16, 11, 16 })
+	ruin("TempleEast", 54, 106, -246, -218, { 16, 6, 16, 11, 16 })
 	sign("RUINS", Vector3.new(-90, 32, -231), Color3.fromRGB(240, 220, 170))
 
 	-- NW, behind the rooftops: a water tower on four legs (shoot a leg out and it comes down) and cars.
@@ -2445,23 +2506,12 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		end
 	end
 	-- the grass round the arena out to the edge of the 512 baseplate: floor tiles like the arena's (into
-	-- `rim`), 16 studs and 2-stud columns where hit; 4 studs where they make up the bullseye north of the
-	-- launch ramp, its rings drawn in tile colours (a ring lying on the grass would hang over a crater)
-	local bull = Vector3.new(0, 0, -222)
-	local rings = { { 3, Color3.fromRGB(255, 220, 60), Enum.Material.Neon }, { 7, Color3.new(1, 1, 1) }, { 12, Color3.fromRGB(226, 70, 60) },
-		{ 17, Color3.new(1, 1, 1) }, { 22, Color3.fromRGB(226, 70, 60) } }
-	local function rimTile(x: number, z: number, size: number)
-		local position = Vector3.new(x + size / 2, -CUBE / 2, z + size / 2)
+	-- `rim`), 16 studs and 2-stud columns where hit
+	local function rimTile(x: number, z: number)
+		local position = Vector3.new(x + 8, -CUBE / 2, z + 8)
 		local color, material, lava = rimLook(position.X, position.Z)
-		local d = ((position - bull) * Vector3.new(1, 0, 1)).Magnitude
-		for _, ring in rings do
-			if size < 16 and d < ring[1] then
-				color, material = ring[2], ring[3] or Enum.Material.SmoothPlastic
-				break
-			end
-		end
-		local p = block(Vector3.new(size, CUBE, size), position, color, material, rim)
-		p:SetAttribute("Piece", size >= 16 and Vector3.new(TILE * 2, CUBE, TILE * 2) or column)
+		local p = block(Vector3.new(16, CUBE, 16), position, color, material, rim)
+		p:SetAttribute("Piece", Vector3.new(TILE * 2, CUBE, TILE * 2))
 		p:SetAttribute("Lava", lava) -- standing on it burns (lavaLoop); its pieces keep it
 		p.CastShadow = false
 	end
@@ -2473,16 +2523,21 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 			if wet(x + 8, z + 8) then
 				continue -- the lake and the pond: water down to the bedrock (districts fills it)
 			end
-			if ((Vector3.new(x + 8, 0, z + 8) - bull) * Vector3.new(1, 0, 1)).Magnitude < 34 then
-				for sx = 0, 12, 4 do
-					for sz = 0, 12, 4 do
-						rimTile(x + sx, z + sz, 4)
-					end
-				end
-			else
-				rimTile(x, z, 16)
-			end
+			rimTile(x, z)
 		end
+	end
+	for x = WEST[1], WEST[2] - 16, 16 do
+		for z = WEST[3], WEST[4] - 16, 16 do
+			rimTile(x, z)
+		end
+	end
+	if bedrock then -- under it too; a folder deeper than what blasts break, as the hangar
+		local under = Instance.new("Folder")
+		under.Name = "WestBedrock"
+		local height = bedrock.Size.Y
+		block(Vector3.new(WEST[2] - WEST[1], height, WEST[4] - WEST[3]), Vector3.new((WEST[1] + WEST[2]) / 2, -CUBE - height / 2, 0),
+			bedrock.Color, bedrock.Material, under)
+		under.Parent = folder
 	end
 
 	local function at(kind: string, x: number, z: number, turns: number?)
@@ -2517,10 +2572,10 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		at(if i == 4 then "ParkPine" else ({ "OakA", "OakB", "OakC" })[i % 3 + 1], t[1], t[2])
 	end
 	at("Kiosk", -28, -38, 1)
-	-- bowling (SW): the lane runs along z = 52, pins at its west end; cover beside it
-	bowling(52, -70)
+	-- the boxing ring (SW), cover beside it
+	boxingRing(CFrame.new(-50, 0, 51))
 	at("Wall", -52, 32)
-	at("Rock", -36, 70)
+	at("Rock", -30, 72)
 	at("OakB", -72, 30)
 	-- building site (SE): two scaffolds, a tower crane swinging its load over them, a cement mixer, crates
 	at("Scaffold", 44, 56)
@@ -2538,7 +2593,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	at("Steps", 46, 14) -- x 24..68, clear of the pillar and the east arch; top 16, 9 short of the scaffold's 26 deck
 
 	-- the landmarks on the rim: structures too (landmark), they break like the rest ------------------
-	-- N: launch ramp, 30 up over 70, its top facing the target further north. The plate is a structure of
+	-- N: launch ramp, 30 up over 70, its top facing the pools further north. The plate is a structure of
 	-- its own laid along its slope (origin on its underside), so its bricks line up with it.
 	local rise, run = 30, 70
 	local tilt = math.atan2(rise, run)
@@ -2551,33 +2606,15 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		end
 	end)
 	sign("LAUNCH RAMP", Vector3.new(0, 40, -150), Color3.fromRGB(255, 160, 90))
-	sign("BULLSEYE", Vector3.new(0, 14, -222), Color3.fromRGB(255, 120, 100))
-	-- E: parkour canyon, two walls 20 apart (replaces the old test wall), split in the middle (z -20..20)
-	landmark("Canyon", function(add)
-		for _, x in { 100, 124 } do
-			for i = 0, 7 do
-				if i == 3 or i == 4 then
-					continue -- a gap in the middle: the way between the arena and the causeway to Talos's island
-				end
-				add(CFrame.new(x, 24, -70 + i * 20), Vector3.new(4, 48, 20), i % 2 == 0 and Color3.fromRGB(70, 80, 106) or Color3.fromRGB(92, 102, 134), Enum.Material.Concrete)
-			end
-		end
-	end)
-	sign("PARKOUR CANYON", Vector3.new(112, 54, -48), Color3.fromRGB(140, 170, 255))
-	-- W: drop tower, ledges spiralling up to a platform 80 up. The ledges stand clear of the column, so
-	-- they are "Fixed": shot to bits, but never dropped for touching nothing.
-	local tower = Vector3.new(-150, 0, 0)
-	landmark("DropTower", function(add)
-		add(CFrame.new(tower + Vector3.yAxis * 40), Vector3.new(12, 80, 12), Color3.fromRGB(122, 127, 140), Enum.Material.Concrete)
-		for i = 1, 15 do
-			local angle = i * math.pi / 4
-			local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 12
-			local ledge = add(CFrame.new(tower + offset + Vector3.yAxis * (i * 5)), Vector3.new(6, 1.2, 6), i % 2 == 0 and Color3.fromRGB(255, 200, 60) or Color3.fromRGB(230, 120, 50), Enum.Material.Metal)
-			ledge:SetAttribute("Fixed", true)
-		end
-		add(CFrame.new(tower + Vector3.yAxis * 81), Vector3.new(16, 2, 16), Color3.fromRGB(60, 62, 72), Enum.Material.DiamondPlate)
-	end)
-	sign("DROP TOWER", tower + Vector3.yAxis * 92, Color3.fromRGB(255, 200, 80))
+	-- E: a crashed meteor where the parkour canyon's north walls stood (the canyon is gone), nose down in the grass,
+	-- clear of the way between the arena and the causeway to Talos's island (z -20..20)
+	meteor(CFrame.new(112, METEOR_Y, -50) * CFrame.Angles(0, 2.0, 0) * CFrame.Angles(-0.2, 0, 0.12)) -- front toward the spawn
+	-- W, past the forest: the military hangar in its base, its gate toward the arena (x -300), its back at x -392
+	hangar(CFrame.new(-346, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+	-- the fighter jet (server/Jet) hovers over the road just out of the base's gate, nose toward the arena, over the pines
+	-- either side (16 high; the gate posts and the hangar's roof are in the way nearer the base)
+	Map.pads.jet = { CFrame.lookAt(Vector3.new(-200, 17, 0), Vector3.new(0, 17, 0)) }
+	sign("MILITARY HANGAR", Vector3.new(-300, 46, 0), Color3.fromRGB(170, 200, 110))
 	-- NW: rooftops, west of the Myth Yard pits (they reach x = -134). Roofs stepping up westward 6 at
 	-- a time (a jump and a mantle each, 8 apart); two long blocks with a 10-stud alley between them to
 	-- run wall to wall; a tower behind them, 50 up, climbed by balconies 6 apart, to jump off.
@@ -2599,18 +2636,15 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	sign("ROOFTOPS", Vector3.new(-192, 62, -150), Color3.fromRGB(255, 170, 120))
 	-- the rest of the rim: lava fields, the lake, downtown, the park and the maze, the farm, the forest, ruins
 	districts(at)
+	require(script.Parent.MilitaryBase)({ landmark = landmark, at = at, car = car } :: any)
 	lavaLoop(hurt)
-	-- S: trampoline field
-	for i, x in { -26, 0, 26 } do
-		for j, z in { 122, 152 } do
-			trampoline(`Trampoline{i}{j}`, Vector3.new(x, 0, z), 14, 115)
-		end
-	end
-	sign("TRAMPOLINES", Vector3.new(0, 26, 137), Color3.fromRGB(90, 230, 245))
+	-- S: the helipad, stairs toward the arena and west; clear of the Minotaur's dungeon
+	helipad(CFrame.new(8, 0, 137))
+	sign("HELIPAD", Vector3.new(8, 30, 137), Color3.fromRGB(255, 200, 30))
 	-- zone names inside the arena
 	sign("TOWN", Vector3.new(52, 22, -50), Color3.fromRGB(255, 150, 120))
 	sign("PARK", Vector3.new(-48, 22, -48), Color3.fromRGB(130, 230, 140))
-	sign("BOWLING", Vector3.new(-48, 18, 52), Color3.fromRGB(255, 214, 90))
+	sign("BOXING RING", Vector3.new(-50, 16, 51), Color3.fromRGB(255, 110, 130))
 	sign("BUILDING SITE", Vector3.new(52, 34, 52), Color3.fromRGB(255, 190, 70))
 	landmarks.Parent = workspace
 	folder.Parent = workspace

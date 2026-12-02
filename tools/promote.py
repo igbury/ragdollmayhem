@@ -4,13 +4,15 @@
   python tools/promote.py <commit>   src/ as it was in that commit
   python tools/promote.py --check    only check that live/ is whole; changes nothing
 
-The next publish of the place then gives it to the players. Going back: promote an older commit.
+The next publish of the place then gives it to the players, from WhichBuild.RELEASE on: before that they
+get old/, the copy before (guard "Old", SharedOld). Going back: promote an older commit.
 """
 import io, re, shutil, subprocess, sys, tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIVE = ROOT / "live"
+OLD = ROOT / "old"
 PARTS = ("client", "server", "shared")
 GUARD = 'if not require(game:GetService("ReplicatedStorage"):WaitForChild("WhichBuild"))("%s") then return end'
 ENTRY = ("client/init.client.luau", "server/init.server.luau")
@@ -31,15 +33,15 @@ def convert(files):
     return out
 
 
-def check(files):
+def check(files, build="Live"):
     assert all(any(n.startswith(p + "/") for n in files) for p in PARTS), "a part is missing"
     for name in ENTRY:
         text = files[name].decode("utf-8")
-        assert text.startswith(GUARD % "Live" + "\n") and GUARD % "Dev" not in text, f"{name}: no Live guard"
+        assert text.startswith(GUARD % build + "\n") and text.count("WhichBuild") == 1, f"{name}: no {build} guard"
     for name, data in files.items():
         if name.endswith(".luau"):
-            for m in re.finditer(r'ReplicatedStorage[^\n]{0,24}?[.:"]Shared\b', data.decode("utf-8")):
-                raise AssertionError(f"{name}: still reads the Dev code: {m[0]}")
+            for m in re.finditer(r'ReplicatedStorage[^\n]{0,24}?[.:"](Shared\w*)', data.decode("utf-8")):
+                assert m[1] == "Shared" + build, f"{name}: reads another copy's code: {m[0]}"
     strays = [n for n in files if re.search(r"\.(server|client)\.luau$", n) and n not in ENTRY]
     assert not strays, f"scripts with no guard would run for the public: {strays}"
 
@@ -52,6 +54,8 @@ def read(folder):
 def main(args):
     if args == ["--check"]:
         check(read(LIVE))
+        if OLD.exists():
+            check(read(OLD), "Old")
         src = read(ROOT / "src") # the other half: src/ must not run for the public
         for name in src:
             if name in ENTRY or re.search(r"\.(server|client)\.luau$", name):

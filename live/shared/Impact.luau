@@ -19,8 +19,10 @@ function Impact.new(): State
 	return { peaks = {}, pending = nil }
 end
 
+-- `slow`: the speed of time the body is at (server/SlowMo): its speeds are read as at 1, `dt` is in that time.
+-- `speeds`: the parts' speeds, where not the ones they have now.
 -- One frame. Returns the finished impact { lost, part, dir } once the speed has stopped falling away.
-function Impact.step(state: State, model: Model, dt: number): { lost: number, part: BasePart, dir: Vector3 }?
+function Impact.step(state: State, model: Model, dt: number, slow: number?, speeds: { [BasePart]: Vector3 }?): { lost: number, part: BasePart, dir: Vector3 }?
 	local peaks = state.peaks
 	local worst, worstLost, worstPart, worstDir = -math.huge, 0, nil, nil
 	for _, name in Impact.PARTS do
@@ -28,7 +30,7 @@ function Impact.step(state: State, model: Model, dt: number): { lost: number, pa
 		if not part then
 			continue
 		end
-		local v = part.AssemblyLinearVelocity
+		local v = (speeds and speeds[part] or part.AssemblyLinearVelocity) / (slow or 1)
 		local speed = v.Magnitude
 		local peak = peaks[name]
 		if not peak then

@@ -18,13 +18,30 @@ Settings.DEFAULTS = {
 	BoneScale = 1, -- how easily bones break
 	Gravity = 1, -- times the normal workspace gravity
 	DamageScale = 1, -- times the HP a blow takes
+	SlowAll = false, -- SLOW EVERYTHING: slow motion slows vehicles, monsters, grenades and rockets too (shared/SlowTime)
+	SlowPower = 0.7, -- SLOW MOTION (Z, server/SlowMo): the share of its speed time loses
 	Wardrobe = "", -- the Toolbox WARDROBE style (shared/Wardrobe)
-	PerfMode = "auto", -- performance mode (client/PerfMode): "auto" = on for phones and tablets, "on", "off"
-	TouchSimple = true, -- touch screens: EASY controls (aim assist, fewer moves) or PRO (client/TouchControls)
+	PerfMode = "auto", -- performance mode (client/PerfMode): "auto" = follows the frame rate, "on" = everything cut, "off"
+	TouchSimple = true, -- unused by src (touch is always the basic set, client/TouchControls); live/ still reads it
 	-- SCREEN SHAKE: times the camera shake (client/Fx). Never set + the device's Reduce Motion on = 0.3.
 	ShakeScale = 1,
 	WheelieMeter = true, -- WHEELIE METER: the balance bar beside the bike or scooter in a wheelie (client/BikeClient)
 	Flashes = true, -- FLASHES: off = no impact frames, softer lightning and blasts (client/Fx, client/Disasters)
+	-- the Toolbox WEATHER tab, all four follow the host: server/Sky keeps the hour, client/Disasters draws the sky
+	TimeOfDay = "Golden", -- the hour picked (Settings.CLOCK); with DAY CYCLE on, time runs on from it
+	Weather = "Clear",
+	DayCycle = true, -- DAY CYCLE: off = the clock stands still
+	WeatherCycle = true, -- WEATHER CYCLE: the weather changes by itself every few minutes
+}
+
+-- TimeOfDay's hours (Lighting.ClockTime; server/Map's own light is Golden)
+Settings.CLOCK = { Golden = 16.6, Noon = 12.5, Sunset = 17.9, Night = 0.5 }
+
+-- a text setting's only values, in the order its SETTINGS button cycles them
+Settings.CHOICES = {
+	PerfMode = { "auto", "on", "off" },
+	TimeOfDay = { "Golden", "Noon", "Sunset", "Night" },
+	Weather = { "Clear", "Rain", "Snow", "Fog" },
 }
 
 Settings.RANGE = {
@@ -33,6 +50,7 @@ Settings.RANGE = {
 	BoneScale = { 0.5, 5 },
 	Gravity = { 0.5, 2 },
 	DamageScale = { 0.5, 10 },
+	SlowPower = { 0.2, 0.9 },
 	ShakeScale = { 0, 1 },
 }
 

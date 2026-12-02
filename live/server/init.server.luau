@@ -26,7 +26,14 @@ local ShopServer = require(script.Shop)
 local Tutorial = require(script.Tutorial)
 local Outfits = require(script.Outfits)
 local PoliceCar = require(script.PoliceCar)
-require(script.Tank) -- adds the tank to PoliceCar.KINDS (its hooks are set below, by explode)
+require(script.Tank) -- the tank, also on (its hooks are set below, by explode)
+require(script.MonsterTruck) -- the monster truck, also on (its ram is set below)
+require(script.RedCoupe) -- the sports car, also on (its ram is set below)
+require(script.MegaDozer) -- the mega dozer, also on (its ram is set below)
+require(script.Chopper) -- the helicopter, also on (its hooks are set below)
+require(script.AttackHeli) -- the attack helicopter, also on (its shells are below, by the rockets)
+require(script.Jet) -- the fighter jet, also on (shoots the attack helicopter's shells)
+require(script.UFO) -- the UFO, also on (it is given the dummies below, with the pools)
 require(script.Bike) -- the COSMIC bike, a PoliceCar kind too (on even with VEHICLES_ENABLED off)
 
 local PUNCH_RANGE = 11
@@ -125,9 +132,9 @@ moveRemote.OnServerEvent:Connect(function(player, kind, name)
 end)
 
 local CITY_ENABLED = false -- City Square is in development: not built, not in the menu. Flip to test it.
-local VEHICLES_ENABLED = false -- the police car, sport car and tank: off for now (no Toolbox entry, no preview, no spawn). Flip with client/Toolbox CHARACTERS
+local VEHICLES_ENABLED = false -- the police car and the sport car: off for now (no Toolbox entry, no preview, no spawn). Flip with client/Toolbox CHARACTERS
 if not VEHICLES_ENABLED then
-	PoliceCar.KINDS.PoliceCar, PoliceCar.KINDS.SportCar, PoliceCar.KINDS.Tank = nil, nil, nil
+	PoliceCar.KINDS.PoliceCar, PoliceCar.KINDS.SportCar = nil, nil
 end
 local PORT_ENABLED = true -- the Port (Port.luau) is new: false hides it again (and leave it out of client/Menu.luau MAPS)
 local SPAWNS = { ARENA = CFrame.new(0, 5, 0), FACTORY = Factory.SPAWN, ["CITY SQUARE"] = CITY_ENABLED and City.SPAWN or nil, PORT = PORT_ENABLED and Port.SPAWN or nil }
@@ -180,9 +187,15 @@ local KINDS = {
 	-- medic: the only ones that set broken bones (Body.help); teal scrubs, a red cross on the chest
 	Medic = { weight = 6, traits = { "Calm" }, medic = true,
 		colors = { Color3.fromRGB(70, 150, 160), Color3.fromRGB(56, 128, 138) } },
+	-- the boxing ring's (server/BoxingRing): bare torso, trunks in their corner's colour
+	BoxerRed = { weight = 0, armor = 0.5, colors = { Color3.fromRGB(224, 172, 132), Color3.fromRGB(200, 34, 44), [4] = Color3.fromRGB(224, 172, 132) } },
+	BoxerBlue = { weight = 0, armor = 0.5, colors = { Color3.fromRGB(196, 140, 102), Color3.fromRGB(34, 92, 206), [4] = Color3.fromRGB(196, 140, 102) } },
 	-- Toolbox only (weight 0). `colors` 3 and 4: arms and head, when not the torso's / the skin.
 	Worker = { weight = 0, outfit = "Worker", -- hard hat, hi-vis vest, tool belt, boots
 		colors = { Color3.fromRGB(59, 92, 140), Color3.fromRGB(44, 62, 92) } },
+	-- Toolbox only: Roblox's Classic Alien (server/Outfits.Alien). Hostile like a hooligan, a bit tougher.
+	Alien = { weight = 0, outfit = "Alien", traits = { "Berserk" }, armor = 0.8,
+		colors = { Color3.fromRGB(78, 112, 68), Color3.fromRGB(78, 112, 68) } },
 	Zombie = { weight = 0, outfit = "Zombie", traits = { "Berserk" }, zombie = true, -- see ZOMBIE
 		colors = { Color3.fromRGB(156, 149, 128), Color3.fromRGB(74, 84, 104), Color3.fromRGB(127, 160, 90), Color3.fromRGB(127, 160, 90) } }, -- a dirty shirt: in the sun a light one washes out to white
 }
@@ -268,7 +281,9 @@ end
 -- "Wound" event and the attributes set in syncAttributes.
 local BLOOD_DROWSY = 60 -- only the boilgun takes it (d.blood)
 local PURPLE = Color3.fromRGB(104, 30, 168) -- a battered part
-local PURPLE_AT = 5 -- power taken that turns a part fully purple
+local PURPLE_AT = 14 -- power taken that turns a part fully purple (a jab 0.8, a bat 2.5: it builds up blow by blow)
+local PURPLE_FADE = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) -- each blow seeps in, no jump
+local TweenService = game:GetService("TweenService")
 local CHAR = Color3.fromRGB(58, 50, 52) -- burnt skin
 
 -- [part name] = zone (ZONES), area (what a bruise is called), label (the part itself),
@@ -520,7 +535,7 @@ local function paint(d, part: BasePart)
 	if d.burn > 0 then
 		skin = skin:Lerp(CHAR, math.min(d.burn / 8, 0.85))
 	end
-	part.Color = skin
+	TweenService:Create(part, PURPLE_FADE, { Color = skin }):Play()
 	part:SetAttribute("Skin", skin ~= base and skin or nil) -- the client puts this back after an X-ray
 	if much == 0 then -- clean again (the Bandage, a revive)
 		for _, layer in part:GetChildren() do
@@ -539,9 +554,10 @@ local function paint(d, part: BasePart)
 			layer = Instance.new("Decal")
 			layer.Name, layer.Face, layer.Color3 = name, face, PURPLE
 			layer.Texture = "rbxasset://textures/ui/InGameMenu/WhiteSquare.png"
+			layer.Transparency = 1
 			layer.Parent = part
 		end
-		layer.Transparency = 1 - much
+		TweenService:Create(layer, PURPLE_FADE, { Transparency = 1 - much }):Play()
 	end
 end
 
@@ -697,6 +713,7 @@ local function revive(d)
 	d.speed, d.risingUntil = d.zombie and ZOMBIE.speed or 8, 0
 	-- a fresh start for the mind too: it used to come back still fighting
 	d.target = nil
+	require(script.Orders).clear(d)
 	if d.helping then
 		Body.stopHelping(d)
 	end
@@ -722,6 +739,7 @@ local Sandbox: any = { frozen = false, userFrozen = false, frozenParts = {}, fro
 -- TEAMS (Toolbox, SANDBOX + in shared/Shop): up to 4; a dummy in one goes after the nearest dummy of
 -- another (behave, nearestDummy), never a teammate, and does not lose its nerve. A coloured dot over
 -- its head shows which.
+Sandbox.time = require(script.SlowMo) -- slow motion: .scale of real time
 Sandbox.MAX_SPAWN = 5 -- dummies one SPAWN (Toolbox) puts down at most
 Sandbox.TEAM_COLORS = { Color3.fromRGB(232, 70, 56), Color3.fromRGB(40, 110, 220), Color3.fromRGB(90, 180, 60), Color3.fromRGB(252, 200, 50) }
 function Sandbox.setTeam(d, team: number?)
@@ -834,8 +852,12 @@ local RESPAWN: any = { MAX_BODIES = 20, POOF = 5, BEHIND = { 30, 22, 14 } }
 -- Who did what is happening to `d` now: whoever's action this thread is running (Wanted.act: their
 -- attack, their rocket, their grenade's fuse, their molotov's fire, their arrow; false for a soldier's
 -- rocket), else the last one who hurt, threw, dropped or carried it (a landing, a machine
--- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself.
+-- it was thrown into). Nobody: a dummy's own fight, a fall it took by itself. The target of a player's ult is theirs
+-- whatever finishes it off while their film plays (server/HeavensArmory).
 local function blameOf(d): (Player?, string?)
+	if d.ultBy then
+		return d.ultBy, "Ability" -- paid like an anime attack (Progression.cash)
+	end
 	local by, weapon = Wanted.culprit(), Wanted.weapon()
 	if by == nil and d.blameAt and os.clock() - d.blameAt < BLAME_FOR then
 		by, weapon = d.blame, d.blameWeapon
@@ -848,9 +870,11 @@ local function kill(d)
 		local by, weapon = blameOf(d)
 		if by and not d.zombie and not d.model:GetAttribute("TutorialFor") then -- no crime: a zombie, the tutorial's dummies
 			Wanted.crime(by, d.model:GetAttribute("Kind"))
+			require(script.Fear).kill(by) -- the dummies remember it (server/Fear)
 		end
 		if by then -- a kill for the weapon progression (zombies count)
 			Tutorial.event(by, "kill") -- killed before grabbing it by F: the grab hint is skipped
+			require(script.HeavensArmory).ko(by) -- the ult's bar
 			local paid = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
 			local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
 			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud)
@@ -868,6 +892,7 @@ local function kill(d)
 			RESPAWN.poof(d, diedAt)
 		end)
 	end
+	require(script.Orders).clear(d)
 	d.deadSynced = false -- one last HUD update (the Heartbeat), then it rests
 	knockDown(d, math.huge, "Dead")
 	if not d.dragging and not d.gravgun then -- (let go of, it gets there by itself: release)
@@ -946,6 +971,8 @@ local function express(d)
 		face = "dead"
 	elseif d.state == "Out cold" then
 		face = "out"
+	elseif now < (d.fakeDeadUntil or 0) then
+		face = "dead" -- playing dead on a player's order (server/Orders)
 	elseif now < d.hurtUntil or (ragdolled and d.daze >= 30) or d.blood < BLOOD_DROWSY then
 		face = "dizzy" -- seeing stars
 	elseif ragdolled or #d.injuries > 0 then
@@ -1245,6 +1272,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 	if typeof(culprit) == "Instance" then
 		Tutorial.event(culprit, "hit") -- the controls hints (server/Tutorial)
 		Progress.Funnels.first(culprit, "FirstHit")
+		require(script.HeavensArmory).hit(culprit) -- the ult's bar (server/HeavensArmory)
 		if not culprit:GetAttribute("HasHit") then
 			culprit:SetAttribute("HasHit", true) -- client/TutorialHud: the punch hint is no longer needed
 		end
@@ -1605,6 +1633,8 @@ local function trimDummies(limit: number?) -- `limit`: a lower cap than MAX_DUMM
 	for _, d in dummies do
 		if d.riding then
 			riders += 1 -- Downtown's cyclists (server/BikeRiders): the oldest, but never the ones to go
+		elseif d.ring then
+			riders += 1 -- nor the boxers (server/BoxingRing)
 		elseif d.state ~= "Dead" then
 			table.insert(living, d)
 		end
@@ -1637,7 +1667,7 @@ function RESPAWN.poof(d, diedAt: number)
 end
 
 function RESPAWN.run(d, by)
-	if d.model:GetAttribute("TutorialFor") or not d.model.Parent then
+	if d.model:GetAttribute("TutorialFor") or d.boxer or not d.model.Parent then -- (server/BoxingRing puts the next one in)
 		return
 	end
 	-- past MAX_BODIES bodies the oldest go (one carried by someone stays a while longer)
@@ -1999,8 +2029,8 @@ local function clearBlocks(player: Player)
 end
 Players.PlayerRemoving:Connect(clearBlocks)
 
-local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true } -- slam / kick / dive: the handler below
-actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, extra3)
+local MENU_ACTIONS = { map = true, menu = true, spawn = true, clearspawn = true, team = true, freeze = true, revive = true, fall = true, build = true, unbuild = true, clearbuild = true, setting = true, dress = true, slow = true, resetmap = true } -- slam / kick / dive: the handler below
+actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, extra3, extra4)
 	if action == "opened" then -- a menu opened, for the Menus funnel (server/Funnels checks the name)
 		Progress.Funnels.menu(player, arg)
 		return
@@ -2046,6 +2076,14 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		end
 		return
 	end
+	if action == "resetmap" then -- R held: the map as at the start (server/MapReset); the client fades back in on the answer
+		local why = require(script.MapReset).run(player)
+		fxRemote:FireClient(player, "MapReset", nil, why == nil)
+		if why then
+			fxRemote:FireClient(player, "Notice", nil, why, "RESET MAP")
+		end
+		return
+	end
 	if action == "map" and SPAWNS[arg] then
 		player:SetAttribute("Map", arg)
 		-- the maps are far apart and only what is near streams in: load the new one first, or the
@@ -2069,14 +2107,29 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		return
 	end
 	local plus = not Shop.locked(player, "SandboxPlus") -- SANDBOX + (shared/Shop): every kind, higher caps
-	if action == "spawn" and PoliceCar.KINDS[extra] then
+	local ride = PoliceCar.KINDS[extra]
+	if action == "spawn" and ride and ride.pad and (ride.padOnly or player:GetAttribute("Map") == "ARENA") then -- at its place on the map
+		if Progress.has(player, extra) then
+			local spot, note = PoliceCar.padSpot(player, extra)
+			if spot then
+				PoliceCar.spawn(spot, player, extra)
+			end
+			fxRemote:FireClient(player, "Notice", nil, note)
+		end
+	elseif action == "spawn" and ride then
 		if not (Progress.has(player, extra) and finite(arg) and (arg - head.Position).Magnitude < 200) then
 			return -- a ride not bought yet (Progression.PRICE), or out of reach
 		end
 		-- one drivable car where the aim is, nose away from the player (server/PoliceCar)
 		local flat = (arg - head.Position) * Vector3.new(1, 0, 1)
 		local look = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
-		local spot = PoliceCar.fit(arg + Vector3.new(0, 1, 0), look, extra) -- no room (a wall, someone): no car
+		local spot: CFrame? = nil
+		for _, far in { 1, 1.7 } do
+			for _, turn in { 0, 45, -45, 90, -90, 135, -135, 180 } do -- no room there (a wall, someone): round the player
+				local round = CFrame.Angles(0, math.rad(turn), 0)
+				spot = spot or PoliceCar.fit(arg - flat + round * flat * far + Vector3.new(0, 1, 0), round * look, extra)
+			end
+		end
 		if spot then
 			PoliceCar.spawn(spot, player, extra)
 		end
@@ -2085,15 +2138,17 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 			return
 		end
 		local kind = typeof(extra) == "string" and KINDS[extra] and extra or nil
-		if kind and Shop.SANDBOX.kinds[kind] and not plus then
+		if kind and Shop.SANDBOX.kinds[kind] and not plus and not (kind == "Alien" and not Shop.locked(player, "Alien")) then -- the Alien pack opens the Alien alone
 			return
 		end
 		local count = math.clamp(math.floor(tonumber(extra3) or 1), 1, if plus then Sandbox.MAX_SPAWN else 1) -- the Toolbox's HOW MANY (SANDBOX +)
+		-- its PERSONALITY (SANDBOX +), nil: rolled (a zombie stays a zombie)
+		local trait = if plus and type(extra4) == "string" and MORALE[extra4] and not (kind and KINDS[kind].zombie) then extra4 else nil
 		for i = 1, count do -- the first on the spot, the rest in a ring round it
 			local a = i * 2.4
 			local at = arg + (if i == 1 then Vector3.zero else Vector3.new(math.cos(a), 0, math.sin(a)) * 5)
 			trimDummies(Shop.SANDBOX.dummies[plus and 2 or 1])
-			local d = spawnDummy(CFrame.new(at + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0), nil, kind)
+			local d = spawnDummy(CFrame.new(at + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0), nil, kind, trait)
 			if plus and d and Sandbox.TEAM_COLORS[extra2] then -- spawned straight into the picked team
 				Sandbox.setTeam(d, extra2)
 			end
@@ -2114,6 +2169,8 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		if d and d.state ~= "Dead" then
 			Sandbox.setTeam(d, if extra == 0 then nil else extra)
 		end
+	elseif action == "slow" then
+		Sandbox.time.toggle(player)
 	elseif action == "freeze" and plus then
 		Sandbox.userFrozen = not Sandbox.userFrozen -- the Heartbeat applies it
 		workspace:SetAttribute("TimeFrozen", Sandbox.userFrozen)
@@ -2152,7 +2209,8 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 			end
 		end
 	elseif action == "setting" and Progress.SETTINGS[arg] and type(extra) == Progress.SETTINGS[arg] and extra == extra then -- client/Music, saved (not NaN)
-		if arg == "PerfMode" and extra ~= "auto" and extra ~= "on" and extra ~= "off" then
+		local choices = Progress.Settings.CHOICES[arg]
+		if choices and not table.find(choices, extra) then
 			return
 		end
 		if arg == "Wardrobe" then
@@ -2453,6 +2511,7 @@ for _, weapon in Weapons do
 	if weapon.slash then weaponById[weapon.slash.id] = weapon.slash end
 	if weapon.heavy then weaponById[weapon.heavy.id] = weapon.heavy end
 	if weapon.beam then weaponById[weapon.beam.id] = weapon.beam end
+	if weapon.alt then weaponById[weapon.alt.id] = weapon.alt end
 end
 
 local boxingState = {}
@@ -2515,7 +2574,7 @@ local function explode(position: Vector3, sound: string, scale: number?, power: 
 	smash(position, 13 * s, 45 * s * (power or 1), Vector3.zero, 80 * math.sqrt(s), "blast")
 end
 
-do -- the tank (server/Tank): its shells blow up like a big rocket, it bowls dummies over, a wreck throws its driver
+do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket, it bowls dummies over
 	local Tank = require(script.Tank)
 	Tank.explode = explode
 	function Tank.act(player: Player?)
@@ -2524,7 +2583,35 @@ do -- the tank (server/Tank): its shells blow up like a big rocket, it bowls dum
 	function Tank.ram(player: Player?, position: Vector3, dir: Vector3, speed: number)
 		task.spawn(function()
 			Wanted.act(player, "Tank") -- whatever this does to a dummy is on the driver
-			smash(position, 5.5, speed * 0.6, dir * speed * 1.6 + UP * 30, 15)
+			smash(position, 7, speed * 0.8, dir * speed * 1.4 + UP * 30, 15)
+		end)
+	end
+	require(script.MonsterTruck).ram = function(player: Player?, position: Vector3, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "MonsterTruck")
+			smash(position, 6.5, speed * 0.7, dir * speed * 1.3 + UP * 30, 15)
+		end)
+	end
+	require(script.RedCoupe).ram = function(player: Player?, position: Vector3, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "RedCoupe")
+			smash(position, 5, speed * 0.6, dir * speed * 1.2 + UP * 35, 12)
+		end)
+	end
+	require(script.MegaDozer).ram = function(player: Player?, position: Vector3, radius: number, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "MegaDozer")
+			smash(position, radius, speed, dir * speed * 1.5 + UP * 34, 18)
+		end)
+	end
+	require(script.Chopper).explode = function(position: Vector3, player: Player?)
+		Wanted.act(player, "Chopper")
+		explode(position, Sfx.RPG_BOOM, 1.2)
+	end
+	require(script.Chopper).hit = function(player: Player?, position: Vector3, radius: number, damage: number, push: Vector3)
+		task.spawn(function()
+			Wanted.act(player, "Chopper") -- the blades and the nose: on the pilot
+			smash(position, radius, damage, push, 10)
 		end)
 	end
 	function PoliceCar.fling(player: Player, velocity: Vector3)
@@ -2544,10 +2631,10 @@ local function ignite(position: Vector3, power: number?) -- `power`: times the b
 	Sfx.loop(crackle, Sfx.FIRE_BURNING_LOOP, 0.7, 120)
 	Debris:AddItem(crackle, 5.2)
 	Map.blast(position, 2.5, 30)
-	for _ = 1, 10 do
+	require(script.Specials).patch(position, 8, 10, function()
 		smash(position, 8, 6 * (power or 1), Vector3.zero, 0, "fire")
-		task.wait(0.5)
-	end
+	end)
+	crackle:Destroy()
 end
 
 -- A tomato: harmless, humiliating. It bursts on the first thing it meets, everyone sees the red
@@ -2606,7 +2693,7 @@ local function tomato(p: BasePart, char: Model, owner: Player?)
 			splat(other)
 		end
 	end)
-	task.delay(5, splat)
+	Sandbox.time.clock.delay(5, splat)
 end
 
 -- thrown charges that go off on a fuse: [id] = { seconds, blast scale } (C4 and the landmine: Specials)
@@ -2640,6 +2727,7 @@ local function throw(weapon, char: Model, origin: Vector3, dir: Vector3)
 	p:SetNetworkOwner(nil)
 	p.AssemblyLinearVelocity = dir * weapon.speed + UP * 12
 	p.AssemblyAngularVelocity = Vector3.new(8, 0, 8)
+	Sandbox.time.thrown(p)
 	if weapon.id == "Tomato" then
 		local stem = Instance.new("Part") -- welded after the ball is in place, so it rides along
 		stem.Size = Vector3.new(0.3, 0.12, 0.3)
@@ -2666,7 +2754,7 @@ local function throw(weapon, char: Model, origin: Vector3, dir: Vector3)
 				Sfx.loop(p, Sfx.TNT_FUSE, 0.6, 90)
 			end
 		end
-		task.wait(fuse[1])
+		Sandbox.time.clock.wait(fuse[1])
 		local position = p.Position
 		p:Destroy()
 		explode(position, Sfx.GRENADE_BOOM, fuse[2])
@@ -2691,14 +2779,14 @@ local function throw(weapon, char: Model, origin: Vector3, dir: Vector3)
 			shatter()
 		end
 	end)
-	task.delay(4, shatter)
+	Sandbox.time.clock.delay(4, shatter)
 end
 
 -- A rocket: a warhead flown straight along the aim (stepped by hand and raycast each frame, so it
 -- never tunnels through a thin wall at speed), trailing fire and smoke, that blows up on the
 -- first thing it meets or at the end of its range.
-local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: boolean?)
-	Wanted.act(if npc then false else Players:GetPlayerFromCharacter(char), "Rocket")
+local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: boolean?, through: { Instance }?)
+	Wanted.act(if npc then false else Players:GetPlayerFromCharacter(char), weapon.id)
 	local p = Instance.new("Part")
 	p.Name = "Rocket"
 	p.Size = Vector3.new(0.7, 0.7, 2.4)
@@ -2720,14 +2808,21 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 	smoke.Parent = p
 	Sfx.loop(p, Sfx.ROCKET_FLIGHT_LOOP, 0.8, 250)
 	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { char, p }
+	params.FilterDescendantsInstances = { char, p, table.unpack(through or {}) }
 	local position = origin + dir * 3
 	p.CFrame = CFrame.lookAt(position, position + dir)
 	p.Parent = workspace
 	alarm(nil, origin, "shot", origin)
 	local travelled = 0
 	while travelled < weapon.range do
-		local dt = RunService.Heartbeat:Wait()
+		local dt = RunService.Heartbeat:Wait() * Sandbox.time.clock.all()
+		if weapon.seek and weapon.seek.Parent then -- a guided one comes round to what it is locked on
+			local to = weapon.seek.Position - position
+			if to.Magnitude < 4 then
+				break
+			end
+			dir = dir:Lerp(to.Unit, math.min(weapon.turn * dt, 1)).Unit
+		end
 		local step = dir * weapon.speed * dt
 		local result = workspace:Raycast(position, step, params)
 		if result then
@@ -2743,7 +2838,7 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 	-- Rocket jump: a player's rocket aimed down into the ground at their own feet is a small pop
 	-- (a fraction of the blast, crater and throw) that sends them up and on along where they face.
 	-- The client flings itself (it owns its physics): Hazard with `boost`.
-	local root = not npc and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local root = not npc and not through and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local shooter = root and Players:GetPlayerFromCharacter(char)
 	local under = root and root.Position - position
 	if shooter and under and dir.Y < -0.5 and under.Y > 0 and under.Magnitude < 8 and (under * Vector3.new(1, 0, 1)).Magnitude < 5 then
@@ -2770,6 +2865,24 @@ local function rocket(weapon, char: Model, origin: Vector3, dir: Vector3, npc: b
 			end
 		end
 	end
+end
+
+require(script.Chopper).rocket = function(char: Model, origin: Vector3, dir: Vector3, through: { Instance }, seek: BasePart?)
+	Sfx.play(Sfx.WEAPON.Rocket.fire, origin)
+	rocket({ id = "Chopper", range = 900, speed = 230, seek = seek, turn = 7 }, char, origin, dir, false, through)
+end
+-- the attack helicopter's chin gun: a shell that bursts where it lands, small; it breaks walls, not the floor
+require(script.AttackHeli).shell = function(player: Player, from: Vector3, dir: Vector3, through: { Instance }): Vector3
+	Wanted.act(player, "Chopper")
+	local range = require(ReplicatedStorage.SharedLive.AttackHeli).SHELL_RANGE
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = through
+	local result = workspace:Spherecast(from, BULLET_RADIUS, dir * range, params)
+	if result then
+		Map.blast(result.Position, 2, 40, nil, true)
+		smash(result.Position, 4, 14, dir * 30, 25, "blast")
+	end
+	return if result then result.Position else from + dir * range
 end
 
 -- How far the shooter's own idea of their head may sit from ours. Their body is theirs to move, so
@@ -2905,6 +3018,14 @@ weaponRemote.OnServerEvent:Connect(function(player, id, dir, from, aimed, swing)
 		bowCharge = math.clamp((now - drawAt) / 1.1, 0, 1)
 	end
 	ready[cooldownId] = now + weapon.cd - 0.03
+	if weapon.mag then -- a full drum fired: the reload (the client keeps the same count, useWeapon)
+		local shots = if now - (ready[id .. "At"] or 0) > weapon.reload - 0.2 then 1 else (ready[id .. "Shots"] or 0) + 1
+		ready[id .. "At"], ready[id .. "Shots"] = now, shots
+		if shots >= weapon.mag then
+			ready[cooldownId] = now + weapon.reload - 0.1
+			ready[id .. "Shots"] = 0
+		end
+	end
 	if id == "BoxingGloves" then
 		local state = boxingState[player]
 		local side = state.nextHand
@@ -3046,8 +3167,6 @@ weaponRemote.OnServerEvent:Connect(function(player, id, dir, from, aimed, swing)
 				knockDown(d, weapon.knockdown, "Knocked down")
 			end
 		elseif result.Instance:IsDescendantOf(gibFolder) then -- a loose limb: just knock it about
-			result.Instance:ApplyImpulse(blow * result.Instance.AssemblyMass * weapon.push * pushScale)
-		elseif result.Instance.Name == "Pin" and not result.Instance.Anchored then -- bowling pins (Map)
 			result.Instance:ApplyImpulse(blow * result.Instance.AssemblyMass * weapon.push * pushScale)
 		elseif weapon.chip and pellet == 1 then
 			Map.blast(target, weapon.chip, 30)
@@ -3215,6 +3334,9 @@ local MOVES = {
 	-- a cop's baton (gear "Baton", up to 2 stars): quick, lighter than the bat, now and then a knock-down
 	baton = { anim = Anims.haymaker, at = Anims.HAYMAKER_HIT, damage = 4.5, push = 38, up = 12, down = 0.7, reach = 6.5, recover = 0.75, power = 0.75,
 		weapon = "Baton", shout = { "Stop resisting!", "On the ground!", "You're nicked!", "Drop it!" } },
+	-- a cop afraid of the player (server/Fear, PLAYER DAMAGE on): a two-handed push, no damage
+	shove = { anim = Anims.punch, at = Anims.PUNCH_HIT, damage = 0, push = 40, up = 8, down = 0, reach = 5.5, recover = 1.2, power = 0,
+		shout = { "Back off!", "Move along!", "Keep your distance!", "Easy now, easy..." } },
 }
 -- a cop's handgun (gear "Handgun"): it keeps its distance and fires at this pace; `spread` is how
 -- far off the target's middle a shot may go (studs at the target), so some miss
@@ -3351,6 +3473,9 @@ local function pickMove(d, b): string
 		return math.random() < 0.8 and "bat" or "kick"
 	end
 	if d.gear == "Baton" then
+		if typeof(d.target) == "Instance" and require(script.Fear).of(d.target, d) == "shove" then
+			return "shove" -- it knows who this is: pushes them off, no blows (server/Fear)
+		end
 		return math.random() < 0.85 and "baton" or "kick"
 	end
 	local weights = STYLE[d.trait] or STYLE.Calm
@@ -3393,7 +3518,7 @@ local function strike(d, b, name: string, target, now: number)
 	if name ~= "jab" then -- the heavy ones step into it
 		root.AssemblyLinearVelocity += root.CFrame.LookVector * XZ * 12
 	end
-	task.delay(move.at, function()
+	task.delay(move.at / Sandbox.time.scale, function()
 		if b.swingToken ~= swingToken or d.target ~= target or d.state ~= "Awake"
 			or d.model:GetAttribute("Ragdolled") or not root.Parent then
 			return
@@ -3602,6 +3727,12 @@ local function fight(d, root: BasePart, now: number)
 		end
 		return
 	end
+	if player and require(script.Fear).of(player, d) == "flee" then -- it knows who this is (server/Fear)
+		stopFighting(d)
+		say(d, require(script.Fear).line(d), "shout")
+		flee(d, other.Position, 35)
+		return
+	end
 	local b = d.brain
 	if not b then
 		b = {
@@ -3726,12 +3857,12 @@ function ZOMBIE.swing(d, b, target, now: number)
 		end
 	end
 	arms(ZOMBIE.raised)
-	task.delay(claw.at * 0.6, function()
+	task.delay(claw.at * 0.6 / Sandbox.time.scale, function()
 		if b.swingToken == token then
 			arms(ZOMBIE.slam)
 		end
 	end)
-	task.delay(claw.at, function()
+	task.delay(claw.at / Sandbox.time.scale, function()
 		if b.swingToken ~= token or d.target ~= target or d.state ~= "Awake" or d.model:GetAttribute("Ragdolled") or not root.Parent then
 			return
 		end
@@ -3742,7 +3873,7 @@ function ZOMBIE.swing(d, b, target, now: number)
 		end
 		ZOMBIE.land(d, target, other, (to * XZ).Magnitude > 0.1 and (to * XZ).Unit or root.CFrame.LookVector)
 	end)
-	task.delay(claw.at + 0.4, function()
+	task.delay((claw.at + 0.4) / Sandbox.time.scale, function()
 		if torso.Parent then
 			arms(ZOMBIE.rest)
 		end
@@ -3982,6 +4113,9 @@ local function behave(d, now: number): boolean
 	if d.zombie then
 		return ZOMBIE.fight(d, root, now)
 	end
+	if not d.target and require(script.Orders).act(d, root, now) then -- a player's standing order (server/Orders)
+		return true
+	end
 	if Body.cope(d, root, now) then -- a Medic tending someone (Body)
 		return true
 	end
@@ -3993,6 +4127,11 @@ local function behave(d, now: number): boolean
 		return false
 	end
 	d.nextLook = now + 0.5
+	if d.ring then -- a boxer (server/BoxingRing): after the other one, and nobody else
+		local foe = d.foe
+		d.target = if foe and dummies[foe.model] and foe.state ~= "Dead" then foe else nil
+		return d.target ~= nil
+	end
 	if d.team then -- Toolbox TEAMS: after the nearest one of another team, whatever its trait
 		local enemy = nearestDummy(d, root)
 		if enemy then
@@ -4001,6 +4140,17 @@ local function behave(d, now: number): boolean
 			return true
 		end
 		return false
+	end
+	local Fear = require(script.Fear)
+	if d.calmAt == 0 and Fear.any() then -- a player it remembers killing: it runs on sight, screaming
+		local player, other = nearestPlayer(d, root)
+		if player and other and (other.Position - root.Position).Magnitude < Fear.SIGHT and Fear.of(player, d) == "flee" then
+			if math.random() < 0.7 then
+				say(d, Fear.line(d), "shout")
+			end
+			flee(d, other.Position, 35)
+			return false
+		end
 	end
 	if d.trait == "Berserk" or (d.trait == "Coward" and d.calmAt == 0) then
 		local player, other = nearestPlayer(d, root)
@@ -4019,6 +4169,12 @@ local function behave(d, now: number): boolean
 	end
 	return false
 end
+
+require(script.Orders).start({ -- the command wheel's orders (client/Orders)
+	remotes = remotes, dummies = dummies, rateLimited = rateLimited, say = say, flee = flee, walkTo = walkTo,
+	walkStraight = walkStraight, playTrack = playTrack, pace = pace, knockDown = knockDown,
+	nearestDummy = nearestDummy, stopFighting = stopFighting,
+})
 
 -- Hitting the ground (or a wall) hard: a body part whose speed falls away fast took a blow from
 -- whatever stopped it (shared/Impact). Falls, throws, slams, being launched by an attack and being
@@ -4070,7 +4226,8 @@ function landImpact(d, part: BasePart, dir: Vector3, lost: number, skip: Player?
 end
 
 local function impacts(d, dt: number)
-	local landed = Impact.step(d.impactState, d.model, dt)
+	local k, speeds = Sandbox.time.of(d.model) -- (`dt` comes in slow time)
+	local landed = Impact.step(d.impactState, d.model, dt / Sandbox.time.scale * k, k, speeds)
 	if landed then
 		landImpact(d, landed.part, landed.dir, landed.lost)
 	end
@@ -4144,6 +4301,7 @@ end
 local nextSync = 0
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
+	dt *= Sandbox.time.scale
 	local stop = Sandbox.userFrozen or Sandbox.inMenu() -- TIME STOP
 	if stop ~= Sandbox.frozen then
 		Sandbox.setFrozen(stop)
@@ -4179,7 +4337,7 @@ RunService.Heartbeat:Connect(function(dt)
 		local ragdolled = d.model:GetAttribute("Ragdolled")
 		if d.looseOwner then -- let go: back to the server once it lies still (no snap), or after LOOSE_MAX
 			local since = now - d.looseSince
-			if since > LOOSE_MAX or (since > 0.5 and core.AssemblyLinearVelocity.Magnitude < 1.5) or not d.looseOwner.Parent then
+			if since > LOOSE_MAX or (since > 0.5 and core.AssemblyLinearVelocity.Magnitude < 1.5 * Sandbox.time.scale) or not d.looseOwner.Parent then
 				if d.throwFrom and d.looseOwner.Parent then -- landed: the longest throw (STATS)
 					local flown = (core.Position - d.throwFrom) * Vector3.new(1, 0, 1)
 					Progress.best(d.looseOwner, "StatThrow", math.floor(flown.Magnitude))
@@ -4232,7 +4390,7 @@ RunService.Heartbeat:Connect(function(dt)
 				if math.random() < 0.6 then
 					say(d, pick(WAKE_LINES))
 				end
-				task.delay(rise, function()
+				task.delay(rise / Sandbox.time.scale, function()
 					if d.model.Parent and d.state == "Awake" and not d.model:GetAttribute("Ragdolled")
 						and not d.target and d.attackerAt and root and (root.Position - d.attackerAt).Magnitude < 40 then
 						flee(d, d.attackerAt, 18)
@@ -4264,7 +4422,7 @@ RunService.Heartbeat:Connect(function(dt)
 			d.calmAt = 0
 			d.speed = pace(d)
 		end
-		d.humanoid.WalkSpeed = rising and 0 or d.speed
+		d.humanoid.WalkSpeed = if rising then 0 else d.speed * Sandbox.time.scale
 		for key, untilTime in d.limpJoints do
 			if now >= untilTime then
 				d.limpJoints[key] = nil
@@ -4317,6 +4475,18 @@ for _, spot in Factory.DUMMY_SPOTS do
 	spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 end
 Map.build(hazard)
+require(script.Pools).start({ -- the acid, lava and electric pools between the launch ramp and the ruins
+	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
+	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,
+})
+require(script.UFO).start({ dummies = dummies, knockDown = knockDown, release = release }) -- whom its laser sucks up
+require(script.BoxingRing).start({ -- the two who fight in the boxing ring
+	dummies = dummies, spawn = spawnDummy, say = say, stop = stopFighting,
+	bell = function(at: Vector3)
+		Sfx.play({ Sfx.PAN_HIT, 1.9, 0.7 }, at)
+	end,
+}, Map.ring)
+require(script.MeteorAliens).start({ spawn = spawnDummy, trim = trimDummies, knockDown = knockDown, fx = fxRemote, Sfx = Sfx }, Map.meteor)
 require(script.BikeRiders).start(spawnDummy, dummies) -- Downtown's cyclists: after the map, so their street is there to stand on
 -- What the Myth bosses (server/Monsters) do to the dummies: they hunt them, never the players.
 -- A table straight in the call: this script is at Luau's 200-locals limit.
@@ -4483,6 +4653,7 @@ require(script.Admin).start(remotes, {
 	disaster = require(script.Disasters).force,
 })
 ShopServer.start()
+Sandbox.time.start(dummies, gibFolder, Map.loose) -- Z
 -- the host's GRAVITY setting (server/World)
 require(script.World).start()
 -- the first-time tutorial on the arena (server/Tutorial)
@@ -4495,7 +4666,7 @@ Tutorial.start({
 	dummies = function(): { Model }
 		local list = {}
 		for model, d in dummies do
-			if not d.riding then -- Downtown's cyclists stay on their bikes (server/BikeRiders)
+			if not d.riding and not d.ring then -- Downtown's cyclists stay on their bikes (server/BikeRiders), the boxers in their ring
 				table.insert(list, model)
 			end
 		end
@@ -4510,3 +4681,34 @@ Tutorial.start({
 	end,
 	done = Progress.touch,
 })
+-- R held: the player's map back as the server built it (server/MapReset)
+require(script.MapReset).start({
+	spawns = SPAWNS, dummies = dummies, gibs = gibFolder, Map = Map,
+	clearPlayer = function(player: Player)
+		if held[player] then
+			release(held[player], Vector3.zero)
+		end
+		clearBlocks(player)
+		PoliceCar.clearOwned(player)
+		require(script.Specials).clearPlayer(player)
+		require(script.Rifts).clear(player)
+		Wanted.set(player, 0)
+	end,
+	restock = function(map: string) -- the dummies the server puts on that map at start (above)
+		local spots = if map == "FACTORY" then Factory.DUMMY_SPOTS elseif map == "PORT" then Port.DUMMY_SPOTS
+			elseif map == "CITY SQUARE" then City.DUMMY_SPOTS else nil
+		if not spots then -- the arena: a ring of 8 round the middle
+			spots = {}
+			for i = 1, 8 do
+				local angle = i / 8 * math.pi * 2
+				table.insert(spots, Vector3.new(math.cos(angle) * 25, 4, math.sin(angle) * 25))
+			end
+		end
+		for _, spot in spots do
+			trimDummies()
+			spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
+		end
+	end,
+})
+-- HEAVEN'S ARMORY, the ult: its bar, target and KO (server/HeavensArmory; the film: client/HeavensArmory)
+require(script.HeavensArmory).start({ dummies = dummies, kill = kill, touch = Progress.touch, remotes = remotes })

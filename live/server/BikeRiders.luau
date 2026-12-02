@@ -185,7 +185,7 @@ function BikeRiders.start(spawnDummy: (CFrame) -> any, dummies: { [Model]: any }
 		local lean = share * LEAN * math.clamp(math.abs(speed) / SPEED, 0, 1)
 		upright.CFrame = CFrame.Angles(0, r.heading, 0) * CFrame.Angles(0, 0, lean)
 		-- pedal: slower into the corner
-		local goal = if toGo < SLOW_AT then CORNER_SPEED else SPEED
+		local goal = (if toGo < SLOW_AT then CORNER_SPEED else SPEED) * require(script.Parent.SlowMo).scale
 		local radius = ((r.bike :: Model):GetAttribute("WheelRadius") :: number?) or 1.33
 		drive.AngularVelocity, drive.MotorMaxTorque = DRIVE_SIGN * goal / radius, if speed > goal + 2 then 2500 else 1800
 		chassis.AssemblyLinearVelocity = v - cf.RightVector * cf.RightVector:Dot(v) * math.min(1, GRIP * dt)

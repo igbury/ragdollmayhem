@@ -10,6 +10,9 @@
       "SharedLive": {
         "$path": "live/shared"
       },
+      "SharedOld": {
+        "$path": "old/shared"
+      },
       "WhichBuild": {
         "$path": "src/WhichBuild.luau"
       }
@@ -21,6 +24,9 @@
       },
       "ServerLive": {
         "$path": "live/server"
+      },
+      "ServerOld": {
+        "$path": "old/server"
       }
     },
 
@@ -34,6 +40,9 @@
         },
         "ClientLive": {
           "$path": "live/client"
+        },
+        "ClientOld": {
+          "$path": "old/client"
         }
       }
     },

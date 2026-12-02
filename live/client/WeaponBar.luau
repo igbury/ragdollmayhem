@@ -19,6 +19,7 @@ local Shop = require(ReplicatedStorage:WaitForChild("SharedLive"):WaitForChild("
 
 local WeaponMeshes = require(script.Parent:WaitForChild("WeaponMeshes"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls")) -- active(): playing by touch
+local UiScale = require(script.Parent:WaitForChild("UiScale")) -- the hud's own scale (screen pixels / get() = offsets)
 
 local WeaponBar = {}
 
@@ -78,6 +79,15 @@ local ABOUT = {
 	Grapple = "Click: zip there, WASD steers (on them: flying kick)",
 	Gravgun = "Right click: pull a body in and hold it. Click: launch it (empty: punt)",
 	BalloonGun = "Ties a balloon to the limb you hit: 1 slows a fall, 2 hover, 3+ lift",
+	NailGun = "Nails stay in them. Near a wall or the floor: nails the limb to it",
+	ShrinkRay = "Each hit shrinks them by a quarter, down to a quarter of their size",
+	GrowRay = "Each hit makes them half as big again, 4 times at most",
+	RiftGun = "Click: cyan rift. Right click: violet rift. In one, out the other, at the same speed",
+	Railgun = "Hold to charge: one beam through everything in line",
+	GrenadeLauncher = "Six lobbed grenades, then a reload",
+	Extinguisher = "Hold: foam puts out fires, they slip. Aim + click: bash",
+	Binoculars = "Right click: look and zoom. Click: spot a dummy through walls",
+	Magnet = "Hold: pull the ragdolls in front of you to you. Right click: throw them away",
 	LeafBlower = "Hold: blow them off their feet. Aim down: hover",
 	Shield = "Throw it: it spins flat, glances off walls and always comes back to you",
 	WebShot = "Click: web them to the wall behind them",
@@ -252,7 +262,12 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	local function buy(i: number)
 		local short = (Progression.PRICE[weapons[i].id] or 0) - (player:GetAttribute(Progression.CASH) or 0)
 		if short > 0 then
-			game:GetService("MarketplaceService"):PromptProductPurchase(player, Shop.packFor(short).product)
+			local offer = Shop.offer(weapons[i].id) -- its own pass opens it at once
+			if offer then
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(offer).pass)
+			else
+				game:GetService("MarketplaceService"):PromptProductPurchase(player, Shop.packFor(short).product)
+			end
 			return
 		end
 		ReplicatedStorage.Remotes.Action:FireServer("buy", weapons[i].id)
@@ -273,6 +288,10 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		end
 		if need then
 			flash(`LOCKED: {need}`)
+			local pass = weapons[i] and Shop.PASS_ONLY[weapons[i].id]
+			if pass and Shop.locked(player, pass) then
+				game:GetService("MarketplaceService"):PromptGamePassPurchase(player, Shop.item(Shop.offer(weapons[i].id) or pass).pass)
+			end
 			if need == Progression.GROUP_NEED and game.CreatorType == Enum.CreatorType.Group then
 				task.spawn(pcall, game:GetService("GroupService").PromptJoinAsync, game:GetService("GroupService"), game.CreatorId)
 			end
@@ -608,12 +627,14 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		if on then
 			-- fit the screen below the top bar (a phone is shorter than the wheel, portrait narrower);
 			-- the labels grow back so none reads under 12 px
-			local screen, inset = gui.AbsoluteSize, GuiService:GetGuiInset().Y
+			-- (in the hud's scaled units; `px` turns one into screen pixels for the 12 px and finger floors)
+			local px = UiScale.get()
+			local screen, inset = gui.AbsoluteSize / px, GuiService:GetGuiInset().Y / px
 			local fit = math.min(1, (screen.X - 16) / (R_OUT * 2), (screen.Y - inset * 2 - 16) / (R_OUT * 2))
 			for l, size in readable do
-				l.TextSize = math.max(size, math.ceil(12 / fit))
+				l.TextSize = math.max(size, math.ceil(12 / (fit * px)))
 			end
-			local reach = math.max(64, math.ceil(46 / fit)) -- the page arrows stay a finger's size too
+			local reach = math.max(64, math.ceil(46 / (fit * px))) -- the page arrows stay a finger's size too
 			for _, b in arrows do
 				b.Size = UDim2.fromOffset(reach, reach)
 				b.Position = UDim2.new(0.5, (b.Text == "‹" and -1 or 1) * (50 + reach / 2), 0, 42 - reach / 2)
@@ -848,8 +869,8 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	if not Release.out() then
 		task.delay(Release.left() + 0.5, function() relock(); checkAfford() end) -- the update's new things open (shared/Release)
 	end
-	for _, key in { "AllWeapons", "AllGuns", "AllMelee", "AllExplosives", "Anime", "Doomsday" } do -- passes that unlock (shared/Shop)
-		player:GetAttributeChangedSignal("Pass" .. key):Connect(relock)
+	for _, item in Shop.PASSES do -- passes that unlock (shared/Shop)
+		player:GetAttributeChangedSignal(Shop.attribute(item.key)):Connect(relock)
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if api.building and api.building() and input.KeyCode ~= Enum.KeyCode.F then return end -- BUILD (F still drags): Q, 1-5 are the build bar's (Toolbox)
@@ -919,7 +940,9 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		-- the backpack is for phones and tablets (the keyboard holds Q, the mouse is locked in first person)
 		backpack.Visible = TouchControls.active()
 		-- centred, unless that runs it under the touch ATTACK button (a narrow phone): then left of it
-		local half, centre, edge = list.AbsoluteContentSize.X / 2, gui.AbsoluteSize.X / 2, TouchControls.attackLeft()
+		local px, edge = UiScale.get(), TouchControls.attackLeft()
+		local half, centre = list.AbsoluteContentSize.X / 2 / px, gui.AbsoluteSize.X / 2 / px
+		edge = edge and edge / px
 		bar.Position = UDim2.new(0, if edge then math.max(half + 8, math.min(centre, edge - 8 - half)) else centre, 1, -12)
 		local current = inHand()
 		if current ~= named then -- something else in hand: its name over the bar for a moment
@@ -991,7 +1014,7 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 			hubAbout.Text = wait > 0 and string.format("Ready in %.1f s", wait) or `Ability · click to use · {chosen.cd} s cooldown`
 		else
 			local need = missing(pick)
-			hubAbout.Text = (need == Progression.GROUP_NEED or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
+			hubAbout.Text = (need == Progression.GROUP_NEED or need and Shop.PASS_ONLY[weapons[pick].id] or Progression.KILLS[weapons[pick].id]) and `🔒 {need} to unlock` or need and `🔒 {need} · you have {player:GetAttribute(Progression.CASH) or 0}$ · pick twice to buy` or chosen and ABOUT[chosen.id] or ""
 		end
 		hubPage.Text = pageName[page]
 		hubPage.TextColor3 = pageColor[page] or Color3.new(1, 1, 1)

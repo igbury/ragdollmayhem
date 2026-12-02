@@ -19,7 +19,17 @@ local PROFILES = {
 	Grapple = { back = 5.5, pitch = 5.0, speed = 24 },
 	Gravgun = { back = 6.0, pitch = 4.0, speed = 22 },
 	BalloonGun = { back = 3.5, pitch = 5.0, speed = 26 },
+	NailGun = { back = 1.6, pitch = 1.5, speed = 38 },
+	ShrinkRay = { back = 3.0, pitch = 3.5, speed = 28 },
+	GrowRay = { back = 3.0, pitch = 3.5, speed = 28 },
+	RiftGun = { back = 2.2, pitch = 2.5, speed = 30 },
+	RiftGunB = { back = 2.2, pitch = 2.5, speed = 30 },
+	Railgun = { back = 8.0, pitch = 7.0, speed = 22 },
+	GrenadeLauncher = { back = 5.5, pitch = 6.5, speed = 26 },
+	Extinguisher = { back = 0.5, pitch = 0.4, speed = 40 },
 	LeafBlower = { back = 0.5, pitch = 0.4, speed = 40 },
+	Magnet = { back = 0.15, pitch = 0.1, speed = 40 },
+	MagnetPush = { back = 1.6, pitch = 2, speed = 28 },
 }
 
 local function step(position: Vector3, velocity: Vector3, speed: number, dt: number): (Vector3, Vector3)
