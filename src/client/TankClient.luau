@@ -19,6 +19,7 @@ local SlowTime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 
 local TrackDrive = require(script.Parent:WaitForChild("TrackDrive"))
 local VehicleSight = require(script.Parent:WaitForChild("VehicleSight"))
+local UiScale = require(script.Parent:WaitForChild("UiScale")) -- the hud's scale: screen pixels / get() = offsets
 local remote = ReplicatedStorage:WaitForChild("TankControl") :: RemoteEvent
 
 local player = Players.LocalPlayer
@@ -172,7 +173,7 @@ local function drive(model: Model, seat: VehicleSeat, humanoid: Humanoid)
 			local hit = workspace:Raycast(from, gun.LookVector * far, ray)
 			local screen, inFront = camera:WorldToViewportPoint(if hit then hit.Position else from + gun.LookVector * far)
 			mark.Visible = inFront
-			mark.Position = UDim2.fromOffset(screen.X, screen.Y)
+			mark.Position = UDim2.fromOffset(screen.X / UiScale.get(), screen.Y / UiScale.get())
 		end
 		if shake > 0 then -- (a shift only: the default camera would build on a turn)
 			shake -= dt

@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
+local UiScale = require(script.Parent:WaitForChild("UiScale")) -- the gui's own scale
 
 local Orders = {}
 
@@ -269,7 +270,7 @@ function Orders.start(dummyFolder: Folder)
 	end
 
 	local function fit() -- the ink in proportion to the wheel (designed at 440 px)
-		local k = math.max(wheel.AbsoluteSize.X / 440, 0.5)
+		local k = math.max(wheel.AbsoluteSize.X / UiScale.get() / 440, 0.5) -- (the gui's UIScale already scales the ink)
 		for _, s in inks do
 			s.stroke.Thickness = s.base * k
 		end

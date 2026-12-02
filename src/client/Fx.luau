@@ -159,12 +159,10 @@ local function part(shape: Enum.PartType, color: Color3, material: Enum.Material
 	return p
 end
 
--- Performance mode (client/PerfMode, on by itself on phones and tablets): the detail pieces (sparks,
--- dust, crystals, spikes) come in half the number and the black ink twins are left out; every shape,
--- flash, word and shake stays. Off, nothing changes.
-local function few(n: number): number
-	return if PerfMode.active() then math.max(1, math.ceil(n / 2)) else n
-end
+-- Performance mode (client/PerfMode, follows the frame rate): the detail pieces (sparks, dust,
+-- crystals, spikes) come in half the number from level 1, a quarter from 2, and the black ink twins are
+-- left out; every shape, flash, word and shake stays. At level 0 nothing changes.
+local few = PerfMode.few
 
 -- Drive `fn(alpha 0..1)` every frame for `dur` seconds, then destroy `parts`. On the effects' clock
 -- (held through a hitstop), or `real` time for the screen overlays that are the hitstop's own frame.

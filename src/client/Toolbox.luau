@@ -756,8 +756,9 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	end
 	local shows = {} -- each control's redraw, run whenever a setting changes
 	-- ON / OFF for a boolean setting; `off` names a setting that is on when false (MusicOff, NeverWanted).
-	-- `get` / `set`: for a setting that is not a plain boolean (PerfMode: "auto" / "on" / "off").
-	local function toggle(text: string, name: string, order: number, off: boolean?, get: (() -> boolean)?, set: ((boolean) -> ())?)
+	-- `get` / `set`: for a setting that is not a plain boolean (PerfMode: "auto" / "on" / "off");
+	-- `word`: the button's text instead of ON / OFF.
+	local function toggle(text: string, name: string, order: number, off: boolean?, get: (() -> boolean)?, set: ((boolean) -> ())?, word: (() -> string)?)
 		local r = row(settingsPage, order, 50)
 		label(r, text)
 		local b = button(r, "ON", Color3.fromRGB(40, 140, 70), 44, true)
@@ -773,7 +774,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		end)
 		table.insert(shows, function()
 			local on = if get then get() else Audio.get(name) ~= (off == true)
-			l.Text = if on then "ON" else "OFF"
+			l.Text = if word then word() elseif on then "ON" else "OFF"
 			onOff(b, on)
 		end)
 	end
@@ -885,12 +886,16 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	toggle("SLOW EVERYTHING", "SlowAll", 15)
 	toggle("WHEELIE METER", "WheelieMeter", 16)
 	heading(settingsPage, "GRAPHICS", 19)
-	toggle("PERFORMANCE MODE", "PerfMode", 20, false, PerfMode.wanted, function(v: boolean)
-		Audio.set("PerfMode", if v then "on" else "off")
+	toggle("PERFORMANCE MODE", "PerfMode", 20, false, PerfMode.wanted, function() -- AUTO -> ON -> OFF
+		local next = { auto = "on", on = "off", off = "auto" }
+		Audio.set("PerfMode", next[Audio.get("PerfMode")] or "auto")
+	end, function()
+		local v = Audio.get("PerfMode")
+		return if v == "auto" then `AUTO {PerfMode.level()}` else string.upper(v)
 	end)
 	slider("SCREEN SHAKE", "ShakeScale", 21, 0.1)
 	toggle("FLASHES", "Flashes", 22)
-	hint(settingsPage, "Saved with your progress. Gravity, ragdoll damage and burning dummies follow whoever joined the server first. Slow everything: slow motion slows vehicles, monsters, grenades and rockets too. Performance mode turns itself on for phones.", 23).AutomaticSize = Enum.AutomaticSize.Y -- more than two lines
+	hint(settingsPage, "Saved with your progress. Gravity, ragdoll damage and burning dummies follow whoever joined the server first. Slow everything: slow motion slows vehicles, monsters, grenades and rockets too. Performance mode AUTO cuts effects and far map details step by step (levels 0-3) whenever the game drops under 60 FPS; ON keeps everything cut.", 23).AutomaticSize = Enum.AutomaticSize.Y -- more than two lines
 	local function showSettingsValues()
 		for _, show in shows do
 			show()
@@ -898,6 +903,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 	end
 	showSettingsValues()
 	Audio.changed:Connect(showSettingsValues)
+	Players.LocalPlayer:GetAttributeChangedSignal("PerfLevel"):Connect(showSettingsValues) -- AUTO's level
 	showSettings(false)
 
 	close.Activated:Connect(function()

@@ -13,6 +13,7 @@ local UIS = game:GetService("UserInputService")
 
 local Arms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AttackHeli"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local UiScale = require(script.Parent:WaitForChild("UiScale")) -- the hud's scale: screen pixels / get() = offsets
 local remote = ReplicatedStorage:WaitForChild("AttackHeliControl") :: RemoteEvent
 
 local AttackHeli = {}
@@ -134,7 +135,7 @@ function AttackHeli.arm(model: Model, gui: ScreenGui, ray: RaycastParams, held: 
 		mark.Visible = false
 		if lock and lock.Parent and left > 0 then
 			local screen, inFront = workspace.CurrentCamera:WorldToViewportPoint(lock.Position)
-			mark.Visible, mark.Position = inFront, UDim2.fromOffset(screen.X, screen.Y)
+			mark.Visible, mark.Position = inFront, UDim2.fromOffset(screen.X / UiScale.get(), screen.Y / UiScale.get())
 		end
 		return on
 	end

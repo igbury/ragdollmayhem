@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Progression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Progression"))
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
+local UiScale = require(script.Parent:WaitForChild("UiScale")) -- screen pixels / get() = this gui's offsets
 
 local CashHud = {}
 
@@ -97,7 +98,8 @@ function CashHud.start()
 		Sfx.ui(Sfx.UI_PURCHASE, 0.35, 1 + math.min(kills - 1, 5) * 0.06) -- the till, a step higher each kill in a streak
 		local l = Instance.new("TextLabel")
 		l.AnchorPoint, l.Size = Vector2.new(1, 0.5), UDim2.fromOffset(260, 30)
-		l.Position = UDim2.fromOffset(row.AbsolutePosition.X - 10, row.AbsolutePosition.Y + row.AbsoluteSize.Y / 2)
+		local at = (row.AbsolutePosition + Vector2.new(-10, row.AbsoluteSize.Y / 2)) / UiScale.get()
+		l.Position = UDim2.fromOffset(at.X, at.Y)
 		l.BackgroundTransparency, l.TextXAlignment, l.RichText = 1, Enum.TextXAlignment.Right, true
 		l.Text = `+${format(paid)}` .. (if kills >= 2 then `  <font color="#FFAA28">KO x{kills}!</font>` else "")
 		l.Font, l.TextSize, l.TextColor3 = Enum.Font.FredokaOne, 28, GREEN
@@ -129,7 +131,7 @@ function CashHud.start()
 			return
 		end
 		pending += paid
-		local from = Vector2.new(at.X, at.Y)
+		local from = Vector2.new(at.X, at.Y) / UiScale.get()
 		local plus = Instance.new("TextLabel")
 		plus.AnchorPoint, plus.Position, plus.Size = Vector2.new(0.5, 1), UDim2.fromOffset(from.X, from.Y), UDim2.fromOffset(120, 30)
 		plus.BackgroundTransparency, plus.Text = 1, `+${format(paid)}`
@@ -152,7 +154,7 @@ function CashHud.start()
 			local out = from + Vector2.new(math.cos(a), math.sin(a) * 0.7 - 0.5) * math.random(45, 85)
 			tween(bill, BURST_TIME, { Position = UDim2.fromOffset(out.X, out.Y), Size = UDim2.fromOffset(BILL, BILL), Rotation = math.random(-25, 25) }, Enum.EasingStyle.Back)
 			task.delay(BURST_TIME + i * 0.04, function()
-				local target = icon.AbsolutePosition + icon.AbsoluteSize / 2
+				local target = (icon.AbsolutePosition + icon.AbsoluteSize / 2) / UiScale.get()
 				local fly = tween(bill, FLY_TIME, { Position = UDim2.fromOffset(target.X, target.Y), Size = UDim2.fromOffset(BILL * 0.6, BILL * 0.6), Rotation = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				fly.Completed:Once(function()
 					bill:Destroy()

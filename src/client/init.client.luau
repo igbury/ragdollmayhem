@@ -39,7 +39,8 @@ local BoxingGloves = require(ReplicatedStorage.Shared:WaitForChild("BoxingGloves
 local Menu = require(script:WaitForChild("Menu"))
 require(script:WaitForChild("Music")) -- starts the background playlist
 require(script:WaitForChild("SlowMo")) -- Z: slow motion, its blue glow and ghosts
-require(script:WaitForChild("PerfMode")) -- fewer shadows, lights and particles on phones (runs itself)
+require(script:WaitForChild("PerfMode")) -- cuts shadows, lights, particles and far map details to hold 60 FPS (runs itself)
+require(script:WaitForChild("PerfPrompt")) -- on joining: performance mode on? (runs itself)
 task.spawn(require, script:WaitForChild("KoStars")) -- stars over dummies out cold
 task.spawn(require, script:WaitForChild("AdminPanel")) -- owner and Studio only (server/Admin)
 require(script:WaitForChild("DummyGear")) -- the cops' guns and the hooligans' bats
@@ -397,6 +398,7 @@ player.CameraMode = Enum.CameraMode.LockFirstPerson
 local THIRD_PERSON_DIST = 10 -- studs behind the body in the V view (fixed: the wheel does not zoom)
 
 -- HUD -------------------------------------------------------------------------
+require(script:WaitForChild("UiScale")) -- every screen UI sized to the screen (no local: this script is at Luau's 200-local limit)
 local gui = Instance.new("ScreenGui")
 gui.Name = "RagdollHud"
 gui.ResetOnSpawn = false
@@ -599,7 +601,7 @@ do
 	local row
 	-- key, what it does, its KeyCode, the touch button doing it (nil: none). The touch ones first: one row.
 	for i, chip in {
-		{ "V", "TOGGLE PERSPECTIVE", Enum.KeyCode.V, "VIEW" }, { "E", "GRAB", Enum.KeyCode.E, "GRAB" }, { "Q", "ARSENAL", Enum.KeyCode.Q, "🎒" },
+		{ "V", "TOGGLE PERSPECTIVE", Enum.KeyCode.V }, { "E", "GRAB", Enum.KeyCode.E, "GRAB" }, { "Q", "ARSENAL", Enum.KeyCode.Q, "🎒" },
 		{ "F", "DRAG", Enum.KeyCode.F }, { "TAB", "TOOLBOX", Enum.KeyCode.Tab }, { "CTRL", "FREE MOUSE", Enum.KeyCode.LeftControl },
 		{ "Z", "SLOW MOTION", Enum.KeyCode.Z }, { "R", "HOLD: RESET MAP", Enum.KeyCode.R },
 	} do

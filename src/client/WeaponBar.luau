@@ -19,6 +19,7 @@ local Shop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Shop
 
 local WeaponMeshes = require(script.Parent:WaitForChild("WeaponMeshes"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls")) -- active(): playing by touch
+local UiScale = require(script.Parent:WaitForChild("UiScale")) -- the hud's own scale (screen pixels / get() = offsets)
 
 local WeaponBar = {}
 
@@ -626,12 +627,14 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		if on then
 			-- fit the screen below the top bar (a phone is shorter than the wheel, portrait narrower);
 			-- the labels grow back so none reads under 12 px
-			local screen, inset = gui.AbsoluteSize, GuiService:GetGuiInset().Y
+			-- (in the hud's scaled units; `px` turns one into screen pixels for the 12 px and finger floors)
+			local px = UiScale.get()
+			local screen, inset = gui.AbsoluteSize / px, GuiService:GetGuiInset().Y / px
 			local fit = math.min(1, (screen.X - 16) / (R_OUT * 2), (screen.Y - inset * 2 - 16) / (R_OUT * 2))
 			for l, size in readable do
-				l.TextSize = math.max(size, math.ceil(12 / fit))
+				l.TextSize = math.max(size, math.ceil(12 / (fit * px)))
 			end
-			local reach = math.max(64, math.ceil(46 / fit)) -- the page arrows stay a finger's size too
+			local reach = math.max(64, math.ceil(46 / (fit * px))) -- the page arrows stay a finger's size too
 			for _, b in arrows do
 				b.Size = UDim2.fromOffset(reach, reach)
 				b.Position = UDim2.new(0.5, (b.Text == "‹" and -1 or 1) * (50 + reach / 2), 0, 42 - reach / 2)
@@ -937,7 +940,9 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 		-- the backpack is for phones and tablets (the keyboard holds Q, the mouse is locked in first person)
 		backpack.Visible = TouchControls.active()
 		-- centred, unless that runs it under the touch ATTACK button (a narrow phone): then left of it
-		local half, centre, edge = list.AbsoluteContentSize.X / 2, gui.AbsoluteSize.X / 2, TouchControls.attackLeft()
+		local px, edge = UiScale.get(), TouchControls.attackLeft()
+		local half, centre = list.AbsoluteContentSize.X / 2 / px, gui.AbsoluteSize.X / 2 / px
+		edge = edge and edge / px
 		bar.Position = UDim2.new(0, if edge then math.max(half + 8, math.min(centre, edge - 8 - half)) else centre, 1, -12)
 		local current = inHand()
 		if current ~= named then -- something else in hand: its name over the bar for a moment

@@ -21,8 +21,8 @@ Settings.DEFAULTS = {
 	SlowAll = false, -- SLOW EVERYTHING: slow motion slows vehicles, monsters, grenades and rockets too (shared/SlowTime)
 	SlowPower = 0.7, -- SLOW MOTION (Z, server/SlowMo): the share of its speed time loses
 	Wardrobe = "", -- the Toolbox WARDROBE style (shared/Wardrobe)
-	PerfMode = "auto", -- performance mode (client/PerfMode): "auto" = on for phones and tablets, "on", "off"
-	TouchSimple = true, -- touch screens: EASY controls (aim assist, fewer moves) or PRO (client/TouchControls)
+	PerfMode = "auto", -- performance mode (client/PerfMode): "auto" = follows the frame rate, "on" = everything cut, "off"
+	TouchSimple = true, -- unused by src (touch is always the basic set, client/TouchControls); live/ still reads it
 	-- SCREEN SHAKE: times the camera shake (client/Fx). Never set + the device's Reduce Motion on = 0.3.
 	ShakeScale = 1,
 	WheelieMeter = true, -- WHEELIE METER: the balance bar beside the bike or scooter in a wheelie (client/BikeClient)
