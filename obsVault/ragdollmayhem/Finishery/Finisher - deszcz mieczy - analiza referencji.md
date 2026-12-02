@@ -6,7 +6,7 @@ aliases:
 type: animation-reference
 project: Ragdoll Mayhem
 created: 2026-12-01
-status: podgląd v2 oceniony przez Agora; z jego uwag zrobione kopnięcia kamery na trafieniach, reszta i komiksowe VFX w Blenderze do zrobienia; w grze nic jeszcze nie ma
+status: v7 wysłany i oceniony przez Agora jako „bardzo duża poprawa” (9 propozycji z refek domeny ognia i czerwonej kuli, render przez Blender MCP); w grze nic jeszcze nie ma
 tags:
   - animacja
   - finisher
@@ -17,22 +17,36 @@ tags:
 
 # Finisher: deszcz mieczy z kopuły portali
 
-> [!todo] Stan prac i od czego zacząć (koniec sesji 2026-12-01)
+> [!todo] Stan prac i od czego zacząć (aktualizacja 2026-12-02, podgląd v6)
 > **Zrobione:**
 > - Analiza refki klatka po klatce (tabela niżej) i storyboard v1 (~20 s).
-> - Scena budowana kodem w Blenderze: `assets/finisher/sword_rain.py` (zapis: `sword_rain.blend`), podgląd v2: `assets/finisher/sword_rain_preview.mp4`, przejrzany i poprawiony (sekcja „Przegląd podglądu klatka po klatce”).
-> - Uwagi Agora do v2 zapisane (sekcja „Uwagi Agora do podglądu v2”). Z punktu 3 zrobiony pierwszy krok: kamera reaguje na każde z 12 trafień w 9,9–12,3 s (szarpnięcie zoomu o 10%, wstrząs, przechył 5°, wygasa w 6 klatek), widok w górę 8,4–9,9 s obraca się o 14°, ulewa ma mocniejszy najazd. Sprawdzone renderem samego fragmentu; **pełny MP4 w repo to jeszcze v2 bez tego**.
->   - **Agor o tym fragmencie (2026-12-01):** „Jest minimalna przesada, ale o to mi chodziło.” Kierunek dobry, siłę lekko zmniejszyć (propozycja: zoom 10% → 7%, wstrząs 0,3 → 0,2 studa, przechył 5° → 3,5°; liczby w `sword_rain.py`, blok „the hits”).
-> - Skrypt umie wyrenderować sam fragment: `-- --frames DIR --from 8.4 --to 12.3`.
+> - Scena budowana kodem w Blenderze: `assets/finisher/sword_rain.py` (zapis: `sword_rain.blend`). Skrypt umie wyrenderować sam fragment: `-- --frames DIR --from 8.4 --to 12.3`.
+> - **Podgląd v3** (`assets/finisher/sword_rain_preview.mp4`, 20 s): pierwsze komiksowe VFX z biblioteki `assets/vfx/comic_fx.py` (opis: [[VFX w Blenderze - styl komiksowy (do opracowania)]]):
+>   - serie impact frame'ów według gramatyki z [[Referencje VFX Roblox - 3 TikToki (2026-12-01)]]: T→Y (2,93 s), szyba (9,10), każde trafienie 9,9–12,3 (sylwetki, negatyw, progowanie, pustka, szkic, karta z rastrem), szkic kopuły (12,30), plansza w bieli pod tytuł (14,90), sepia (15,30 i 16,20), wbicie kolosa (15,75), złote wybielenie i odsłonięcie skutku (17,60–18,05);
+>   - obłoki kurzu, iskry i gwiazdki przy wbiciach koło manekina, półksiężyce cięć na trafieniach, korony kolców, linie mangowe (wskazanie, wbicie, zjazd po ostrzu), gwiazdki przy klejnocie, złota gwiazdka na czubku spadającego kolosa;
+>   - z uwag Agora: kopnięcia kamery ściszone (zoom 7%, wstrząs 0,2 studa, przechył 3,5°), zjazd z kopuły ok. 6 s wolniejszy z białym rozbłyskiem gasnącym przez 7 klatek przed profilem gracza, kilka ujęć przekadrowanych.
+> - v3 przejrzany klatka po klatce (wszystkie 601 klatek). Poprawione: kolorowa klatka-mignięcie między kartami (3,07 i 15,27 s), biały kwadrat zamiast błysku na czubku kolosa.
+> - **Podgląd v4** (40,5 s, ten sam plik MP4): długość ustalona z Agorem, oś czasu rozciągnięta przez `W()`, impacty według [[Impact frame'y w anime - kiedy i po co]] (hierarchia trafień, hit-stop, zatrzymanie czubka przed wbiciem, czarna klatka, 17-klatkowa kulminacja, nowa tonacja po niej, błyski piorunów z sylwetką kolosa). Szczegóły i tabela czasów: sekcja „Podgląd v4”. Przejrzany klatka po klatce (1217 klatek), bez zepsutych klatek.
+> - **Podgląd v5** (39,5 s, ten sam plik MP4, wysłany Agorowi): wszystkie modele z `assets/finisher/models/build_models.py` (siatki, FBX na grupę, atlas palety), krótsze zbliżenie ze złotą aurą, szerokie wskazanie → wystrzał z portali → lot za jednym mieczem, deszcz salwami, brama kolosa w chmurach z falą, ujęcie skali, pękające szyby, odjazd od jelca. W trakcie przeglądu Agor kazał przerzedzić portale i rozjaśnić je (sekcja „Uwagi Agora w trakcie przeglądu v5”). Przejrzany klatka po klatce (1184 klatki), bez zepsutych klatek.
+> - **Podgląd v6** (39,5 s, ten sam plik MP4, wysłany Agorowi razem z porównaniem wbicia obok refki):
+>   - jedno ujęcie od spadania kolosa do skutku, bez przerywnika z domem;
+>   - nowa biblioteka `assets/vfx/anime_fx.py` w stylu [[VFX w stylu battlegrounds - refka Haymaker (2026-12-02)]], w złocie, na wszystkich efektach.
+>
+>   Przejrzany klatka po klatce (1184 klatki), bez zepsutych klatek. Poprawki z przeglądu są w sekcji „Przegląd v6 klatka po klatce”.
+> - **Podgląd v7** (40,8 s, 1223 klatki, ten sam plik MP4, wysłany Agorowi 2026-12-02): wszystkie 9 propozycji z [[Refki VFX - domena ognia i czerwona kula (2026-12-02)]]: ładowanie z ruchem do środka, 4 cięcia przez efekt, czarny wybuch, okrąg i implozja z 3 pustymi klatkami przed wbiciem, karty z gwiazdami, akcent karmazynu, poszarpane końce wstęg, słup światła, który cienieje. Pierwszy podgląd zbudowany i wyrenderowany przez Blender MCP w Blenderze Agora. Przejrzany klatka po klatce, szczegóły w sekcjach „Podgląd v7” i „Przegląd v7 klatka po klatce”.
+> - Historia: **Agor o kopnięciach w v2:** „Jest minimalna przesada, ale o to mi chodziło.” (stąd ściszenie wyżej).
 >
 > **Do zrobienia (kolejność):**
-> 1. Komiksowe VFX w Blenderze: [[VFX w Blenderze - styl komiksowy (do opracowania)]]. Nic jeszcze nie zrobione, to duże zadanie na początek.
-> 2. Ustalić z Agorem nową długość, potem rozciągnąć oś czasu (`MARKS`, `SHOTS`, klucze gracza i manekina, `HITS`, czasy deszczu).
-> 3. Przejście ok. 6 s: wolniejszy zjazd z kopuły i biały rozbłysk przed profilem gracza.
-> 4. Lekko ściszyć kopnięcia kamery (uwaga Agora wyżej). Reszta ciężaru 8–12 s: hit-stop, przerzuty kamery w rytmie trafień, kurz i odłamki przy wbiciach, mocniejsze reakcje manekina.
-> 5. Całość dopracować i zrobić bardziej epicko, potem przejść do gry (bake do Luau, efekty na znacznikach, wyzwalanie na najbliższym manekinie).
+> 0. **v7 oceniony 2026-12-02: „zajebiście, bardzo duża poprawa”** (sekcja „Uwagi Agora do podglądu v7”). Dalej: czekać na kolejne uwagi Agora albo zgodę na następny krok (dopracowanie lub przejście do gry, punkt 6). (v5 oceniony 2026-12-02: sekcja „Uwagi Agora do podglądu v5”, wszystko wdrożone w v6.)
+> 1. ~~v5 według planu~~ **zrobione:** w sekcji „Odpowiedzi Agora (wywiad) i plan v5” (Agor ocenił v4: za długie zbliżenie, dziwne przejście ok. 17–19 s, miecze bez ciężaru, kolos bez ogromu, dziwny zjazd po ostrzu 36–37 s, nowe modele).
+>    Wcześniej **Agor ocenił v3** (sekcja „Uwagi Agora do podglądu v3”): impact frame'y nieprzemyślane, brak ciężaru ruchu. Nauka zrobiona: [[Impact frame'y w anime - kiedy i po co]] (7 ujęć z anime klatka po klatce). Na końcu tej notatki jest ocena v3 i **plan v4**: karty tylko na wyzwolenie mocy, zetknięcie i kulminację (wbicie kolosa), drobne wbicia mieczy jako 1–2 klatki w rytmie, karty z tej samej akcji, zatrzymanie przed wbiciem kolosa, czarna klatka przed hukiem, nowa tonacja po kulminacji, długi skutek z reakcjami. Wdrożone w v4.
+> 2. ~~Długość~~ **zrobione w v4:** ok. 40 s (Agor, 2026-12-01), oś czasu rozciągnięta funkcją `W()` (tabela `WARP` w `sword_rain.py`), bez przepisywania storyboardu.
+> 3. Reszta ciężaru: przerywnik po wbiciu (fala dociera do domów, szyby pękają, dach się trzęsie), przerzuty kamery w rytmie trafień, mocniejsze reakcje manekina. Hit-stop na ostatnim trafieniu i zatrzymanie przed wbiciem są już w v4.
+> 4. **Modele w Blenderze dla każdej rzeczy z animacji** (Agor, 2026-12-01): miecze (mały, średni, kolos), portale, krąg runiczny, wstęga, chmury, gruz, domy, wszystko, zrobione porządnie jako modele, żeby lepiej wyglądało (teraz to proste bryły z kodu). Modele mają potem przejść do gry jako siatki.
+> 5. Dalsze VFX z listy „Co dalej” w notatce o VFX (toon na postaciach i świecie, płaskie płomienie i wiry, słup energii, plansza z nazwą, przepisy dla Roblox, skill).
+> 6. Całość dopracować i zrobić bardziej epicko, potem przejść do gry (bake do Luau, efekty na znacznikach, wyzwalanie na najbliższym manekinie).
 >
-> **Start następnej sesji:** przeczytać ten blok i sekcję „Uwagi Agora do podglądu v2”, w Blenderze odpalić skrypt (komendy w sekcji „Blender v1”), zacząć od punktu 1.
+> **Start następnej sesji:** przeczytać ten blok, sekcje „Podgląd v7” i „Przegląd v7 klatka po klatce”, zebrać uwagi Agora do v7. **Blender tylko przez Blender MCP w otwartym Blenderze Agora** (skill `blender-mcp`, zasada Agora z 2026-12-02): skrypty niżej uruchamiać w nim przez `exec(compile(...))`, render animacji bez blokowania; komendy `Blender -b` są tylko do odczytu, co robi skrypt. Jeśli MCP nie działa, powiedzieć Agorowi i czekać. Efekty: `assets/vfx/anime_fx.py` (galeria: `Blender -b -P assets/vfx/anime_fx.py -- --frames DIR`). Modele: `Blender -b -P assets/finisher/models/build_models.py -- --export`, scena: komendy w sekcji „Blender v1”. Uwaga: modele są w metrach, skrypt mnoży je ×3,57 na studsy; przy podmianie bryły z kodu na model porównać rozmiar z poprzednią wersją (portale wyszły przez to 3,6 raza za duże).
 
 > [!summary] Esencja
 > Pomysł Agora (2026-12-01): gracz podchodzi do manekina, odpala „ulta” i leci filmowa animacja, która go wykańcza. Wzór to TikTok z dodatkiem do Minecrafta: postać wzlatuje, rozkłada ręce, niebo gaśnie, rozkwita kopuła tysięcy złotych portali z runicznym kręgiem w zenicie, z portali leje się deszcz mieczy (rozbita szyba, impact frame'y z sylwetek), smugi zwijają się w wir, przez burzowe chmury przebija się czubek kolosalnego miecza i wbija w ziemię, zostaje pole mieczy. **Bierzemy choreografię i techniki, nie projekty**: miecze, krąg, plansza tytułowa i nazwa są nasze, bez muzyki z filmu.
@@ -204,6 +218,203 @@ Agor obejrzał `assets/finisher/sword_rain_preview.mp4` (20 s) i kazał to zapis
    - kamera, która jedzie lub krąży w trakcie ulewy, zamiast stać.
 4. **Ogólnie:** dopracować wszystko, wierniej odwzorować refkę i zrobić to bardziej epicko.
 5. **Najpierw opracować komiksowe VFX w Blenderze** (osobne, duże zadanie, Agor: „trzeba dużo czasu poświęcić”): [[VFX w Blenderze - styl komiksowy (do opracowania)]]. Efekty mają być w podglądzie, nie tylko w grze.
+
+## Uwagi Agora do podglądu v3 (2026-12-01)
+
+Agor obejrzał v3 (komiksowe VFX z Blendera):
+
+> „To jest już nieźle, jeśli chodzi o Frame Impact, ale nie do końca są one przemyślane, mam wrażenie. Musiałbyś jakoś przestudiować, na przykład jak One Piece używa Frame'ów i inne studia animacyjne do anime głównie, jak oni tego używają, w jakich momentach, żeby miały jakby impact frame odpowiadały jakby akcji na ekranie, a nie po prostu były, żeby były i dodatkowo poza nimi musi być jakiś ciężar tych ruchów i tak dalej. No jest lepiej, ale jeszcze dużo musisz się nauczyć.”
+
+1. **Impact frame'y są, ale bez przemyślenia.** Mają wynikać z akcji na ekranie (co uderza, w co, z jaką siłą, w którą stronę), a nie pojawiać się dla samego efektu. Najpierw nauka: jak używa ich One Piece i inne studia anime, w jakich momentach i po co. Notatka: [[Impact frame'y w anime - kiedy i po co]].
+2. **Poza impact frame'ami musi być ciężar ruchu**: przygotowanie, zatrzymanie, przeniesienie siły, reakcja trafionego, wybrzmienie. Same karty tego nie dadzą.
+
+## Podgląd v4 (2026-12-01): 40 s, impacty według anime
+
+Długość ustalona z Agorem: ok. 40 s (wyszło 40,5 s, 1217 klatek). Zmiany według [[Impact frame'y w anime - kiedy i po co]]:
+
+**Oś czasu.** Storyboard w `sword_rain.py` jest dalej pisany w sekundach v3 („czas historii”, teraz od −1,0 s, bo marsz jest dłuższy). Funkcja `W()` (tabela `WARP`) zamienia go na czas filmu. Spokojne momenty oddychają: zawis przed T/Y 4× wolniej, noc, kopuła i zjazd 2,5×, burza 2,5×, skutek 1,5–2×. Szarpnięcia, wyrzut i trafienia idą w pełnym tempie. Kopnięcia kamery, wstrząs i efekty są liczone w klatkach filmu, więc w wolnych fragmentach nie zwalniają. Fragment renderu: `-- --frames DIR --from 20 --to 26` (sekundy filmu).
+
+| Czas filmu | Co się dzieje | Impact (zasada) |
+|---|---|---|
+| 0–2,2 s | marsz do manekina (dłuższy) | brak |
+| 3,8–6,9 s | zawis i bezruch przed T/Y | brak (bezruch przed mocą) |
+| 7,08 s | T/Y | 4 klatki: czerń, sylwetka, negatyw (wyzwolenie mocy, ten sam kadr) |
+| 16,8 s | cięcie na profil gracza | biel gasnąca przez 7 klatek |
+| 20,4 s | szyba kopuły pęka | 4 klatki: biel, progowanie, negatyw (wyzwolenie) |
+| 21,7–24,9 s | 12 trafień deszczu | 9× jedna klatka rozjaśniona, 2× jedna karta sylwetki z koroną kolców (miecze i manekin czarne na białym) |
+| 24,9 s | ostatnie, najmocniejsze trafienie | **hit-stop 6 klatek** z serią w środku: biel, sylwetka, progowanie, negatyw, potem szarpnięcie manekina |
+| 28,6–32,8 s | kolos schodzi przez burzę (2,5× wolniej) | 5 błysków piorunów: 1–2 klatki sylwetki (czarne ostrze na białym niebie) |
+| 32,8–33,2 s | **zatrzymanie 12 klatek**: czubek wisi nad placem obok klęczącego manekina (osobne ujęcie, kamera drży) | brak |
+| 33,2 s | wbicie | jedna czarna klatka tuż przed kontaktem, potem **kulminacja 17 klatek** (biel, białe sylwetki, progowanie, negatyw, szkic, czerń, sylwetki, negatyw, odwrócone progowanie, białe sylwetki) |
+| od 33,8 s | skutek | kolor wraca w **nowej tonacji** (karmazynowe cienie, złote światła), korona kolców trzymana 8 klatek, linie, pył, gruz i lot manekina 2× wolniej, wstrząs gaśnie przez 1,3 s |
+| 36,9–37,6 s | zjazd po ostrzu, złote wybielenie | bez zmian |
+| 37,3–40,5 s | pole mieczy, gracz ląduje, widok z oczu | bez kart |
+
+Usunięte z v3, bo nie miały powodu w akcji: serie na każdym trafieniu, szkic kopuły, plansza w bieli, obie sepie, karta z rastrem.
+
+W bibliotece `comic_fx.py` doszedł wygląd `fx_grade`: mapa gradientu (jasność → karmazyn, bursztyn, blade złoto) na 65% obrazu. Karty impactu go nie ruszają (`KEEP`). Miecze deszczu są teraz bohaterami kart (czarne w sylwetkach), bo to one są akcją.
+
+## Uwagi Agora do podglądu v4 (2026-12-01)
+
+> „zbliżenie na początku za długie, bardzo tandetnie wygląda ten efekt na 18 sekundzie i od 18 do 22 strasznie mało dzieje się / ciężaru mają te miecze, zero dynamiki, wygląda jakby jakieś patyczki spadały, efekt pojawienia się dużego miecza do poprawy i ulepszenia, spada za wolno, ale nie że ma szybciej, tylko nie czuć, że to jest ogromny ciężki miecz, i to między 36 a 37 jest dziwne. Dodatkowo do poprawy nowe modele i zapytaj się (grill me), co jeszcze.”
+
+1. Zbliżenie na gracza na początku (zawis 3,8–6,9 s) za długie.
+2. Efekt w okolicy 18 s wygląda tandetnie (do ustalenia z Agorem, który dokładnie).
+3. 18–22 s: miecze deszczu bez ciężaru i dynamiki, „patyczki”.
+4. Pojawienie się kolosa do poprawy: nie chodzi o szybsze spadanie, tylko o poczucie ogromu i ciężaru.
+5. 36–37 s (zbliżenie na jelec z klejnotem, iskry, przejście w zjazd po ostrzu) jest dziwne.
+6. Nowe modele (punkt 4 „Do zrobienia”).
+7. Dopytać Agora o resztę (wywiad pytanie po pytaniu).
+
+### Odpowiedzi Agora (wywiad, 2026-12-01) i plan v5
+
+| Temat | Decyzja Agora |
+|---|---|
+| Zbliżenie przed T/Y | ok. **1 s** i **aura**: złote płaskie płomienie (komiksowe, na dwójki) |
+| „Efekt na 18 s” | to nie efekt, tylko **dziwne przejście**: nie wiadomo, co się dzieje, kamera nieregularnie przeskakuje |
+| 17–19 s | **przebudować**: szeroko gracz w niebie przed kopułą wskazuje w dół → cięcie na gest → miecze wystrzeliwują z portali → kamera leci za jednym mieczem aż do manekina |
+| Deszcz 18–22 s („patyczki”) | **przestudiować, jak robi to anime**; do tego **uderzenie przy wbiciu** (pył, pęknięcia, odłamki, wstrząs) i **smuga z przyspieszeniem** (wystrzał z portalu z błyskiem, gruba komiksowa smuga) |
+| Kolos | **lepszy efekt pojawienia się**: wysuwa się z **wielkiego portalu** (gigantyczny krąg runiczny otwiera się w chmurach, ostrze powoli z niego wychodzi, potem spada); **chmury rozrywa fala** |
+| 36–37 s | zjazd w dół po ostrzu wygląda, jakby miecz dopiero spadał, choć już tkwi w ziemi → **odjazd od jelca**: kamera cofa się i pokazuje cały miecz sterczący nad miastem, potem spokojne przejście w skutek |
+| Modele | **wszystko naraz**; brief na wzór promptu Agora do modeli (spychacz) przerobiony pod finisher: [[Finisher - deszcz mieczy - brief modeli]] |
+| Nauka | pobrać 3 ujęcia z Fate (Sakugabooru) i uczyć się, **jak anime ogarnia ciężar, scenografię i inscenizację**, nie kopiować |
+
+#### Plan v5 (kolejność)
+
+1. **Modele wszystkiego** według [[Finisher - deszcz mieczy - brief modeli]] (miecze, kolos z klejnotem i wstęgą, wielki portal kolosa, małe portale, krąg, chmury z pierścieniem, gruz, bruk, krater, domy z pękniętymi oknami, plac). `sword_rain.py` dołącza je z `assets/finisher/models/sword_rain_models.blend`.
+2. **Początek:** zbliżenie przed T/Y skrócone do ok. 1 s, złota aura z płaskich płomieni na dwójki, złote światło z dołu, drobinki w górę.
+3. **17–19 s od nowa:** szeroko gracz w niebie przed kopułą wskazuje w dół → cięcie na gest → miecze wystrzeliwują z portali (błysk u wylotu) → kamera leci za jednym mieczem aż do manekina.
+4. **Deszcz (zasady z [[Ciężar i skala w anime - deszcz broni (Fate)]]):** salwy z oddechami, gruba smuga i przyspieszenie, kilka mieczy w zbliżeniu (przelot przy kamerze, od błysku do pełnego kadru), każde bliskie wbicie z rozbłyskiem, łukami iskier, kłębem pyłu, odłamkami bruku i krótkim wstrząsem, wbite miecze zostają w kadrze, manekin jako sylwetka na tle rozbłysków.
+5. **Kolos:** w chmurach otwiera się wielki portal (pierścienie obracają się, szprychy się rozsuwają), ostrze powoli się wysuwa, fala rozrywa chmury (pierścień chmur), potem spadanie; ujęcie z placu, gdzie manekin i domy są maleńkie.
+6. **Wbicie:** przed serią czarna i biała klatka, krater z pęknięciami, przerywnik z pękającymi szybami w domach.
+7. **36–37 s:** zamiast zjazdu po ostrzu odjazd od jelca, cały miecz stercząc nad miastem, spokojne przejście w skutek.
+8. Render, przegląd klatka po klatce, film dla Agora.
+
+## Podgląd v5 (2026-12-01): modele, portal kolosa, lot za mieczem
+
+Zrobione według planu v5 po „lecisz” Agora. Ok. 39,4 s.
+
+| Czas filmu (s) | Co się dzieje | Zmiana względem v4 |
+|---|---|---|
+| 0–2,2 | podejście do manekina, wybicie | modele domów, placu, bruku |
+| 3,8–4,9 | **zbliżenie na gracza (ok. 1 s)**, od 4,2 s złota aura: płaskie płomienie na dwójki, światło od dołu, drobinki w górę | było 3,2 s; aura nowa, trwa do wskazania |
+| 4,9 | T→Y, czarna klatka i sylwetka | bez zmian |
+| 5,3–13,5 | noc, kopuła portali, krąg runiczny, odsłonięcie kopuły z placu | koniec ujęcia bez zjazdu na plac |
+| 13,5–15,1 | **szeroko: mały gracz na tle kopuły wskazuje w dół** | nowe |
+| 15,1 | **cięcie na gest**: biała klatka, portale strzelają, błysk u wylotu każdego, linie mangowe | nowe |
+| 15,1–16,0 | z bliska przy portalu: miecz bohatera wychodzi i leci obok kamery | nowe |
+| 16,0–17,5 | **kamera leci obok jednego miecza** aż do manekina; miecz przyspiesza za grubą smugą, wbija się obok manekina (sylwetka, pył, iskry, fala, pęknięcia, odłamki, kopnięcie kamery) | zamiast dziwnego przejścia 17–19 s |
+| 17,5–19,5 | z placu w górę na kopułę: salwa 1 ląduje; 18,1 jeden miecz rośnie od błysku do pełnego kadru i mija obiektyw; 18,2 salwa 2 (biała, progowanie, negatyw) | deszcz salwami z oddechami |
+| 19,5–22,9 | 12 bliskich wbić przy manekinie z kopnięciami kamery, ostatnie z hit-stopem | miecze z modelu, smugi, pęknięcia, odłamki zostają |
+| 23,8–25,8 | pole mieczy, wir w górę w chmury | – |
+| 25,8–28,8 | **wielki portal w chmurach**: pojawia się, pierścienie kręcą się w różne strony, 27,0 szprychy się rozsuwają, rdzeń rozbłyska (biała i negatyw), **fala rozrywa pierścień chmur i rozpycha chmury**, ostrze powoli wychodzi z rdzenia (części nad portalem nie widać) | nowe |
+| 28,8–30,0 | **daleko z dołu: maleńkie miasto, nad nim portal i wysuwający się kolos** | nowe ujęcie skali |
+| 30,0–31,9 | spadanie, zatrzymanie czubka nad placem, wbicie (czarna i biała klatka, 17 klatek serii), krater z pęknięciami | krater z modelu |
+| 33,6–34,2 | **przerywnik: pękają szyby w domu przy placu** | nowe |
+| 34,2–35,0 | jelec, klejnot, iskry | – |
+| 35,0–36,2 | **odjazd od jelca**: cały miecz stoi nad miastem | zamiast zjazdu po ostrzu i białego wybielenia z liniami spadania |
+| 36,2–39,4 | skutek, lądowanie gracza, przejście w pierwszą osobę | – |
+
+### Uwagi Agora w trakcie przeglądu v5 (2026-12-01)
+
+- **„O wiele za dużo jest tych portali na niebie małych. Nic nie widać w ogóle.”** Przyczyna: model portalu jest w metrach, a skrypt skaluje modele ×3,57 na studs, więc każdy portal wyszedł 3,6 raza większy niż w v4. 470 takich portali zlało się w biało-żółty dywan, na którym nie było widać ani gracza, ani mieczy. Poprawka:
+  - promień portalu wrócił do 1 studa (`Matrix.Scale(1 / M2S)` w `portal_me`), rozmiar 3,0–4,4;
+  - zostało **140 portali** zamiast 470, między nimi widać nocne niebo;
+  - portal ma **ciemny środek** (`PortalVoid`, granat), złote pierścienie czytają się na nim, a rozżarzony środek jest mniejszy.
+- **„Troszkę bardziej świecą.”** Obręcze świecą mocniej (emisja 2,2 zamiast 1,5, wewnętrzny pierścień 1,8 zamiast 1,25), środek większy, a wokół każdego portalu jest płaska, półprzezroczysta złota poświata (`PortalHalo`, 40%). W grze to może być Beam albo decal z poświatą.
+- Ujęcie skali (28,8–30 s): kamera dalej (z 120, 2, 320), żeby cała brama zmieściła się nad maleńkim miastem; wcześniej była ucięta u góry kadru.
+- Szerokie ujęcie wskazania (13,5–15,1 s): kamera bliżej (ok. 22 studów zamiast 37), gracz zajmuje ok. jednej trzeciej wysokości kadru i widać gest.
+
+## Uwagi Agora do podglądu v5 (2026-12-02)
+
+1. **„Te ujęcia od momentu, jak spada wielki miecz, są zbyt gwałtowne: kamera zmienia się często i nie zawsze wiadomo, z jakiego powodu.”** Między ujęciem skali a wbiciem było pięć cięć w niecałe 2 s (ujęcia po 0,15–0,6 s).
+2. **„Ujęcie z domem usuń, jest trochę znikąd.”** Chodzi o przerywnik z pękającymi szybami (33,6–34,2 s).
+3. **„Aura średnio wygląda.”**
+4. **Styl efektów:** przysłał filmik z pokazem VFX do Robloxa i powiedział, że **dokładnie o taki styl chodziło mu od początku**, mamy go odwzorować. Rozbiór klatka po klatce i przepis: [[VFX w stylu battlegrounds - refka Haymaker (2026-12-02)]]. Z pytań: **złoto** w budowie refki i ten styl **wszędzie**.
+
+## Podgląd v6 (2026-12-02): styl efektów z refki Agora, spokojniejszy montaż
+
+- **Jedno ujęcie od spadania do skutku:** kamera stoi na placu, prowadzi spadające ostrze z bramy w dół (`fall_keys()`), zatrzymuje się z nim nad manekinem, bierze wbicie bez cięcia i po wbiciu powoli odjeżdża w górę i w tył. Zamiast 5 cięć w 2 s nie ma żadnego aż do jelca.
+- **Bez przerywnika z domem.**
+- **Nowa biblioteka efektów `assets/vfx/anime_fx.py`** w stylu refki (biały rdzeń, złoto, cienki czarny brzeg, poświata Bloom w kompozytorze):
+  - wiry z sierpów;
+  - czarne odłamki;
+  - kopuła fali;
+  - linie energii na ziemi, które potem zostają ciemną bruzdą;
+  - płynna fala;
+  - pół-pierścienie;
+  - fontanny z ciemnymi bliźniakami;
+  - płaski szary dym;
+  - kropki i gwiazdki;
+  - impact frame z rastrem i rombem;
+  - aura.
+
+  Galeria testowa: `Blender -b -P assets/vfx/anime_fx.py -- --frames DIR`, porównana obok refki klatka w klatkę.
+- Gdzie są efekty:
+  - **aura:** pionowe sierpy wokół gracza, kropki i gwiazdki w górę;
+  - **wyloty z portali:** wir wokół wylotu;
+  - **wbicia mieczy:** płaski wir, ciasny pionowy wir, odłamki, kopuła, dym, kropki;
+  - **trafienia manekina:** pionowe sierpy;
+  - **mocniejsze trafienia:** odłamki i kopuła;
+  - **miecz-bohater:** linie energii pełzną do miejsca wbicia, impact frame z rastrem na 2 klatki;
+  - **fala z bramy:** wir, płaska kopuła, pół-pierścienie;
+  - **kolos:** w czasie zawieszenia linie energii pełzną przez plac. Przy wbiciu: czarna i biała klatka, impact frame z rastrem (3 klatki), negatyw, sylwetka, potem w kolorze: wiry, odłamki, dwie kopuły, trzy chromowe fale, pół-pierścienie, 8 fontann z bliźniakami, dym, kropki, a na końcu bruzdy.
+- Po wbiciu scena zostaje w złotej tonacji (z v4), ale **efekty ją omijają** (`afx.keep_colour()`), żeby zachowały biel, złoto i czerń.
+- Seria kart przy wbiciu skrócona z 17 do 8 klatek, bo refka ma jeden krótki impact frame.
+
+### Przegląd v6 klatka po klatce (2026-12-02)
+
+Poprawione po przeglądzie:
+- **Linie energii były pod posadzką placu.** Płyty leżą na 0,11–0,12 studa, a linie na 0,04, więc było widać tylko kreski w fugach. Teraz domyślnie `z=0.2` w `afx.ground_lines`. Dotyczy też linii przy mieczu-bohaterze.
+- **Kamera zawieszenia była za nisko** (1,2 studa): posadzka zajmowała cienki pasek kadru. Teraz stoi na 2,6 studa i patrzy poziomo, posadzka zajmuje dolną połowę. Linie przy kolosie biegną z boków placu i zza ostrza w polu widzenia, a nie zza kamery, i pełzną równo (`ease=1.0`).
+- **Bez kart błyskawic w czasie spadania** (30,17 i 31,30 s): w jednym ujęciu od bramy do wbicia rwały obraz. Pioruny zostają, ale bez sylwetek.
+- **Poświata zalewała niebo brązową mgłą.** Przy progu 0,95 setki portali (emisja do 2,2) sumowały się w poświatę na całym kadrze: najciemniejsze 10% nieba miało jasność 56/255, a w v5 tylko 2. Teraz próg 2,6, siła 0,8, rozmiar 0,45 (`afx.bloom`). Przez próg przechodzą tylko białe rdzenie efektów (emisja 3,5), portale są znów ostre, a niebo ciemne (22/255). Cały film przerenderowany.
+
+Nauka:
+- poświatę ustawiać progiem powyżej emisji świata (portale, okna, klejnot), tak żeby przechodziły tylko rdzenie efektów, i sprawdzać ciemne tło na liczbach, nie tylko na oko;
+- efekt kładziony na ziemi trzeba sprawdzić względem wysokości posadzki i kąta kamery. Przy kamerze tuż nad ziemią płaskie linie znikają, chyba że biegną w stronę kamery albo są w kadrze przez cały ruch.
+
+## Podgląd v7 (2026-12-02): nauka z refek domeny ognia i czerwonej kuli
+
+Wszystkie 9 propozycji z [[Refki VFX - domena ognia i czerwona kula (2026-12-02)]] (sekcja „Przepis pod nasz finisher”). Zbudowane i wyrenderowane przez Blender MCP w Blenderze Agora (nie w tle), scena zapisana jako `assets/finisher/sword_rain.blend`. Długość 40,7 s (1223 klatki), o 1,3 s dłużej przez słup światła.
+
+- **Ładowanie mocy w zbliżeniu** (`afx.gather`, 3,9–4,9 s): szary wiatr wciągany do środka, złote drobiny lecą do piersi, rdzeń na piersi rośnie, na końcu błysk gwiazdki, a potem czarna klatka i karty.
+- **Cięcia przez efekt** (`afx.wipe`) w 4 miejscach: gest (7,20), przed deszczem (9,93), przed wirem (13,00), przed jelcem (16,90). Każde: klatka smug, klatka kremowa ze złotymi smugami, klatka czarna z kremowymi smugami, klatka smug na nowym ujęciu. Kąt smug inny w każdym cięciu.
+- **Czarny kolczasty wybuch** (`afx.black_burst`) na pierwszym mocnym trafieniu, w miejscu sylwetki.
+- **Przed wbiciem kolosa** (zawieszenie):
+  - złoty okrąg rysowany na placu (`afx.ring_draw`, gwiazdka na czele), pięć linii energii;
+  - implozja: okrąg rozbłyska, linie i okrąg zwijają się w 4 klatki, smugi zbiegają się do punktu pod ostrzem (`afx.converge`);
+  - 3 puste klatki (sam plac i ostrze), potem czarna, biała i karta z rastrem.
+- **Karty z gwiazdami po wbiciu** (`afx.star_card`, 6 klatek): biała z czarnymi gwiazdkami, czarna z białymi, biała ze złotymi, na końcu same drobinki.
+- **Akcent karmazynu i fioletu** (`afx.mat_accent`) i czarne wstęgi w wirach przy bramie i przy kolosie.
+- **Poszarpane końce wstęg:** czoło odsłaniania i znikania falowane szumem, a nie prostą kreską.
+- **Słup światła na ostrzu** (`afx.pillar`), który cienieje do linii przed cięciem na jelec.
+- Efekty nie rzucają cieni (`visible_shadow=False`), bo rdzeń ładowania kładł cień na postać.
+
+Gdzie w filmie (sekundy filmu): ładowanie 3,9–4,9; cięcia 15,1 / 19,5 / 24,4 / 35,5; czarny wybuch 20,6; okrąg i implozja 31,5–32,1, puste klatki 32,07–32,13, karty z gwiazdami 32,33–32,50; słup 33,9–35,0.
+
+### Przegląd v7 klatka po klatce (2026-12-02)
+
+Przejrzane wszystkie 1223 klatki na ponumerowanych arkuszach. Poprawione:
+- **Przez karty cięcia przebijała się rękojeść miecza** lecącego tuż przy kamerze (cięcie 19,5 s). Karty wisiały 1 stud przed kamerą. Teraz `_card_root` stawia je tuż za bliską płaszczyzną cięcia (1,5 × `clip_start`) i zmniejsza w tej samej skali, więc wyglądają tak samo, a nic ze sceny nie wejdzie przed nie. 22 klatki z kartami przerenderowane w Blenderze Agora.
+
+Bez zmian, do oceny Agora: biała kreska (krawędź fali startu widziana z boku) wisi w kadrze przez ok. 1,5 s po wystrzale (5,2–6,6 s); była już w v6.
+
+Nauka: wszystko, co przyczepione do kamery (karty, plansze), stawiać tuż za `clip_start`, a nie na sztywnej odległości, bo w ujęciach lotu obiekty bywają bliżej obiektywu niż karta.
+
+## Uwagi Agora do podglądu v7 (2026-12-02)
+
+> „Zajebiście, jest bardzo duża poprawa.”
+
+Co to potwierdza (trzymać się tego dalej):
+- Kierunek z refek battlegrounds jest właściwy: cięcia przez efekt zamiast zwykłych cięć, ładowanie z ruchem do środka, okrąg i implozja z pustymi klatkami przed huknięciem, karty z gwiazdami, akcent karmazynu, skutek, który cienieje. Przepisy: [[VFX w Blenderze - styl komiksowy (do opracowania)]], sekcja „Dodatki v7”.
+- Sposób pracy, który dał tę poprawę:
+  1. Refka klatka po klatce, przy natywnym fps.
+  2. Ponumerowane propozycje spisane pod nasz finisher.
+  3. Każda propozycja jako osobna funkcja w `anime_fx.py`, sprawdzona na klatkach testowych.
+  4. Render przez Blender MCP u Agora.
+  5. Przegląd wszystkich klatek, poprawki i dopiero wtedy wysyłka.
+- Biała kreska fali startu (5,2–6,6 s) nie przeszkadzała na tyle, żeby ją wymienić; zostaje, dopóki Agor nie powie inaczej.
 
 ## Otwarte pytania (do Agora)
 

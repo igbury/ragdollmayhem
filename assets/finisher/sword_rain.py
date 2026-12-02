@@ -45,8 +45,52 @@ REPO = find_repo()
 rng = random.Random(7)
 
 
-def F(t):  # seconds -> Blender frame
-    return int(round(t * FPS)) + 1
+# Story time and film time. The storyboard below is written in story seconds (v3's 20 s timeline, which
+# now starts at -1.0 with a longer walk). WARP maps them onto the ~40 s film (v4, Agor 2026-12-01: "about
+# 40 s"): calm beats breathe (slope 2-4), snaps, launches and impacts keep full speed (slope 1), and a hold
+# spreads a sliver of story over many frames, so everything freezes (the anime hold before or at contact).
+# No slope is below 1, so two story keys never land on one film frame. Vault: "Impact frame'y w anime".
+RAIN_HOLD = (12.20, 12.2005)  # the last, hardest rain hit: a 6-frame hit-stop on contact
+SLAM_HOLD = (15.685, 15.69)   # the colossus' tip just above the ground: a 12-frame hold before contact
+TIP_KEYS = [(13.70, 182), (14.20, 182), (14.45, 173), (14.70, 152), (15.10, 105), (15.30, 62), (15.62, 15), (15.75, -10)]
+# v5 (Agor on v4): the close-up before T/Y lasts about 1 s (was 3.2); the colossus' gate, its slow way out
+# and the plaza's scale shot get 3x (13.7-15.1).
+# v7 (the red-orb and fire references): the hold grows to 0.7 s (a ring drawn round the blow, the implosion and
+# three empty frames before the black one) and the aftermath by 1 s (a light pillar thinning to a hairline).
+WARP = [(-1.0, 0.0), (1.58, 2.58), (2.00, 3.84), (2.77, 4.70), (2.93, 4.86), (6.80, 14.535), (7.20, 15.135),
+        (9.90, 19.455), (RAIN_HOLD[0], 22.675), (RAIN_HOLD[1], 22.875), (12.30, 23.0143), (13.70, 25.8143),
+        (14.70, 28.8143), (15.10, 30.0143), (15.62, 31.3143), (SLAM_HOLD[0], 31.4118), (SLAM_HOLD[1], 32.1118),
+        (15.75, 32.1718), (16.90, 35.4718), (17.60, 36.8718), (17.85, 37.4968), (20.0, 40.7218)]
+
+
+def W(t):  # story seconds -> film seconds
+    if t <= WARP[0][0]:
+        return WARP[0][1] + t - WARP[0][0]
+    for (a, wa), (b, wb) in zip(WARP, WARP[1:]):
+        if t <= b:
+            return wa + (wb - wa) * (t - a) / (b - a)
+    return WARP[-1][1] + t - WARP[-1][0]
+
+
+def story(tf):  # film seconds -> story seconds
+    if tf <= WARP[0][1]:
+        return WARP[0][0] + tf - WARP[0][1]
+    for (a, wa), (b, wb) in zip(WARP, WARP[1:]):
+        if tf <= wb:
+            return a + (b - a) * (tf - wa) / (wb - wa)
+    return WARP[-1][0] + tf - WARP[-1][1]
+
+
+def F(t):  # story seconds -> Blender frame
+    return int(round(W(t) * FPS)) + 1
+
+
+def after(t, frames):  # the story time `frames` film frames after t (before it if negative)
+    return story(W(t) + frames / FPS)
+
+
+def t_of(f):  # Blender frame -> story seconds
+    return story((f - 1) / FPS)
 
 
 C = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))  # Roblox <-> Blender, its own inverse
@@ -62,17 +106,19 @@ def lin(c):
 
 # Timeline (seconds), storyboard v1 ---------------------------------------------------------------------
 MARKS = [
-    (0.00, "Start"), (1.20, "Launch"), (2.77, "TSnap"), (2.93, "Impact1"), (3.10, "Night"), (3.60, "PortalsBloom"),
-    (4.20, "PortalWall"), (5.30, "DomeReveal"), (6.80, "Flash1"), (7.20, "Point"), (7.25, "RainStart"),
-    (8.40, "LookUp"), (9.10, "Shatter"), (9.93, "RainHits"), (11.00, "ImpactFrames"), (12.30, "DomeSketch"),
-    (12.40, "ColourBack"), (12.70, "SwordField"), (13.00, "Vortex"), (14.00, "Storm"), (14.47, "TipGlint"),
-    (14.90, "Title"), (15.30, "Sepia1"), (15.75, "Slam"), (15.80, "Zigzag"), (16.20, "Sepia2"),
-    (16.90, "Guard"), (17.35, "GemSparks"), (17.60, "Whiteout"), (17.85, "Aftermath"), (18.90, "PlayerLand"),
+    (-1.00, "Start"), (1.20, "Launch"), (2.77, "TSnap"), (2.93, "Impact1"), (3.10, "Night"), (3.60, "PortalsBloom"),
+    (4.20, "PortalWall"), (5.30, "DomeReveal"), (6.40, "WidePoint"), (7.20, "Point"), (7.22, "RainStart"),
+    (7.74, "FollowSword"), (8.40, "FirstLanding"), (8.67, "LookUp"), (9.10, "Volley2"), (9.93, "RainHits"), (11.00, "ImpactFrames"), (12.30, "DomeSketch"),
+    (12.40, "ColourBack"), (12.70, "SwordField"), (13.00, "Vortex"), (13.70, "Gate"), (14.08, "GateOpens"), (14.47, "TipGlint"),
+    (14.70, "ScaleShot"),
+    (14.90, "Title"), (15.30, "Sepia1"), (SLAM_HOLD[0], "HoldTip"), (15.75, "Slam"), (15.80, "Zigzag"), (16.20, "Sepia2"),
+    (16.90, "Guard"), (17.35, "GemSparks"), (17.30, "PullBack"), (17.85, "Aftermath"), (18.90, "PlayerLand"),
     (19.40, "ToFirstPerson"), (20.00, "End"),
 ]
 NIGHT_T = 3.10
 HOVER = Vector((0, 30, 7))
 COLOSSUS_AT = Vector((-8, 0, -5))
+GATE_AT = COLOSSUS_AT + Vector((0, 178, 0))  # v5: the colossus comes out of a gate in the clouds right above its mark
 DOME_R = 70.0
 RUNE_Y = 68.0
 
@@ -187,8 +233,12 @@ def link(ob):
     return ob
 
 
+MAT_BY_NAME = {}  # this build's materials by short name: the models' palette maps onto them
+
+
 def material(name, rgb, emit=0.0, outline=False, rough=0.55, metal=0.0):
     m = bpy.data.materials.new("SR_" + name)
+    MAT_BY_NAME[name] = m
     try:
         m.use_nodes = True
     except Exception:
@@ -212,16 +262,31 @@ def material(name, rgb, emit=0.0, outline=False, rough=0.55, metal=0.0):
 
 
 INK = material("Ink", (10, 10, 14), outline=True)
+HERO_INK = material("HeroInk", (10, 10, 14), outline=True)  # the characters' own outline: silhouettes take it
+INK["fx_ink"] = HERO_INK["fx_ink"] = HERO_INK["fx_hero"] = 1.0
 GOLD = material("Gold", (255, 180, 40), emit=0.35, rough=0.3, metal=0.5)
 GOLD_DARK = material("GoldDark", (170, 100, 20), emit=0.15, rough=0.35, metal=0.5)
+GOLD["fx_hero"] = GOLD_DARK["fx_hero"] = 1.0  # the swords are the action: black in silhouette cards
 GLOW = material("Glow", (255, 205, 90), emit=2.2)
 GLOW_WHITE = material("GlowWhite", (255, 246, 220), emit=4.0)
-PORTAL_RIM = material("PortalRim", (255, 160, 30), emit=1.5)
-PORTAL_IN = material("PortalInner", (255, 196, 80), emit=1.25)
+PORTAL_RIM = material("PortalRim", (255, 160, 30), emit=2.2)  # Agor: a bit more glow
+PORTAL_IN = material("PortalInner", (255, 196, 80), emit=1.8)
+PORTAL_HALO = material("PortalHalo", (255, 170, 50), emit=1.6)
+_hn = PORTAL_HALO.node_tree.nodes
+_mix, _tr = _hn.new("ShaderNodeMixShader"), _hn.new("ShaderNodeBsdfTransparent")
+_out = next(n for n in _hn if n.type == "OUTPUT_MATERIAL")
+_bsdf = next(n for n in _hn if n.type == "BSDF_PRINCIPLED")
+_mix.inputs[0].default_value = 0.4  # 40 % halo over the night sky
+PORTAL_HALO.node_tree.links.new(_tr.outputs[0], _mix.inputs[1])
+PORTAL_HALO.node_tree.links.new(_bsdf.outputs[0], _mix.inputs[2])
+PORTAL_HALO.node_tree.links.new(_mix.outputs[0], _out.inputs["Surface"])
+try:
+    PORTAL_HALO.surface_render_method = "BLENDED"
+except (AttributeError, TypeError):
+    pass
 GRIP = material("Grip", (90, 30, 34))
 RIBBON = material("Ribbon", (220, 30, 40), emit=0.5)
 ROCK = material("Rock", (78, 72, 70))
-CLOUD = material("Cloud", (34, 36, 46), rough=1.0)
 BOLT = material("Bolt", (200, 220, 255), emit=8.0)
 BEAM = material("Beam", (255, 248, 225), emit=4.0)
 WAVE = material("Wave", (255, 245, 220), emit=2.5)
@@ -334,115 +399,113 @@ def empty(name, loc=(0, 0, 0), parent=None):
     return ob
 
 
-# Swords: our own design. Local axes (Blender): the tip down -Z, the guard's centre at the origin, the
-# grip up +Z, the blade's flat faces looking along +-Y. A golden blade with a bevelled edge and glowing
-# diamond runes down its middle, swept-up guard wings, a white gem in the guard, a wrapped red grip and a
-# gem pommel. Slots: 0 gold, 1 dark gold, 2 glow, 3 white glow, 4 grip, 5 ink.
-SWORD_MATS = [GOLD, GOLD_DARK, GLOW, GLOW_WHITE, GRIP, INK]
+# The models: assets/finisher/models/build_models.py builds every object of the finisher from the brief in
+# the vault ("Finisher - deszcz mieczy - brief modeli") into sword_rain_models.blend, in metres with the
+# swords' tips at their origins. Here they come in as studs, their palette swapped for this build's comic
+# materials by name, assembled into the meshes the animation below moves, each with a black inverted hull.
+MODELS_BLEND = os.path.join(REPO, "assets", "finisher", "models", "sword_rain_models.blend")
+M2S = 1 / 0.28  # metres -> studs
+MODEL = {}  # model object name -> (its mesh in studs, its rest place in its assembly in studs)
 
 
-def blade_rings(L, W, T, zig=0.0):
-    def ring(z, w, t):
-        e = w * 0.18
-        dx = zig_x(z) if zig else 0.0
-        return [(w / 2 + dx, 0, z), (w / 2 - e + dx, t / 2, z), (-w / 2 + e + dx, t / 2, z),
-                (-w / 2 + dx, 0, z), (-w / 2 + e + dx, -t / 2, z), (w / 2 - e + dx, -t / 2, z)]
-
-    def zig_x(z):  # a lightning-bolt bend: a triangle wave down the blade
-        u = (-z / L) / 0.23
-        tri = 2 * abs(u - math.floor(u + 0.5))
-        return zig * (tri * 2 - 1) * W
-
-    steps = 14 if zig else 4
-    rings = []
-    for i in range(steps + 1):
-        u = i / steps
-        z = -0.02 * L - u * 0.80 * L
-        w = W * (0.9 + 0.1 * min(1, u * 6)) * (1 - 0.12 * u)
-        rings.append(ring(z, w, T * (1 - 0.15 * u)))
-    tip_dx = zig_x(-L) if zig else 0.0
-    rings.append([(tip_dx, 0, -L)])
-    return rings
+def model_material(m):
+    short = m.name[5:].split(".")[0]  # SR_M_Gold(.001) -> Gold
+    own = MAT_BY_NAME.get(short)
+    if own is None:
+        own = material(short, tuple(m["rgb"]), emit=m["emit"], rough=m["rough"], metal=m["metal"])
+    if m.get("hero"):
+        own["fx_hero"] = 1.0
+    return own
 
 
-def sword_geo(L, W, T, parts=("blade", "hilt"), zig=0.0):
-    g = Geo()
-    if "blade" in parts:
-        g.loft(blade_rings(L, W, T, zig), 0, cap_start=True)
-        # runes: diamonds on both faces, sitting just off the flat
-        n = 6
-        for k in range(n):
-            z = -0.14 * L - k * (0.62 * L / (n - 1))
-            h, w = W * 0.32, W * (0.16 if k % 2 else 0.22)
-            for side in (1, -1):
-                y = side * (T / 2 * (1 - 0.15 * (0.14 + k * 0.124)) + 0.004 * W + 0.002)
-                pts = [(0, y, z + h / 2), (w / 2, y, z), (0, y, z - h / 2), (-w / 2, y, z)]
-                g.add(pts, [(0, 1, 2, 3)], 2)
-    if "hilt" in parts:
-        gh = W * 0.26  # guard height
-        g.box((0, 0, gh / 2), (W * 1.25, T * 2.4, gh), 0)
-        for s in (1, -1):  # swept wings
-            rot = Matrix.Rotation(math.radians(-22 * s), 3, "Y")
-            g.box((s * W * 0.92, 0, gh * 0.75), (W * 0.75, T * 1.9, gh * 0.7), 1, rot)
-            g.octa((s * W * 1.32, 0, gh * 1.25), W * 0.1, T * 0.9, W * 0.22, 0)
-        g.octa((0, 0, gh / 2), W * 0.16, T * 1.6, W * 0.2, 3)  # the gem through the guard
-        grip = max(1.1, 0.2 * L)
-        oct_r = W * 0.13
-        ring = [(oct_r * math.cos(math.pi / 4 * i + math.pi / 8), oct_r * math.sin(math.pi / 4 * i + math.pi / 8)) for i in range(8)]
-        g.loft([[(x, y, gh) for x, y in ring], [(x, y, gh + grip) for x, y in ring]], 4)
-        for k in range(3):
-            z0 = gh + grip * (0.2 + 0.3 * k)
-            g.loft([[(x * 1.25, y * 1.25, z0) for x, y in ring], [(x * 1.25, y * 1.25, z0 + grip * 0.05) for x, y in ring]], 1)
-        g.octa((0, 0, gh + grip + W * 0.18), W * 0.2, W * 0.2, W * 0.24, 0)
-        g.octa((0, 0, gh + grip + W * 0.18), W * 0.1, W * 0.22, W * 0.1, 2)
-    return g
+COL_GOLD = material("ColossusGold", (255, 150, 45), emit=1.1, rough=0.3, metal=0.5)  # glows against the night
+COL_GOLD_DARK = material("ColossusGoldDark", (200, 100, 25), emit=0.5, rough=0.35, metal=0.5)
+COL_GOLD["fx_hero"] = COL_GOLD_DARK["fx_hero"] = 1.0  # the colossus stands out in silhouettes and the void
+with bpy.data.libraries.load(MODELS_BLEND, link=False) as (_src, _dst):
+    _dst.objects = [n for n in _src.objects if n.startswith("SR_") and not n.endswith("_Outline")]
+for _ob in _dst.objects:
+    _me = _ob.data
+    _me.transform(Matrix.Scale(M2S, 4))
+    for _i, _m in enumerate(_me.materials):
+        _me.materials[_i] = model_material(_m)
+    MODEL[_ob.name] = (_me, Vector(_ob["rest"]) * M2S)
+    bpy.data.objects.remove(_ob)
+NO_HULL = ("Glow", "GlowWhite", "Window", "Ink")
+
+
+def model_mesh(name, parts, M=None, hull=0.0):
+    """Model parts (each at its rest place) as one mesh with M applied, plus a hull `hull` studs thick."""
+    M = M or Matrix()
+    verts, faces, mis, mats, sharp = [], [], [], [], set()
+    for part in parts:
+        me, rest = MODEL[part]
+        base = len(verts)
+        remap = []
+        for m in me.materials:
+            if m not in mats:
+                mats.append(m)
+            remap.append(mats.index(m))
+        verts += [M @ (v.co + rest) for v in me.vertices]
+        faces += [tuple(i + base for i in poly.vertices) for poly in me.polygons]
+        mis += [remap[poly.material_index] for poly in me.polygons]
+        sharp |= {frozenset((e.vertices[0] + base, e.vertices[1] + base)) for e in me.edges if e.use_edge_sharp}
+
+    def make(vs, fs, ms):
+        out = bpy.data.meshes.new(name)
+        out.from_pydata([tuple(v) for v in vs], [], fs)
+        for m in mats:
+            out.materials.append(m)
+        for poly, mi in zip(out.polygons, ms):
+            poly.material_index = mi
+            poly.use_smooth = mats[mi] is not INK
+        for e in out.edges:
+            e.use_edge_sharp = frozenset(e.vertices) in sharp
+        return out
+    me = make(verts, faces, mis)
+    if not hull:
+        return me
+    if INK not in mats:
+        mats.append(INK)
+    ink = mats.index(INK)
+    bare = {i for i, m in enumerate(mats) if m.name[3:].split(".")[0] in NO_HULL}
+    shell_v = [v.co + v.normal * hull for v in me.vertices]
+    base = len(verts)
+    shell_f = [tuple(reversed([i + base for i in f])) for f, mi in zip(faces, mis) if mi not in bare]
+    bpy.data.meshes.remove(me)
+    return make(verts + shell_v, faces + shell_f, mis + [ink] * len(shell_f))
+
+
+def unit_mesh(name, part, hull=0.0, flat_base=False):
+    """A model fitted into a unit box round the origin (rubble), or over a 2 x 2 footprint on z=0, 1 high (clouds)."""
+    me = MODEL[part][0]
+    lo = Vector([min(v.co[k] for v in me.vertices) for k in range(3)])
+    hi = Vector([max(v.co[k] for v in me.vertices) for k in range(3)])
+    c, ext = (lo + hi) / 2, hi - lo
+    if flat_base:
+        return model_mesh(name, [part], Matrix.Diagonal((2 / ext.x, 2 / ext.y, 1 / ext.z, 1)) @ Matrix.Translation((-c.x, -c.y, -lo.z)))
+    return model_mesh(name, [part], Matrix.Scale(1 / max(ext), 4) @ Matrix.Translation(-c), hull)
 
 
 SMALL = dict(L=5.2, W=0.62, T=0.14)
 SMALL_LEN = SMALL["L"]
-small_mesh = sword_geo(**SMALL).mesh("SR_SwordMesh", SWORD_MATS, hull=0.05, ink_slot=5, no_hull=(2,))
 MEDIUM = dict(L=40, W=6.0, T=1.2)
-medium_mesh = sword_geo(**MEDIUM).mesh("SR_MediumMesh", SWORD_MATS, hull=0.28, ink_slot=5, no_hull=(2,))
 COL = dict(L=90.0, W=12.0, T=2.4)
-COL_GOLD = material("ColossusGold", (255, 150, 45), emit=1.1, rough=0.3, metal=0.5)  # glows against the night
-COL_GOLD_DARK = material("ColossusGoldDark", (200, 100, 25), emit=0.5, rough=0.35, metal=0.5)
-COL_MATS = [COL_GOLD, COL_GOLD_DARK] + SWORD_MATS[2:]
-col_blade = sword_geo(**COL, parts=("blade",)).mesh("SR_ColBlade", COL_MATS, hull=0.5, ink_slot=5, no_hull=(2,))
-col_zig = sword_geo(**COL, parts=("blade",), zig=0.55).mesh("SR_ColZig", COL_MATS, hull=0.5, ink_slot=5, no_hull=(2,))
-col_hilt = sword_geo(**COL, parts=("hilt",)).mesh("SR_ColHilt", COL_MATS, hull=0.5, ink_slot=5, no_hull=(2,))
-
-
-def portal_mesh():  # local +Z is the face; radius 1: concentric gold rings round a white-hot middle
-    g = Geo()
-    g.annulus(0.9, 1.0, 40, 0)
-    g.annulus(0.72, 0.78, 36, 1, z=0.01)
-    g.annulus(0.55, 0.58, 32, 0, z=0.02)
-    g.disc(0.3, 24, 2, z=0.03)
-    return g.mesh("SR_PortalMesh", [PORTAL_RIM, PORTAL_IN, GLOW_WHITE])
-
-
-def rune_circle_mesh():  # radius 1, our own geometric marks (no real script)
-    g = Geo()
-    for r0, r1 in ((0.97, 1.0), (0.9, 0.92), (0.62, 0.66), (0.3, 0.33), (0.12, 0.14)):
-        g.annulus(r0, r1, 96, 0)
-    for i in range(60):  # ticks
-        a = 2 * math.pi * i / 60
-        g.annulus(0.66, 0.9 if i % 5 == 0 else 0.74, 1, 0, a0=a - 0.006, a1=a + 0.006, closed=False)
-    for i in range(24):  # diamond glyphs between the rings
-        a = 2 * math.pi * (i + 0.5) / 24
-        c = Vector((0.82 * math.cos(a), 0.82 * math.sin(a), 0))
-        t, n = Vector((-math.sin(a), math.cos(a), 0)), Vector((math.cos(a), math.sin(a), 0))
-        s = 0.035 if i % 2 else 0.05
-        g.add([c + n * s * 1.4, c + t * s, c - n * s * 1.4, c - t * s], [(0, 1, 2, 3)], 1)
-    for k in range(2):  # a six-pointed star of thin bars inside the middle ring
-        for j in range(3):
-            a0 = 2 * math.pi * (j / 3) + k * math.pi / 3 + math.pi / 2
-            p0 = Vector((0.6 * math.cos(a0), 0.6 * math.sin(a0), 0))
-            p1 = Vector((0.6 * math.cos(a0 + 2 * math.pi / 3), 0.6 * math.sin(a0 + 2 * math.pi / 3), 0))
-            d = (p1 - p0).normalized()
-            nrm = Vector((-d.y, d.x, 0)) * 0.012
-            g.add([p0 + nrm, p1 + nrm, p1 - nrm, p0 - nrm], [(0, 1, 2, 3)], 0)
-    return g.mesh("SR_RuneMesh", [PORTAL_RIM, GLOW_WHITE])
+# Every sword mesh (Blender axes): the tip down -Z at -L, the guard's foot at the origin, the grip up +Z, the
+# flats facing +-Y.
+small_mesh = model_mesh("SR_SwordMesh", ["SR_Sword_Small"], Matrix.Translation((0, 0, -SMALL_LEN)), hull=0.05)
+medium_mesh = model_mesh("SR_MediumMesh", ["SR_Sword_Medium_Blade", "SR_Sword_Medium_Hilt", "SR_Sword_Medium_Runes_Neon"],
+                         Matrix.Translation((0, 0, -MEDIUM["L"])), hull=0.28)
+COL_DOWN = Matrix.Translation((0, 0, -COL["L"]))
+col_blade = model_mesh("SR_ColBlade", ["SR_Colossus_Blade", "SR_Colossus_Runes_Neon"], COL_DOWN, hull=0.5)
+col_zig = model_mesh("SR_ColZig", ["SR_Colossus_Edge_Zig"], COL_DOWN, hull=0.5)
+col_hilt = model_mesh("SR_ColHilt", ["SR_Colossus_Guard", "SR_Colossus_Grip", "SR_Colossus_Pommel"], COL_DOWN, hull=0.5)
+GEM_REST = MODEL["SR_Colossus_Gem"][1]
+col_gem = model_mesh("SR_ColGem", ["SR_Colossus_Gem"], Matrix.Translation(-GEM_REST))  # round its own centre
+GEM_Z = GEM_REST.z - COL["L"]  # the gem's centre above the guard's foot
+portal_me = model_mesh("SR_PortalMesh", ["SR_Portal_Small"], Matrix.Rotation(math.pi, 4, "X") @ Matrix.Scale(1 / M2S, 4))  # radius 1 stud, face +Z
+RUNE_R = 5.2 * M2S
+rune_me = model_mesh("SR_RuneMesh", ["SR_RuneCircle_Rings", "SR_RuneCircle_Glyphs_Neon", "SR_RuneCircle_Rays"],
+                     Matrix.Rotation(math.pi, 4, "X") @ Matrix.Scale(1 / RUNE_R, 4))  # radius 1, face +Z
 
 
 def cylinder_mesh(name, mat, n=16):  # radius 1, from z=0 to z=1
@@ -614,29 +677,35 @@ for t, e in ((0, 0), (7.2, 0), (9.0, 3e3), (13.0, 3e3), (13.5, 1.5e3)):
 g = Geo()
 g.add([(-400, -400, 0), (400, -400, 0), (400, 400, 0), (-400, 400, 0)], [(0, 1, 2, 3)], 0)
 obj("Ground", g.mesh("SR_Ground", [material("Grass", (58, 92, 52), rough=0.9)]))
-g = Geo()
-g.disc(20, 48, 0, z=0.03)
-obj("Plaza", g.mesh("SR_Plaza", [material("Stone", (96, 92, 86), rough=0.9)]))
-WALL = [material("Wall1", (196, 170, 130)), material("Wall2", (160, 150, 140)), material("Wall3", (190, 130, 100))]
-ROOF = material("Roof", (120, 60, 46))
-WINDOW = material("Window", (255, 200, 110), emit=1.5)
+obj("Plaza", model_mesh("SR_PlazaMesh", ["SR_Plaza"]))
+HOUSE_KIT = [model_mesh("SR_House%s" % k, ["SR_House_%s_%s" % (k, part) for part in ("Walls", "Roof", "Windows_Neon")], hull=0.12)
+             for k in "ABC"]
+HOUSE_W = [3.4 * M2S, 2.9 * M2S, 4.2 * M2S]  # the kit's wall widths in studs
 HOUSES = [(math.radians(70 + 230 * i / 9) + rng.uniform(-0.08, 0.08), rng.uniform(30, 46)) for i in range(10)]
 HOUSES += [(math.radians(a), rng.uniform(82, 96)) for a in (-40, -15, 10, 35)]  # far off behind the cameras' side
+CRACK_HOUSE, CRACK_T = -1, 16.66  # v6: the window-crack cutaway is gone (Agor: a shot out of nowhere)
 for i, (az, d) in enumerate(HOUSES):  # houses round the plaza, their lit windows facing in; none where a camera stands
-    w, h, dep = rng.uniform(9, 15), rng.uniform(7, 12), rng.uniform(8, 12)
-    g = Geo()
-    g.box((0, 0, h / 2), (w, dep, h), 0)
-    g.loft([[(-w / 2 - 0.6, -dep / 2 - 0.6, h), (w / 2 + 0.6, -dep / 2 - 0.6, h), (w / 2 + 0.6, dep / 2 + 0.6, h), (-w / 2 - 0.6, dep / 2 + 0.6, h)],
-            [(-w / 2, 0, h + w * 0.35), (w / 2, 0, h + w * 0.35), (w / 2, 0, h + w * 0.35), (-w / 2, 0, h + w * 0.35)]], 1)
-    for k in range(3):
-        for row in (0.35, 0.7):
-            g.box(((k - 1) * w * 0.3, -dep / 2 - 0.05, h * row), (w * 0.12, 0.1, h * 0.14), 2)
-    house = obj("House%d" % i, g.mesh("SR_House%d" % i, [WALL[i % 3], ROOF, WINDOW, INK], hull=0.12, ink_slot=3, no_hull=(2,)))
+    w, h, dep = rng.uniform(9, 15), rng.uniform(7, 12), rng.uniform(8, 12)  # (drawn as before: what follows keeps its luck)
+    k = i % 3
+    house = obj("House%d" % i, HOUSE_KIT[k])
+    s = max(0.85, min(1.2, w / HOUSE_W[k]))
+    house.scale = (s, s, s)
     p = Vector((d * math.sin(az), 0, d * math.cos(az)))
     house.location = to_b(p)
     house.rotation_mode = "QUATERNION"
     inward = to_b(-p).normalized()  # local -Y (the window wall) faces the plaza
     house.rotation_quaternion = (-inward).to_track_quat("Y", "Z")
+    if i == CRACK_HOUSE:  # its windows on their own, whole and then cracked, for the cutaway after the slam
+        house.data = model_mesh("SR_HouseBare", ["SR_House_A_Walls", "SR_House_A_Roof"], hull=0.12)
+        win_whole = obj("CrackWindows", model_mesh("SR_CrackWinWhole", ["SR_House_A_Windows_Neon"]), (0, 0, 0), house)
+        win_broken = obj("CrackWindowsBroken", model_mesh("SR_CrackWinBroken", ["SR_House_A_Windows_Broken"]), (0, 0, 0), house)
+        for _t, _s in ((-1.0, 1.0), (CRACK_T - 1 / FPS, 1.0), (CRACK_T, 0.0)):
+            key_scale(win_whole, _t, _s)
+        interp(win_whole, "CONSTANT")
+        show_between(win_broken, CRACK_T, None)
+        _w = Matrix.LocRotScale(house.location, house.rotation_quaternion, house.scale)
+        CRACK_TGT = to_b(_w @ Vector((0, -1.4 * M2S, 1.95 * M2S)))  # the middle window upstairs
+        CRACK_EYE = to_b(_w @ Vector((0.9, -1.4 * M2S - 7.0, 1.95 * M2S + 0.5)))
 
 
 # Characters -------------------------------------------------------------------------------------------
@@ -688,7 +757,8 @@ def outline(ob, thickness=0.06):
 def part_box(name, size_r, centre_r, mat, rig, bone, bevel=0.08):
     g = Geo()
     g.box(to_b(centre_r), (size_r[0], size_r[2], size_r[1]), 0)
-    ob = obj(name, g.mesh("SR_" + name, [mat, INK]))
+    mat["fx_hero"] = 1.0  # every part box is a character's: a hero for the comic frame looks
+    ob = obj(name, g.mesh("SR_" + name, [mat, HERO_INK]))
     if bevel:
         bv = ob.modifiers.new("Bevel", "BEVEL")
         bv.width, bv.segments = bevel, 2
@@ -707,6 +777,7 @@ for part, rgb in P_LOOK.items():
     m = P_MATS.setdefault(rgb, material("Player%d" % len(P_MATS), rgb))
     part_box("Player_" + part, SIZE[part], CENTRE[part], m, PLAYER, part)
 FACE = material("Face", (20, 20, 24))
+FACE["fx_hero"] = 1.0
 for sx in (-0.22, 0.22):
     part_box("Player_Eye", (0.14, 0.22, 0.04), CENTRE["Head"] + Vector((sx, 0.12, -0.6)), FACE, PLAYER, "Head", bevel=0)
 part_box("Player_Grin", (0.42, 0.08, 0.04), CENTRE["Head"] + Vector((0, -0.22, -0.6)), FACE, PLAYER, "Head", bevel=0)
@@ -735,7 +806,7 @@ if obj_path and os.path.exists(obj_path):
     for part, (verts, faces) in load_dummy_parts(obj_path).items():
         g = Geo()
         g.add([to_b(CENTRE[part] + Vector(v)) for v in verts], faces, 0)
-        me = g.mesh("SR_Dummy_" + part, [D_SKIN, INK])
+        me = g.mesh("SR_Dummy_" + part, [D_SKIN, HERO_INK])
         for poly in me.polygons:
             poly.use_smooth = True
         ob = obj("Dummy_" + part, me)
@@ -783,10 +854,10 @@ STAND = pose(root=((0, STAND_Y, 13.0), (0, 0, 0)), waist=V(-3), neck=V(2), bothH
              bothShoulder=V(6, 0, -6), bothElbow=V(15), bothWrist=V(0))
 PK = []
 WALK_SPEED, STRIDE_T = 2.9, 0.8
-for i in range(0, 37, 3):  # 0 .. 1.2 s: a slow, sure stride towards the dummy
+for i in range(-30, 37, 3):  # -1.0 .. 1.2 s: a slow, sure stride towards the dummy
     t = i / FPS
     ph = t / STRIDE_T * 2 * math.pi
-    a = min(1.0, (t + 0.1) / 0.3)
+    a = min(1.0, (t + 1.1) / 0.3)
     s = math.sin(ph)
     PK.append((t, pose(root=((0, STAND_Y - 0.05 + 0.08 * abs(math.cos(ph)) * a, 13.0 - WALK_SPEED * t), (0, 0, 0)),
                        waist=V(-2 * a, 6 * s * a), neck=V(2, -4 * s * a),
@@ -850,34 +921,108 @@ STUN = pose(root=((0, STAND_Y - 0.15, 0), (180, -4, 0)), waist=V(-14), neck=V(-1
 KNEEL = pose(root=((0, 2.15, 0.3), (180, -8, 0)), waist=V(-35), neck=V(-30, 10, 8), bothHip=V(-5, 0, 6), bothKnee=V(-95), bothAnkle=V(-20),
              bothShoulder=V(25, 0, -4), bothElbow=V(10), bothWrist=V(0))
 DK = []
-for i in range(0, 29):  # sway 0 .. 9.8 s
+for i in range(-3, 29):  # sway -1.0 .. 9.8 s
     t = i * 0.35
     s = 1 if i % 2 else -1
     DK.append((t, pose(STUN, root=((0.08 * s, STAND_Y - 0.15, 0), (180 + 6 * s, -4, 5 * s)), neck=V(-18, 4 * s, 12 - 14 * s))))
 HITS = [10.05, 10.30, 10.47, 10.70, 10.85, 11.08, 11.22, 11.45, 11.60, 11.83, 12.00, 12.20]
+
+
+def ease(u):  # how far along its flight a rain sword is at u (0..1): it leaves fast and keeps gathering speed
+    return 0.15 * u + 0.85 * u * u
+
+
+# v5 (Agor on v4 at 17-19 s: "a weird cut, you can't tell what's happening, the camera jumps about"): one
+# clear line from the point to the first landing. Wide: the player small against the dome points down; a cut
+# on the gesture to the portals firing; the camera rides down beside one sword until it sticks by the dummy.
+HERO_EL, HERO_AZ = math.radians(58), math.radians(150)
+HERO_PORTAL = Vector((70 * math.cos(HERO_EL) * math.sin(HERO_AZ), 70 * math.sin(HERO_EL), 70 * math.cos(HERO_EL) * math.cos(HERO_AZ)))
+HERO_LAND = Vector((2.3, 0, -1.7))  # beside the dummy, on its back right
+HERO_T = (7.32, 8.40)  # its launch and landing (story)
+HERO_D = (HERO_LAND - HERO_PORTAL).normalized()
+HERO_END = HERO_LAND + HERO_D * (1.8 - SMALL_LEN)  # the guard's place once the tip is 1.8 studs in
+HERO_SIDE = HERO_D.cross(Vector((0, 1, 0))).normalized()
+FOLLOW = (7.74, 8.64)  # the ride down: from once the sword is below the dome to just after it sticks
+
+
+def hero_guard(t):
+    u = max(0.0, min(1.0, (t - HERO_T[0]) / (HERO_T[1] - HERO_T[0])))
+    return HERO_PORTAL.lerp(HERO_END, ease(u))
+
+
+def follow_keys():  # the camera beside the hero sword, ahead of it the plaza rushing up; a kick on the landing
+    keys, f_land, f_end = [], F(HERO_T[1]), F(FOLLOW[1])
+    frames = sorted({f for f in list(range(F(FOLLOW[0]), f_land, 3)) + [f_land, f_land + 1, f_land + 3, f_land + 5, f_end]
+                     if f <= f_end})
+    for f in frames:
+        t = t_of(f)
+        g = hero_guard(t)
+        eye = g + HERO_SIDE * 4.2 - HERO_D * 6.0 + Vector((0, 1.2, 0))
+        eye.y = max(eye.y, 6.5)
+        if eye.length > 62:  # never out among the portals (a frame full of their backs)
+            eye = eye * (62 / eye.length)
+        tgt = g + HERO_D * 9.0
+        amp = {1: 1.0, 3: -0.5, 5: 0.2}.get(f - f_land, 0.0)
+        jolt = Vector((0.45, 0.3, -0.35)) * amp
+        keys.append((t, tuple(eye + jolt), tuple(tgt + jolt * 1.5), 64 + 8 * min(1.0, (t - FOLLOW[0]) / 0.65) - 4 * amp))
+    return keys
+
+
+LAUNCH_EYE = HERO_PORTAL - HERO_PORTAL.normalized() * 18 + HERO_SIDE * 6 + Vector((0, -2, 0))
+LAUNCH_TGT = HERO_PORTAL * (68 / 70)
+HOLD_EYE, HOLD_TGT = (4.0, 2.6, 12.0), (-3.5, 2.6, -2.5)  # low and level: the dummy right, the tip left, the plaza
+# floor in the lower half so the energy tracks crawling to the tip read (v6; at 1.2 studs they were slivers)
+POST_EYE, POST_TGT = (9.0, 6.5, 20.0), (-6.0, 3.0, -4.0)  # after the slam: drawn back and up over the blow
+
+
+def fall_keys():  # the camera follows the falling tip from the gate down to the hold, from the plaza
+    tip = TIP_KEYS
+    def tip_y(t):
+        for (a, ya), (b, yb) in zip(tip, tip[1:]):
+            if a <= t <= b:
+                return ya + (yb - ya) * (t - a) / (b - a)
+        return tip[-1][1]
+    keys, t = [], 15.10
+    e0 = Vector((6.0, 1.6, 15.5))
+    while t < SLAM_HOLD[0] - 0.02:
+        y = tip_y(t)
+        s = max(0.0, min(1.0, (40.0 - y) / 36.5))
+        s = s * s * (3 - 2 * s)
+        u = (t - 15.10) / (SLAM_HOLD[0] - 15.10)
+        eye = e0.lerp(Vector(HOLD_EYE), u * u * (3 - 2 * u))
+        tgt = Vector((-8.0, max(y - 8.0, HOLD_TGT[1]), -5.0)).lerp(Vector(HOLD_TGT), s)
+        keys.append((t, tuple(eye), tuple(tgt), 64 + (46 - 64) * s))
+        t += 0.03
+    return keys
 SHOTS = [  # [(t, eye, target, fov[, roll])]
-    [(0.00, (3.6, 2.7, -6.8), (0, 3.6, 9.5), 38), (1.17, (3.3, 2.7, -6.0), (0, 3.6, 9.3), 36)],
+    [(-1.00, (3.6, 2.7, -6.8), (0, 3.6, 9.5), 38), (1.17, (3.3, 2.7, -6.0), (0, 3.6, 9.3), 36)],
     [(1.20, (10, 1.0, 26), (0, 12.2, 8.5), 64), (1.97, (9.8, 1.0, 25.6), (0, 13, 8.5), 62)],
     [(2.00, (0.35, 31.2, 1.6), (0, 31.3, 7), 46), (2.90, (0.3, 31.3, 2.3), (0, 31.4, 7), 44)],
     [(2.93, (0, 23, 31), (0, 33, 0), 55), (3.60, (0, 22.6, 31.8), (0, 33, 0), 55), (4.17, (0, 22.2, 32.5), (0, 33, 0), 56)],
     [(4.20, (-34, 31, 22), (-52, 47, -28), 62, -6), (5.27, (-32, 32, 17), (-50, 48, -32), 62, -8)],
-    [(5.30, (9, 3.5, 30), (0, 52, -6), 72), (6.20, (12, 3.0, 40), (0, 50, -10), 72), (6.45, (12, 3.0, 40), (0, 48, -10), 72),
-     (6.77, (5, 7, 15), (0, 2.5, 0), 60)],
-    [(6.80, (14, 27.5, 10), (-6, 35, 1), 46), (8.37, (13.3, 27.7, 9.6), (-6, 35, 1), 45)],
-    [(8.40, (-1.4, 3.6, -2.6), (2, 62, 9), 76, 0), (9.90, (-1.3, 3.55, -2.4), (2, 62, 9), 72, 14)],
+    [(5.30, (9, 3.5, 30), (0, 52, -6), 72), (6.37, (12.5, 2.9, 41.5), (0, 50, -10.5), 72)],  # the dome from the plaza
+    [(6.40, (21, 26, 3), (0, 30.5, 7), 46), (7.19, (19, 26.4, 3.6), (0, 30.4, 7), 44)],  # wide: he points down
+    [(7.20, tuple(LAUNCH_EYE), tuple(LAUNCH_TGT), 56), (7.71, tuple(LAUNCH_EYE.lerp(HERO_PORTAL, 0.12)), tuple(LAUNCH_TGT), 54)],
+    follow_keys(),  # down beside one sword
+    [(8.67, (-1.4, 3.6, -2.6), (2, 62, 9), 76, 0), (9.90, (-1.3, 3.55, -2.4), (2, 62, 9), 72, 14)],
     [(9.93, (11, 1.9, 7.5), (0, 3.0, 0), 50), (10.97, (8.8, 1.8, 6.0), (0, 3.0, 0), 48)],
     [(11.00, (0.6, 2.6, 6.2), (0, 3.4, 0), 46), (11.37, (0.6, 2.6, 5.9), (0, 3.4, 0), 46)],
     [(11.40, (-5.5, 6.5, 6.0), (0, 2.6, 0), 44), (11.87, (-5.2, 6.3, 5.7), (0, 2.6, 0), 44)],
     [(11.90, (-7.5, 2.4, -2), (0, 3.0, 0), 48), (12.27, (-7.2, 2.4, -1.8), (0, 3.0, 0), 48)],
     [(12.30, (26, 7, 42), (0, 30, 0), 72), (12.67, (27, 7.5, 43), (0, 29, 0), 72)],
     [(12.70, (3.2, 1.0, 9.0), (0, 2.2, 0), 62), (12.97, (3.1, 1.0, 8.8), (0, 2.2, 0), 62)],
-    [(13.00, (2.2, 1.3, 6.5), (0, 70, -3), 72), (13.97, (2.2, 1.2, 6.5), (0, 90, -3), 72)],
-    [(14.00, (-5.5, 2.0, -1.0), (-8, 160, -5.6), 22), (14.87, (-5.5, 2.0, -1.0), (-8, 160, -5.6), 16)],
-    [(14.90, (-3, 5.5, 14), (-8, 70, -5), 55), (15.27, (-3, 5.6, 13.5), (-8, 70, -5), 54)],
-    [(15.30, (-4.5, 1.6, 3.5), (-8, 70, -5), 60), (15.53, (-4.5, 1.6, 3.4), (-8, 70, -5), 60)],
-    [(15.55, (-1.0, 1.3, 5.5), (-8, 40, -5), 68), (16.87, (-0.6, 1.3, 6.2), (-8, 40, -5), 68)],
-    [(16.90, (-26, 88, 18), (-9, 81, -5), 50), (17.57, (-24.5, 87.4, 16.5), (-9, 81, -5), 48)],
-    [(17.60, (-3.5, 76, 0), (-8, 40, -5), 60), (17.83, (-3.5, 30, 0), (-8, 0, -5), 60)],
+    [(13.00, (2.2, 1.3, 6.5), (0, 70, -3), 72), (13.67, (2.2, 1.2, 6.5), (0, 85, -3), 72)],
+    [(13.70, (125, 12, 110), tuple(GATE_AT), 32), (14.67, (121, 12, 106), tuple(GATE_AT + Vector((0, -22, 0))), 25)],  # the gate
+    [(14.70, (120, 2, 320), (-8, 96, -5), 42), (15.07, (118, 2, 316), (-8, 94, -5), 41)],  # far off: the town tiny below the whole gate
+    # v6 (Agor: the cuts after the fall were too many and unmotivated): ONE shot from the plaza. It follows the
+    # falling tip down from the gate, stops with it in the hold above the ground, takes the slam and stays for
+    # the aftermath, drawing back slowly
+    fall_keys() + [(SLAM_HOLD[0], HOLD_EYE, HOLD_TGT, 46), (15.6899, HOLD_EYE, HOLD_TGT, 45),
+                   (SLAM_HOLD[1], HOLD_EYE, HOLD_TGT, 45), (16.87, POST_EYE, POST_TGT, 54)],
+    # the guard and the gem's sparks, then (Agor on v4: no slide down the blade) a calm pull back from the guard
+    # until the whole sword stands over the town
+    [(16.90, (-26, 88, 18), (-9, 81, -5), 50), (17.30, (-25.3, 87.7, 17.3), (-9, 81, -5), 48),
+     (17.83, (-62, 46, 118), (-8, 46, -5), 56)],
     [(17.85, (24, 2.6, 33), (-4, 22, -4), 55), (19.37, (21, 2.8, 31), (-4, 22, -4), 55)],
     [(19.40, (LAND[0], 4.6, LAND[2]), (-8, 22, -5), 70), (20.0, (LAND[0] - 0.1, 4.6, LAND[2]), (-8, 23, -6), 70)],
 ]
@@ -906,7 +1051,8 @@ for k, h in enumerate(HITS):
                 waist=V(rng.uniform(-30, 15), rng.uniform(-25, 25), rng.uniform(-20, 20)), neck=V(rng.uniform(-30, 25), rng.uniform(-30, 30), rng.uniform(-20, 20)),
                 rShoulder=V(rng.uniform(-60, 120), 0, rng.uniform(20, 110)), lShoulder=V(rng.uniform(-60, 120), 0, -rng.uniform(20, 110)),
                 rElbow=V(rng.uniform(0, 90)), lElbow=V(rng.uniform(0, 90)))
-    DK += [(h - 1 / FPS, base), (h + 1 / FPS, jerk), (h + 4 / FPS, blend(jerk, base, 0.6))]
+    hk = RAIN_HOLD[1] if k == len(HITS) - 1 else h  # the last blow's jerk comes out of its hit-stop
+    DK += [(after(h, -1), base), (after(hk, 1), jerk), (after(hk, 4), blend(jerk, base, 0.6))]
 DK += [(12.70, KNEEL), (15.70, pose(KNEEL, neck=V(-34, 4, 10)))]
 # the throw: up, over and down on its back, tumbling with flailing limbs
 LIE = pose(root=((14, 0.6, 9.5), (180 + 30, 90, 0)), waist=V(4), neck=V(10, 20, 0), bothShoulder=V(0, 0, 70), bothElbow=V(20),
@@ -944,9 +1090,13 @@ cam.data.clip_start, cam.data.clip_end = 0.1, 2000
 cam.rotation_mode = "QUATERNION"
 prev_q = None
 hold_frames = set()
-for shot in SHOTS:
+for n_shot, shot in enumerate(SHOTS):
+    next_f = F(SHOTS[n_shot + 1][0][0]) if n_shot + 1 < len(SHOTS) else None
     for i, k in enumerate(shot):
         t, eye, tgt, fov = k[:4]
+        f_key = F(t)
+        if i == len(shot) - 1 and next_f is not None:
+            f_key = min(f_key, next_f - 1)  # a shot's last key never shares a frame with the next shot's first
         roll = k[4] if len(k) > 4 else 0.0
         e, q = cam_pose(eye, tgt, roll)
         if prev_q is not None and prev_q.dot(q) < 0:
@@ -954,22 +1104,30 @@ for shot in SHOTS:
         prev_q = q
         cam.location, cam.rotation_quaternion = e, q
         cam.data.lens = cam.data.sensor_height / 2 / math.tan(math.radians(fov) / 2)
-        cam.keyframe_insert("location", frame=F(t))
-        cam.keyframe_insert("rotation_quaternion", frame=F(t))
-        cam.data.keyframe_insert("lens", frame=F(t))
-    hold_frames.add(F(shot[-1][0]))
-# a slam shake on the base shot (V-X), decaying
-for i in range(1, 20):
-    t = 15.75 + i * 2 / FPS
-    if t >= 16.87:
-        break
-    amp = 0.45 * (1 - (t - 15.75) / 0.7) if t < 16.45 else 0.0
-    e, q = cam_pose((-1.0 + 0.4 * (t - 15.55) + rng.uniform(-amp, amp), 1.3 + rng.uniform(-amp, amp), 5.5 + 0.5 * (t - 15.55)), (-8, 40, -5))
+        cam.keyframe_insert("location", frame=f_key)
+        cam.keyframe_insert("rotation_quaternion", frame=f_key)
+        cam.data.keyframe_insert("lens", frame=f_key)
+    hold_frames.add(f_key)
+# the base shot (V-X): a faint tremble through the hold above the ground, then the slam shake, decaying
+# over 1.3 s of film; keyed in film frames so the hold and the slow-motion keep their real-time rhythm
+shake = random.Random(1575)  # its own generator: the layout of everything after the camera stays put
+f_hold, f_hold_end, f_slam = F(SLAM_HOLD[0]), F(SLAM_HOLD[1]), F(15.75)
+for f in list(range(f_hold + 2, f_hold_end - 1, 2)) + list(range(f_slam + 2, F(16.85), 2)):
+    t = t_of(f)
+    if f < f_slam:  # the hold shot trembles, harder towards the contact
+        amp = 0.02 + 0.06 * (f - f_hold) / max(1, f_hold_end - f_hold)
+        e, q = cam_pose(tuple(Vector(HOLD_EYE) + Vector((shake.uniform(-amp, amp), shake.uniform(-amp, amp), 0))), HOLD_TGT)
+    else:
+        amp = max(0.0, 0.45 * (1 - (f - f_slam) / (1.3 * FPS)))
+        u = min(1.0, (t - SLAM_HOLD[1]) / (16.87 - SLAM_HOLD[1]))
+        base_e = Vector(HOLD_EYE).lerp(Vector(POST_EYE), u)
+        base_t = Vector(HOLD_TGT).lerp(Vector(POST_TGT), u)
+        e, q = cam_pose(tuple(base_e + Vector((shake.uniform(-amp, amp), shake.uniform(-amp, amp), 0))), tuple(base_t))
     if prev_q is not None and prev_q.dot(q) < 0:
         q.negate()
     cam.location, cam.rotation_quaternion = e, q
-    cam.keyframe_insert("location", frame=F(t))
-    cam.keyframe_insert("rotation_quaternion", frame=F(t))
+    cam.keyframe_insert("location", frame=f)
+    cam.keyframe_insert("rotation_quaternion", frame=f)
 
 
 # the hits (9.9-12.3 s): the camera takes every blow - a zoom kick, a jolt and a roll that settle in 6 frames
@@ -990,17 +1148,17 @@ for n, h in enumerate(HITS):
     nxt = HITS[n + 1] if n + 1 < len(HITS) else 99.0
     side = kick.choice((-1, 1))
     for df, amp in ((0, 1.0), (2, -0.55), (4, 0.25), (6, 0.0)):
-        t = h + df / FPS
+        t = after(h, df)  # film frames: the kick settles in 6 real frames however slow the story runs
         base = base_at(t)
-        if base is None or t >= base[4] - 0.5 / FPS or t >= nxt - 0.5 / FPS:
+        if base is None or F(t) >= F(base[4]) or F(t) >= F(nxt):
             break
         eye, tgt, fov, roll, _ = base
-        jolt = Vector((kick.uniform(-1, 1), kick.uniform(-0.6, 1), kick.uniform(-1, 1))) * 0.3 * amp
-        e, q = cam_pose(tuple(eye + jolt), tuple(tgt + jolt * 1.6), roll + 5 * side * amp)
+        jolt = Vector((kick.uniform(-1, 1), kick.uniform(-0.6, 1), kick.uniform(-1, 1))) * 0.2 * amp
+        e, q = cam_pose(tuple(eye + jolt), tuple(tgt + jolt * 1.6), roll + 3.5 * side * amp)
         if Quaternion([fc.evaluate(F(t)) for fc in ROT_FC]).dot(q) < 0:  # same sign as the path it sits on
             q.negate()
         cam.location, cam.rotation_quaternion = e, q
-        cam.data.lens = cam.data.sensor_height / 2 / math.tan(math.radians(fov * (1 - 0.1 * amp)) / 2)
+        cam.data.lens = cam.data.sensor_height / 2 / math.tan(math.radians(fov * (1 - 0.07 * amp)) / 2)
         cam.keyframe_insert("location", frame=F(t))
         cam.keyframe_insert("rotation_quaternion", frame=F(t))
         cam.data.keyframe_insert("lens", frame=F(t))
@@ -1024,9 +1182,8 @@ def ray_sphere(o, d, r=DOME_R):
 
 
 BLOOM_FROM = ray_sphere(Vector((0, 23, 31)), (HOVER + Vector((0, 1, 0)) - Vector((0, 23, 31))).normalized())
-portal_me = portal_mesh()
 PORTALS = []
-N_PORTALS = 470
+N_PORTALS = 140  # Agor: 470 was a carpet, nothing read; fewer, with night sky between them
 s_lo, s_hi = math.sin(math.radians(20)), math.sin(math.radians(86))
 golden = math.pi * (3 - math.sqrt(5))
 for i in range(N_PORTALS):
@@ -1041,17 +1198,17 @@ for i, p in enumerate(PORTALS):
     ob = obj("Portal%03d" % i, portal_me, to_b(p), portal_parent)
     ob.rotation_mode = "QUATERNION"
     ob.rotation_quaternion = face_quat(to_b(Vector((0, 8, 0)) - p)) @ Quaternion((0, 0, 1), rng.uniform(0, 6.28))
-    size = rng.uniform(2.7, 3.7)
+    size = rng.uniform(3.0, 4.4)  # radius in studs: each portal reads on its own against the night
     t_open = 3.60 + 0.52 * (p.angle(BLOOM_FROM) / ang_max) ** 0.8 + rng.uniform(0, 0.04)
     key_scale(ob, 0, 0.0)
-    key_scale(ob, t_open - 1 / FPS, 0.0)
-    key_scale(ob, t_open + 3 / FPS, size * 1.18)
-    key_scale(ob, t_open + 6 / FPS, size)
+    key_scale(ob, after(t_open, -1), 0.0)
+    key_scale(ob, after(t_open, 3), size * 1.18)
+    key_scale(ob, after(t_open, 6), size)
     t_close = 12.72 + rng.uniform(0, 0.24)  # the dome shuts before the vortex (the colossus is above it)
-    key_scale(ob, t_close - 3 / FPS, size)
+    key_scale(ob, after(t_close, -3), size)
     key_scale(ob, t_close, 0.0)
     interp(ob, "BEZIER")
-    interp(ob, "CONSTANT", {F(0), F(t_open - 1 / FPS)})
+    interp(ob, "CONSTANT", {F(0), F(after(t_open, -1))})
 
 rim = obj("DomeRim", ring_mesh("SR_RimMesh", PORTAL_RIM, inner=0.985), to_b((0, DOME_R * math.sin(math.radians(19)), 0)))
 rim_r = DOME_R * math.cos(math.radians(19))
@@ -1061,7 +1218,7 @@ key_scale(rim, 3.55, (rim_r, rim_r, 1))
 key_scale(rim, 13.0, (rim_r, rim_r, 1))
 key_scale(rim, 13.05, 0.0)
 interp(rim, "CONSTANT", {F(0), F(13.0)})
-rune = obj("RuneCircle", rune_circle_mesh(), to_b((0, RUNE_Y, 0)))
+rune = obj("RuneCircle", rune_me, to_b((0, RUNE_Y, 0)))
 rune.rotation_mode = "XYZ"
 rune.rotation_euler = (math.pi, 0, 0)  # face down
 key_scale(rune, 0, 0.0)
@@ -1111,26 +1268,42 @@ for t, r in ((0, 0.0), (2.97, 0.0), (3.0, 5.0), (3.4, 250.0), (3.45, 0.0)):
     horizon.keyframe_insert("scale", frame=F(t))
 interp(horizon, "CONSTANT", {F(0), F(2.97), F(3.4)})
 
-# The rain: swords leave the portals and stick in the ground; the first ones from portals the pointing
-# shot can see, a dozen near misses round the dummy on its jerks, the rest over the whole plaza ---------
-E8, L8 = Vector((14, 27.5, 10)), Vector((-6, 35, 1))
-view8 = (L8 - E8).normalized()
+# The rain (v5, Agor: "sticks falling, no weight"; vault "Ciężar i skala w anime - deszcz broni (Fate)"):
+# each sword leaves its portal with a flash, fast, and keeps gathering speed (ease) behind a thick comic
+# streak; they come in volleys with breaths between; the near ones land as events (flash, sparks, dust,
+# cracks, chips) and every sword stays where it stuck. The first ones fly from the portals round the hero's.
 HIGH = [p for p in PORTALS if p.y > DOME_R * math.sin(math.radians(48))]  # steep falls: swords that stand, not lie
-visible8 = [p for p in HIGH if (p - E8).normalized().angle(view8) < math.radians(26)]
 SIGHT = [e for e in LOW_EYES if e.length < 16]  # lenses looking at the dummy: keep a lane open
-RAIN_SPEED = 160.0
+RAIN_TOP = 170.0  # studs per story second as a sword reaches the ground
+EASE_U = (0.0, 0.2, 0.4, 0.6, 0.75, 0.88, 1.0)
+
+
+def flight(a, b):  # story seconds from portal to ground (ease ends at 1.85x its mean speed)
+    return (b - a).length * 1.85 / RAIN_TOP
+
+
+near_hero = [p for p in HIGH if p.angle(HERO_PORTAL) < math.radians(24)] or HIGH
 rain_parent = empty("Rain")
-rain = []  # (launch t, portal, ground point)
-for k in range(40):  # 7.25 .. 8.4, sparse then denser
-    t = 7.25 + 1.15 * (k / 40) ** 1.4
-    rain.append((t, rng.choice(visible8 or HIGH), None))
+rain = []  # (launch t or None, portal, ground point or None, landing t or None)
+LANDINGS = []  # (t, ground point, index): where the comic dust and sparks go
+MUZZLE = []  # (t, portal): a flash as each sword leaves
+N_FIRST = 40
+for k in range(N_FIRST):  # 7.22 .. 8.3 round the hero's portal, sparse then denser
+    t = 7.22 + 1.08 * (k / N_FIRST) ** 1.4
+    rain.append((t, rng.choice(near_hero), None, None))
 for hp, h in zip(hit_points, HITS):
-    p = rng.choice(HIGH)
-    rain.append((h - (p - hp).length / RAIN_SPEED, p, hp))
-N_RAIN = 230
-for k in range(N_RAIN):
-    t = 8.4 + 3.9 * (k / N_RAIN) ** 0.85 + rng.uniform(-0.05, 0.05)
-    rain.append((t, rng.choice(HIGH), None))
+    rain.append((None, rng.choice(HIGH), hp, h))
+VOLLEYS = [(8.45, 8.90, 50), (9.10, 9.50, 70), (10.00, 10.70, 55), (11.15, 11.95, 55)]  # (from, to, swords)
+for v0, v1, n in VOLLEYS:
+    for k in range(n):
+        rain.append((v0 + (v1 - v0) * (k / n) ** 0.8 + rng.uniform(-0.03, 0.03), rng.choice(HIGH), None, None))
+# one sword grows from a glint at the middle of the look-up shot to the whole frame and passes the lens
+LENS_EYE, LENS_TGT = Vector((-1.4, 3.6, -2.6)), Vector((2, 62, 9))
+lens_view = (LENS_TGT - LENS_EYE).normalized()
+lens_portal = min(HIGH, key=lambda q: (q - LENS_EYE).angle(lens_view))
+lens_land = LENS_EYE - lens_view * (LENS_EYE.y / lens_view.y) + lens_view.cross(Vector((0, 1, 0))).normalized() * 1.3
+LENS_ID = len(rain)
+rain.append((None, lens_portal, Vector((lens_land.x, 0, lens_land.z)), 9.05))
 
 
 def ground_point():
@@ -1144,22 +1317,53 @@ def ground_point():
     return gp
 
 
-for i, (t, p, gp) in enumerate(rain):
+g = Geo()  # the streak: two crossed tapering blades of glow, a white core between, 1 stud long down +Z
+for k, (w, a) in enumerate(((1.0, 0.0), (0.42, math.pi / 4))):
+    for b in (a, a + math.pi / 2):
+        c, sn = math.cos(b) * w / 2, math.sin(b) * w / 2
+        g.add([(-c, -sn, 0), (c, sn, 0), (0, 0, 1)], [(0, 1, 2)], k)
+trail_me = g.mesh("SR_TrailMesh", [GLOW, GLOW_WHITE])
+
+
+def rain_sword(name, p, end, t, T, parent):
+    """A sword from portal p (guard) to end, leaving at t, T story seconds in the air, with its streak."""
+    d = (end - p).normalized()
+    sw = obj(name, small_mesh, to_b(p), parent)
+    sw.rotation_mode = "QUATERNION"
+    sw.rotation_quaternion = face_quat(to_b(-d))  # the grip (+Z) back along the flight
+    tr = obj(name + "Trail", trail_me, (0, 0, 0.3), sw)
+    keys = [(0, p, 0.0, 0.0), (t - 1 / FPS, p, 0.0, 0.0)]
+    keys += [(t + u * T, p.lerp(end, ease(u)), 1.0, (end - p).length * (0.15 + 1.7 * u) / T) for u in EASE_U]
+    for tt, loc, sc, speed in keys:
+        sw.location, sw.scale = to_b(loc), (sc, sc, sc)
+        sw.keyframe_insert("location", frame=F(tt))
+        sw.keyframe_insert("scale", frame=F(tt))
+        tr.scale = (1, 1, 0.08 * speed) if sc else (0, 0, 0)
+        tr.keyframe_insert("scale", frame=F(tt))
+    tr.scale = (0, 0, 0)
+    tr.keyframe_insert("scale", frame=F(after(t + T, 2)))
+    interp(sw, "LINEAR")
+    interp(sw, "CONSTANT", {F(0), F(t - 1 / FPS)})
+    interp(tr, "LINEAR")
+    interp(tr, "CONSTANT", {F(0), F(t - 1 / FPS), F(t + T)})
+    return sw
+
+
+for i, (t, p, gp, t_hit) in enumerate(rain):
     if gp is None:
         gp = ground_point()
     d = (gp - p).normalized()
-    tip = gp + d * 1.8
-    start, end = p, tip - d * SMALL_LEN
-    t_land = t + (end - start).length / RAIN_SPEED
-    sw = obj("Sword%03d" % i, small_mesh, to_b(start), rain_parent)
-    sw.rotation_mode = "QUATERNION"
-    sw.rotation_quaternion = face_quat(to_b(-d))  # the grip (+Z) back along the flight
-    for tt, loc, s in ((0, start, 0.0), (t - 1 / FPS, start, 0.0), (t, start, 1.0), (t_land, end, 1.0)):
-        sw.location, sw.scale = to_b(loc), (s, s, s)
-        sw.keyframe_insert("location", frame=F(tt))
-        sw.keyframe_insert("scale", frame=F(tt))
-    interp(sw, "LINEAR")
-    interp(sw, "CONSTANT", {F(0), F(t - 1 / FPS)})
+    end = gp + d * (1.8 - SMALL_LEN)
+    T = flight(p, end)
+    if t is None:
+        t = t_hit - T
+    rain_sword("Sword%03d" % i, p, end, t, T, rain_parent)
+    LANDINGS.append((t + T, gp, i))
+    MUZZLE.append((t, p))
+HERO_ID = len(rain)
+hero = rain_sword("HeroSword", HERO_PORTAL, HERO_END, HERO_T[0], HERO_T[1] - HERO_T[0], rain_parent)
+LANDINGS.append((HERO_T[1], HERO_LAND, HERO_ID))
+MUZZLE.append((HERO_T[0], HERO_PORTAL))
 
 # the vortex: streaks curl up round the dummy into a ring that rises away into the clouds ---------------
 streak_me = box_mesh("SR_StreakMesh", GLOW)
@@ -1186,19 +1390,30 @@ for i in range(130):
     interp(st, "LINEAR")
 
 # storm: a cloud deck over everything, and bolts on the flashes ----------------------------------------
-cloud_me = sphere_mesh("SR_CloudMesh", CLOUD, 24, 12)
-for _poly in cloud_me.polygons:
-    _poly.use_smooth = True
+cloud_kit = [unit_mesh("SR_CloudMesh%s" % k, "SR_Cloud_" + k, flat_base=True) for k in "ABCD"]  # flat underneath
+cloud_turn = random.Random(46)
 for i in range(46):
     a, d = rng.uniform(0, 2 * math.pi), 160 * math.sqrt(rng.random())
-    c = obj("Cloud%02d" % i, cloud_me, to_b((d * math.sin(a), rng.uniform(150, 185), d * math.cos(a))))
+    c = obj("Cloud%02d" % i, cloud_kit[i % 4], to_b((d * math.sin(a), rng.uniform(150, 185), d * math.cos(a))))
     sx, sy, sz = rng.uniform(22, 40), rng.uniform(5, 9), rng.uniform(18, 34)
+    c.location.z -= sy  # its flat underside where the old ball's middle was
+    c.rotation_euler = (0, 0, cloud_turn.uniform(-0.5, 0.5))
+    gate_b = to_b(GATE_AT)
+    off = Vector((c.location.x - gate_b.x, c.location.y - gate_b.y, 0))
+    if off.length < 110:  # the gate's wave pushes it away (none sits over the gate)
+        if off.length < 1e-3:
+            off = Vector((1, 0, 0))
+        start = gate_b.xy + off.normalized().xy * max(off.length, 48)
+        c.location.x, c.location.y = start.x, start.y
+        c.keyframe_insert("location", frame=F(14.08))
+        c.location.x, c.location.y = gate_b.x + off.normalized().x * (max(off.length, 48) + 70), gate_b.y + off.normalized().y * (max(off.length, 48) + 70)
+        c.keyframe_insert("location", frame=F(14.60))
     for t, s in ((0, 0.0), (13.4, 0.0), (13.9, 1.0), (19.4, 1.0), (19.45, 0.0)):
-        c.scale = (sx * s, sz * s, sy * s)
+        c.scale = (sx * s, sz * s, 2 * sy * s)
         c.keyframe_insert("scale", frame=F(t))
     interp(c, "CONSTANT", {F(0), F(19.4)})
 bolt_me = box_mesh("SR_BoltMesh", BOLT)
-FLASHES = [14.03, 14.27, 15.60, 16.12, 17.25, 17.50]
+FLASHES = [14.03, 14.27, 14.75, 15.15, 15.60, 16.12, 17.25, 17.50]  # the storm lights the falling blade
 for n, ft in enumerate(FLASHES):
     a = rng.uniform(0, 2 * math.pi)
     p = Vector((60 * math.sin(a), 150, 60 * math.cos(a)))
@@ -1208,7 +1423,7 @@ for n, ft in enumerate(FLASHES):
         seg.rotation_mode = "QUATERNION"
         seg.rotation_quaternion = face_quat(to_b(q - p))
         ln = (q - p).length
-        for t, s in ((0, 0.0), (ft - 1 / FPS, 0.0), (ft, 1.0), (ft + 3 / FPS, 0.0)):
+        for t, s in ((0, 0.0), (after(ft, -1), 0.0), (ft, 1.0), (after(ft, 3), 0.0)):
             seg.scale = (0.5 * s, 0.5 * s, ln * s)
             seg.keyframe_insert("scale", frame=F(t))
         interp(seg, "CONSTANT")
@@ -1216,7 +1431,7 @@ for n, ft in enumerate(FLASHES):
     flash = obj("Flash%d" % n, bpy.data.lights.new("SR_Flash%d" % n, "POINT"), to_b((p.x, 140, p.z)))
     flash.data.color = (0.8, 0.85, 1.0)
     peak = 1.5e5 if ft < 15 else 6e5  # the telephoto tip shot sees the cloud deck up close: a dimmer flash
-    for t, e in ((0, 0), (ft - 1 / FPS, 0), (ft, peak), (ft + 3 / FPS, 0)):
+    for t, e in ((0, 0), (after(ft, -1), 0), (ft, peak), (after(ft, 3), 0)):
         flash.data.energy = e
         flash.data.keyframe_insert("energy", frame=F(t))
     interp(flash.data, "CONSTANT")
@@ -1228,7 +1443,7 @@ colossus.rotation_quaternion = Quaternion()
 blade = obj("ColossusBlade", col_blade, (0, 0, 0), colossus)
 zig = obj("ColossusZig", col_zig, (0, 0, 0), colossus)
 hilt = obj("ColossusHilt", col_hilt, (0, 0, 0), colossus)
-TIP = [(14.00, 175), (14.47, 152), (14.90, 112), (15.30, 62), (15.62, 15), (15.75, -10)]
+TIP = TIP_KEYS
 
 
 def tip_y(t):
@@ -1240,12 +1455,12 @@ def tip_y(t):
     return TIP[-1][1]
 
 
-for f in range(F(13.9), F(15.75) + 1):
-    t = (f - 1) / FPS
+for f in range(F(13.70), F(15.75) + 1):
+    t = t_of(f)
     colossus.location = to_b(COLOSSUS_AT + Vector((0, tip_y(t) + COL["L"], 0)))
     colossus.keyframe_insert("location", frame=f)
 interp(colossus, "LINEAR")
-for t, s in ((0, 0.0), (13.9, 1.0), (15.80 - 1 / FPS, 1.0), (15.80, 0.0), (15.93, 1.0)):
+for t, s in ((0, 0.0), (13.70, 1.0), (15.80 - 1 / FPS, 1.0), (15.80, 0.0), (15.93, 1.0)):
     blade.scale = (s, s, s)
     blade.keyframe_insert("scale", frame=F(t))
 interp(blade, "CONSTANT")
@@ -1253,10 +1468,12 @@ for t, s in ((0, 0.0), (15.80 - 1 / FPS, 0.0), (15.80, 1.0), (15.93, 0.0)):
     zig.scale = (s, s, s)
     zig.keyframe_insert("scale", frame=F(t))
 interp(zig, "CONSTANT")
-for t, s in ((0, 0.0), (13.9 - 1 / FPS, 0.0), (13.9, 1.0)):
-    hilt.scale = (s, s, s)
-    hilt.keyframe_insert("scale", frame=F(t))
-interp(hilt, "CONSTANT")
+gem = obj("ColossusGem", col_gem, (0, 0, GEM_Z), colossus)
+for part in (hilt, gem):
+    for t, s in ((0, 0.0), (13.70 - 1 / FPS, 0.0), (13.70, 1.0)):
+        part.scale = (s, s, s)
+        part.keyframe_insert("scale", frame=F(t))
+    interp(part, "CONSTANT")
 # the tip's white diamond and its ring wave, then rings round the falling blade
 glint = obj("TipGlint", sphere_mesh("SR_GlintMesh", GLOW_WHITE, 4, 2), (0, 0, -COL["L"]), colossus)
 for t, s in ((0, 0.0), (14.47 - 1 / FPS, 0.0), (14.47, 3.5), (14.6, 5.0), (14.75, 0.0)):
@@ -1276,30 +1493,92 @@ tip_light.data.color = (1.0, 0.55, 0.2)
 for t, e in ((0, 0), (13.9, 0), (14.3, 4e4), (15.75, 4e4), (15.8, 0)):
     tip_light.data.energy = e
     tip_light.data.keyframe_insert("energy", frame=F(t))
+# the gate (Agor: "out of a giant portal; a wave tears the clouds"; vault: a seal before the attack, slow big
+# things): it opens in the clouds, rings turning their own ways, then the spokes slide back from the core, a
+# wave tears the ring of cloud round it, and the blade comes through slowly before it falls
+GATE_B = to_b(GATE_AT)
+gate = empty("Gate", GATE_B)
+G_OPEN, G_WAVE, G_SHUT = 14.05, 14.08, 15.35
+gate_parts = {}
+for ring in ("Inner", "Mid", "Outer"):
+    gate_parts[ring] = obj("Gate" + ring, model_mesh("SR_Gate%sMesh" % ring, ["SR_Gate_%sRing" % ring, "SR_Gate_%sGlyphs_Neon" % ring],
+                                                     hull=0.25), (0, 0, 0), gate)
+core = obj("GateCore", model_mesh("SR_GateCoreMesh", ["SR_Gate_Core"]), (0, 0, 0), gate)
+spokes = [obj("GateSpoke%d" % k, model_mesh("SR_GateSpokeMesh%d" % k, ["SR_Gate_Spoke_%02d" % (k + 1)], hull=0.2), (0, 0, 0), gate)
+          for k in range(8)]
+for t, sc in ((0, 0.0), (13.70 - 1 / FPS, 0.0), (13.70, 0.45), (13.82, 1.08), (13.92, 1.0), (G_SHUT, 1.0), (G_SHUT + 0.25, 0.0)):
+    gate.scale = (sc, sc, sc)
+    gate.keyframe_insert("scale", frame=F(t))
+interp(gate, "BEZIER")
+interp(gate, "CONSTANT", {F(0), F(13.70 - 1 / FPS)})
+SPIN = {"Inner": 1.2, "Mid": -0.8, "Outer": 0.45}  # rad per story second, 2.5x once open
+for ring, w in SPIN.items():
+    ob = gate_parts[ring]
+    ob.rotation_mode = "XYZ"
+    a, t = 0.0, 13.70
+    while t <= G_SHUT + 0.3:
+        ob.rotation_euler = (0, 0, a)
+        ob.keyframe_insert("rotation_euler", frame=F(t))
+        a += w * 0.1 * (2.5 if t >= G_OPEN else 1.0)
+        t += 0.1
+    interp(ob, "LINEAR")
+for k, sp in enumerate(spokes):
+    a = 2 * math.pi * k / 8 + 2 * math.pi / 16
+    out = Vector((math.cos(a), math.sin(a), 0)) * 4.6 * M2S
+    for t, u in ((0, 0.0), (G_OPEN, 0.0), (G_OPEN + 0.12, 0.75), (G_OPEN + 0.25, 1.0)):
+        sp.location = out * u
+        sp.keyframe_insert("location", frame=F(t))
+    interp(sp, "BEZIER")
+for t, sc in ((0, 0.0), (14.0 - 1 / FPS, 0.0), (14.0, 1.25), (14.08, 1.0)):
+    core.scale = (sc, sc, sc)
+    core.keyframe_insert("scale", frame=F(t))
+interp(core, "LINEAR")
+interp(core, "CONSTANT", {F(0), F(14.0 - 1 / FPS)})
+gate_light = obj("GateLight", bpy.data.lights.new("SR_GateLight", "POINT"), GATE_B + Vector((0, 0, -12)))
+gate_light.data.color = (1.0, 0.7, 0.3)
+for t, e in ((0, 0), (13.70, 0), (13.9, 6e4), (14.0, 3e5), (G_SHUT, 2e5), (G_SHUT + 0.25, 0)):  # lights the clouds
+    gate_light.data.energy = e
+    gate_light.data.keyframe_insert("energy", frame=F(t))
+gate_wave = obj("GateWave", ring_me, GATE_B + Vector((0, 0, -1.5)))
+for t, r in ((0, 0.0), (G_WAVE - 1 / FPS, 0.0), (G_WAVE, 20.0), (G_WAVE + 0.4, 240.0), (G_WAVE + 0.42, 0.0)):
+    gate_wave.scale = (r, r, 1)
+    gate_wave.keyframe_insert("scale", frame=F(t))
+interp(gate_wave, "LINEAR")
+interp(gate_wave, "CONSTANT", {F(0), F(G_WAVE - 1 / FPS), F(G_WAVE + 0.4)})
+cloud_ring = obj("CloudRing", model_mesh("SR_CloudRingMesh", ["SR_CloudRing"]), GATE_B + Vector((0, 0, -6)))
+cloud_ring.rotation_mode = "XYZ"
+for t, sxy, sz, rot in ((0, 0.0, 0.0, 0.0), (13.4, 0.0, 0.0, 0.0), (13.9, 1.0, 1.0, 0.0), (G_WAVE, 1.0, 1.0, 0.05),
+                        (G_WAVE + 0.3, 1.9, 0.5, 0.3), (G_WAVE + 0.55, 2.6, 0.0, 0.45)):
+    cloud_ring.scale = (sxy, sxy, sz)
+    cloud_ring.rotation_euler = (0, 0, rot)
+    cloud_ring.keyframe_insert("scale", frame=F(t))
+    cloud_ring.keyframe_insert("rotation_euler", frame=F(t))
+interp(cloud_ring, "LINEAR")
 embers = obj("Embers", bpy.data.lights.new("SR_Embers", "POINT"), to_b((4, 5, 10)))
 embers.data.color = (1.0, 0.6, 0.25)
 for t, e in ((0, 0), (15.75, 0), (15.8, 1.2e4), (17.85, 8e3), (20.0, 6e3)):
     embers.data.energy = e
     embers.data.keyframe_insert("energy", frame=F(t))
 # the red ribbon at the guard, fluttering from the slam on
-ribbon_me = box_mesh("SR_RibbonMesh", RIBBON, hull=0.08)
-W = COL["W"]
-for j in range(8):
-    seg = obj("Ribbon%d" % j, ribbon_me, (0, 0, 0), colossus)
+CW = COL["W"]  # the colossus' width (W is the story-to-film warp)
+for j in range(8):  # eight segments, each pivoting at its top edge
+    part = "SR_Colossus_Ribbon_%02d" % (j + 1)
+    rest = MODEL[part][1] - Vector((0, 0, COL["L"]))
+    seg = obj("Ribbon%d" % j, model_mesh("SR_RibbonMesh%d" % j, [part], Matrix.Translation(-MODEL[part][1]), hull=0.08),
+              (0, 0, 0), colossus)
     seg.rotation_mode = "XYZ"
-    seg.scale = (W * 0.26, 0.15, W * 0.36)
     for f in range(F(13.9), F(END_T) + 1, 2):
-        t = (f - 1) / FPS
+        t = t_of(f)
         amp = 0.25 + (1.0 if t > 15.75 else 0.0) * math.exp(-max(0, t - 15.75) * 0.4)
-        x = W * 0.78 + j * W * 0.06 + amp * W * 0.25 * math.sin(6 * t - j * 0.8) * (j / 7)
-        y = amp * W * 0.35 * math.sin(4.2 * t - j * 0.9) * (j / 7)
-        z = W * 0.12 - j * W * 0.33
+        x = rest.x + j * CW * 0.03 + amp * CW * 0.25 * math.sin(6 * t - j * 0.8) * (j / 7)
+        y = amp * CW * 0.35 * math.sin(4.2 * t - j * 0.9) * (j / 7)
+        z = rest.z
         seg.location = (x, y, z)
         seg.rotation_euler = (0.4 * amp * math.sin(4.2 * t - j * 0.9), 0.3 * amp * math.sin(6 * t - j * 0.8), 0)
         seg.keyframe_insert("location", frame=f)
         seg.keyframe_insert("rotation_euler", frame=f)
 # the gem's spark burst
-sparks_parent = empty("GemSparks", (0, 0, W * 0.13), colossus)
+sparks_parent = empty("GemSparks", (0, 0, GEM_Z), colossus)
 for i in range(40):
     sp = obj("Spark%02d" % i, streak_me, (0, 0, 0), sparks_parent)
     sp.rotation_mode = "QUATERNION"
@@ -1315,16 +1594,18 @@ for i in range(40):
     interp(sp, "LINEAR")
     interp(sp, "CONSTANT", {F(0), F(17.35 - 1 / FPS)})
 
-# the slam: a ground ring, flung rubble, and two medium swords landing alongside -------------------------
+# the slam: the crater, a ground ring, flung rubble, and two medium swords landing alongside --------------
+crater = obj("Crater", model_mesh("SR_CraterMesh", ["SR_Crater"]), to_b(COLOSSUS_AT))
+show_between(crater, 15.75, None)
 slam = obj("SlamWave", ring_me, to_b(COLOSSUS_AT + Vector((0, 0.3, 0))))
 for t, r in ((0, 0.0), (15.75 - 1 / FPS, 0.0), (15.75, 3.0), (16.25, 48.0), (16.3, 0.0)):
     slam.scale = (r, r, 1)
     slam.keyframe_insert("scale", frame=F(t))
 interp(slam, "CONSTANT", {F(0), F(15.75 - 1 / FPS), F(16.25)})
-rock_me = box_mesh("SR_RockMesh", ROCK, hull=0.06)
-BASE_EYE = Vector((-0.8, 0, 5.8))
+rock_kit = [unit_mesh("SR_RockMesh%s" % k, "SR_Rubble_" + k, hull=0.06) for k in "ABCDEF"]
+BASE_EYE = Vector((HOLD_EYE[0], 0, HOLD_EYE[2]))  # v6: the slam is seen from the hold camera
 for i in range(36):
-    rk = obj("Rubble%02d" % i, rock_me, to_b(COLOSSUS_AT))
+    rk = obj("Rubble%02d" % i, rock_kit[i % 6], to_b(COLOSSUS_AT))
     rk.rotation_mode = "XYZ"
     size = rng.uniform(0.8, 2.2)
     for _ in range(100):  # never across the base shot's lens (a rock landing on it blacked a frame out)
@@ -1359,6 +1640,315 @@ for n, (t_land, base, tilt) in enumerate(((16.30, Vector((-24, 0, 4)), 8), (16.5
     interp(ms, "LINEAR")
     interp(ms, "CONSTANT", {F(0)})
 
+# Comic effects and frame looks (assets/vfx/comic_fx.py) ---------------------------------------------
+# Impacts are series of 4-14 frames of different cards, fades run 5-7 frames, small effects step on twos:
+# see the vault note "Referencje VFX Roblox - 3 TikToki".
+sys.path.insert(0, os.path.join(REPO, "assets", "vfx"))
+import importlib
+import comic_fx as cfx
+importlib.reload(cfx)
+cfx.PREFIX = "SR_FX_"  # rebuilt with the rest of the scene
+cfx._MESHES.clear()
+FXC = bpy.data.collections.new("SR_ComicFX")
+ROOT.children.link(FXC)
+fxr = random.Random(2024)  # its own generator: nothing above moves
+# v6 (Agor, 2026-12-02: "exactly this style"): the effects in the style of his Roblox reference, in gold
+# (assets/vfx/anime_fx.py; vault: Anime/VFX w stylu battlegrounds - refka Haymaker (2026-12-02))
+import anime_fx as afx
+importlib.reload(afx)
+afx.PREFIX = "SR_AFX_"
+afx.reset()
+AFXC = bpy.data.collections.new("SR_AnimeFX")
+ROOT.children.link(AFXC)
+
+
+def fov_at(t):  # story t -> the field of view of the shot running then (degrees, vertical)
+    best = 50.0
+    for shot in SHOTS:
+        for k in shot:
+            if k[0] <= t:
+                best = k[3]
+    return best
+
+
+def eye_at(t):  # story t -> the eye (Roblox studs) of the shot running then
+    best = (0.0, 0.0, 0.0)
+    for shot in SHOTS:
+        for k in shot:
+            if k[0] <= t:
+                best = k[1]
+    return best
+
+
+def bl(p):
+    return tuple(to_b(Vector(p)))
+
+
+# The player's aura (v6, Agor on v5: the flames looked so-so): upright gold crescents cycling round the
+# figure on twos, rising ink dots and white stars (anime_fx.aura, the reference's style), gold light from
+# below, from the gathering in the close-up to the point.
+def aura_level(t):  # story t -> how big the aura burns
+    pts = [(2.30, 0.0), (2.40, 0.35), (2.77, 0.7), (2.80, 0.85), (2.93, 0.9), (2.96, 1.45), (3.40, 1.0), (7.15, 1.0),
+           (7.22, 1.3), (7.45, 1.0), (8.00, 0.0)]
+    if t <= pts[0][0] or t >= pts[-1][0]:
+        return 0.0
+    for (ta, va), (tb, vb) in zip(pts, pts[1:]):
+        if t <= tb:
+            return va + (vb - va) * (t - ta) / (tb - ta)
+    return 0.0
+
+
+F_AURA = range(F(2.30), F(8.00) + 2, 2)  # on twos
+afx.aura(AFXC, cam, PLAYER, "HumanoidRootPart", F(2.30), F(8.00) + 1, lambda f: aura_level(t_of(f)), n=11, radius=2.2,
+         height=3.0, n_motes=22, seed=29)
+# v7 (the fire reference, 0-2.8 s): in the close-up the power GATHERS first: grey wind spirals in round him, gold
+# motes are drawn to his chest, a white core there swells, and a four-point glint flashes for the last two
+# frames before the T -> Y cards (until now the aura only threw crescents out)
+afx.gather(AFXC, cam, PLAYER, "HumanoidRootPart", (0, -0.75, 0.1), W(2.03), W(2.93) - 1 / FPS, size=2.6, n_wisps=9,
+           n_motes=28, core=0.42, glint_at=(-0.75, -0.6, 2.3), seed=27)
+aura_light = obj("AuraLight", bpy.data.lights.new("SR_AuraLight", "POINT"), (0, 0, -3.2))
+_c = aura_light.constraints.new("COPY_LOCATION")
+_c.target, _c.subtarget, _c.use_offset = PLAYER, "HumanoidRootPart", True
+aura_light.data.color = (1.0, 0.74, 0.3)
+for f in F_AURA:
+    aura_light.data.energy = 1400 * aura_level(t_of(f))
+    aura_light.data.keyframe_insert("energy", frame=f)
+
+
+# Everything below is keyed in FILM seconds (W(story t)): the effects keep their real-time speed in the
+# slow beats. When and how big each impact is follows the vault note "Impact frame'y w anime - kiedy i po
+# co": cards only on a release of power, a contact or the climax, sized to the blow, showing the action.
+# dust, sparks and sparkles where swords land near the dummy; the near misses hit hardest
+near_ids = set(range(N_FIRST, N_FIRST + len(HITS))) | {HERO_ID}
+
+
+def crack_mesh(name, seed):  # ink cracks round a landing, flat on the ground
+    r = random.Random(seed)
+    g = Geo()
+    n = r.randint(5, 7)
+    for k in range(n):
+        a = 2 * math.pi * k / n + r.uniform(-0.3, 0.3)
+        length = r.uniform(1.4, 2.8)
+        pts = [Vector((0.3 * math.cos(a), 0.3 * math.sin(a), 0))]
+        for j in range(1, 4):
+            a += r.uniform(-0.35, 0.35)
+            rad = 0.3 + (length - 0.3) * j / 3
+            pts.append(Vector((rad * math.cos(a), rad * math.sin(a), 0)))
+        for j in range(3):
+            p0, p1 = pts[j], pts[j + 1]
+            w0, w1 = 0.2 * (1 - j / 3) + 0.02, 0.2 * (1 - (j + 1) / 3) + 0.02
+            sd = (p1 - p0).cross(Vector((0, 0, 1))).normalized()
+            g.add([p0 - sd * w0 / 2, p1 - sd * w1 / 2, p1 + sd * w1 / 2, p0 + sd * w0 / 2], [(0, 1, 2, 3)], 0)
+    return g.mesh(name, [INK])
+
+
+crack_kit = [crack_mesh("SR_CrackMesh%d" % k, 500 + k) for k in range(4)]
+
+
+def chips(gp, t_land, n, size, seed):  # bits of the plaza thrown up by a landing, coming to rest
+    r = random.Random(seed)
+    for k in range(n):
+        ch = obj("Chip%d_%d" % (seed, k), rock_kit[(seed + k) % 6], bl(gp))
+        ch.rotation_mode = "XYZ"
+        a = r.uniform(0, 2 * math.pi)
+        v = Vector((math.cos(a) * r.uniform(5, 10), r.uniform(9, 14), math.sin(a) * r.uniform(5, 10))) * size
+        spin = Vector((r.uniform(-12, 12), r.uniform(-12, 12), r.uniform(-12, 12)))
+        sz = r.uniform(0.3, 0.55) * size
+        t_rest = 2 * v.y / 60
+        for j in range(0, 13):
+            dt = t_rest * j / 12
+            q = gp + Vector((v.x * dt, max(sz / 2, 0.3 + v.y * dt - 30 * dt * dt), v.z * dt))
+            ch.location, ch.rotation_euler = to_b(q), spin * dt
+            ch.scale = (sz, sz, sz)
+            ch.keyframe_insert("location", frame=int(round((W(t_land) + dt) * FPS)) + 1)
+            ch.keyframe_insert("rotation_euler", frame=int(round((W(t_land) + dt) * FPS)) + 1)
+        show_between(ch, t_land, None, sz)
+        interp(ch, "LINEAR")
+        interp(ch, "CONSTANT", {F(0), F(t_land - 1 / FPS)})
+
+
+for t_land, gp, i in LANDINGS:
+    if t_land > 12.7 or gp.length > 16 or i == LENS_ID:
+        continue
+    near = i in near_ids
+    big = 1.4 if i == HERO_ID else 1.0
+    at, tl = Vector(bl(gp)), W(t_land)
+    if near:  # the reference's blow, small: a flat swirl, a tight upright one, black shards, a bubble, smoke, dots
+        afx.swirl(AFXC, at + Vector((0, 0, 0.3)), tl, size=2.6 * big, n=10, life_s=0.9, seed=i)
+        afx.swirl(AFXC, at + Vector((0, 0, 1.3)), tl, size=1.4 * big, n=4, life_s=0.4, upright=True, seed=i + 5000)
+        afx.shards(AFXC, at, tl, size=0.45 * big, n=9, seed=i)
+        afx.dome(AFXC, at, tl + 2 / FPS, size=4.2 * big, dur=0.1, seed=i)
+        afx.smoke(AFXC, cam, at, tl + 0.05, size=1.7 * big, n=4, life_s=1.3, seed=i)
+        afx.dots(AFXC, cam, at, tl, size=0.6 * big, n=10, seed=i)
+    else:
+        afx.swirl(AFXC, at + Vector((0, 0, 0.2)), tl, size=1.6, n=5, life_s=0.6, seed=i)
+        if fxr.random() < 0.6:
+            afx.shards(AFXC, at, tl, size=0.3, n=4, seed=i)
+    ck = obj("Crack%03d" % i, crack_kit[i % 4], bl(gp + Vector((0, 0.06, 0))))
+    ck.rotation_euler.z = fxr.uniform(0, 2 * math.pi)
+    show_between(ck, t_land, None, (1.0 if near else 0.7) * big)
+    if near or fxr.random() < 0.5:
+        chips(gp, t_land, 5 if i == HERO_ID else 3, big, i)
+# a flash at the mouth of each portal as its sword leaves (the hero's and the ones round it read in close-up)
+for n_m, (t_m, p_m) in enumerate(MUZZLE):
+    if (p_m - HERO_PORTAL).length < 40 or fxr.random() < 0.35:  # crescents whirl round the mouth as the sword leaves
+        hero_m = p_m is HERO_PORTAL
+        afx.swirl(AFXC, Vector(bl(p_m * (68.5 / DOME_R))), W(t_m), size=5.5 if hero_m else 3.6, n=6 if hero_m else 4,
+                  life_s=0.45, axis=Vector(bl(-p_m)).normalized(), tilt=15, lift=0.0, seed=700 + n_m)
+# a crescent slash or two round the dummy on every hit
+for n_hit, h in enumerate(HITS):
+    afx.swirl(AFXC, Vector(bl((0, 3.0, 0))), W(h), size=2.6, n=3 + (n_hit % 2), life_s=0.35, upright=True, tilt=35,
+              stagger=0.05, seed=900 + n_hit)
+# rain hits, sized to the blow: most get a lit frame (FLCL's shots), two harder ones a silhouette card and a
+# spike crown, the last and hardest the full burst inside its hit-stop
+MEDIUM_HITS = (3, 7)
+LAST = len(HITS) - 1
+GOLD_PALETTES = (((255, 200, 40), (0, 0, 0)), ((255, 255, 255), (0, 0, 0)), ((230, 30, 40), (0, 0, 0)),
+                 ((80, 230, 255), (20, 20, 60)), ((255, 240, 90), (200, 20, 30)))
+for n_h, tt in enumerate([W(HITS[i]) + 1 / FPS for i in MEDIUM_HITS] + [W(RAIN_HOLD[1])]):  # the harder blows
+    afx.shards(AFXC, Vector(bl((0, 0.05, 0))), tt, size=0.6, n=14, seed=950 + n_h)
+    afx.dome(AFXC, Vector(bl((0, 0.5, 0))), tt, size=6.0, dur=0.1, seed=950 + n_h)
+# the slam: a ring of dust round the colossus' foot (none on the base shot's lens), rising through the burst
+for k in range(8):
+    a = 2 * math.pi * k / 8
+    at = COLOSSUS_AT + Vector((9 * math.cos(a), 0, 9 * math.sin(a)))
+    if (Vector((at.x, 0, at.z)) - Vector((HOLD_EYE[0], 0, HOLD_EYE[2]))).length < 8:
+        continue
+    afx.smoke(AFXC, cam, Vector(bl(at)), W(15.75) + 0.1, size=4.5, n=2, life_s=2.0, rise=0.8, seed=100 + k)
+# sparkles round the gem
+GEM_B = to_b(COLOSSUS_AT + Vector((0, TIP[-1][1] + COL["L"], 0))) + Vector((0, 0, GEM_Z))  # where the slam leaves it
+afx.dots(AFXC, cam, GEM_B + Vector((0, 0, 2.0)), W(17.35), size=2.4, n=10, stars=1.0, speed=0.35, seed=200)
+# the tip's glint as a four-point sparkle facing the camera (the white octahedron read as a square)
+bpy.data.objects.remove(glint)
+glint = cfx.impact_star(FXC, cam, (0, 0, 0), W(14.47), spikes=4, inner=(0.12, 0.16), seed=210)
+glint.parent, glint.location = colossus, (0, 0, -COL["L"])
+glint.animation_data_clear()
+for t, s in ((0, 0.0), (after(14.47, -1), 0.0), (14.47, 8.0), (14.6, 12.0), (14.75, 0.0)):
+    glint.scale = (s, s, s)
+    glint.keyframe_insert("scale", frame=F(t))
+interp(glint, "LINEAR")
+interp(glint, "CONSTANT", {F(0), F(after(14.47, -1))})
+cfx.speed_lines(cam, FXC, "PointLines", [(W(7.20), W(7.42))], (0, 0, 0), fov=math.radians(46), seed=1)
+
+# frame looks: every material reads the fx_* scene properties; keyed in time order (key_fx keys every prop)
+cfx.comicify_all(scene)
+afx.keep_colour()  # the effects keep their three tones over the gold grade after the slam
+CLIP_Z = to_b(GATE_AT).z + 3.5  # just above the gate's core (0.9 m up its back)
+
+
+def clip_above(mat, z):
+    """Not there above height z (Blender): the colossus has not come through the gate yet. Nothing else in the
+    scene goes that high."""
+    nt = mat.node_tree
+    outn = next(nd for nd in nt.nodes if nd.type == "OUTPUT_MATERIAL" and nd.is_active_output)
+    src = outn.inputs["Surface"].links[0].from_socket
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    above = nt.nodes.new("ShaderNodeMath")
+    above.operation = "GREATER_THAN"
+    above.inputs[1].default_value = z
+    nt.links.new(sep.outputs["Z"], above.inputs[0])
+    gone = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(above.outputs[0], mix.inputs[0])
+    nt.links.new(src, mix.inputs[1])
+    nt.links.new(gone.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], outn.inputs["Surface"])
+
+
+for _m in {COL_GOLD, COL_GOLD_DARK, MAT_BY_NAME["ColossusEdge"], GRIP, RIBBON, MAT_BY_NAME["RibbonDark"], GLOW, GLOW_WHITE, INK}:
+    clip_above(_m, CLIP_Z)
+cfx.clear_fx(scene)
+cfx.key_fx(scene, 0.0, fx_level=0.6)  # night scene: lit ground sits near 0.45, which speckles the threshold
+BLACK, WHITE, LIT = dict(fx_flash=1, fx_inv=1), dict(fx_flash=1), dict(fx_flash=0.35)
+SIL, SIL_W = dict(fx_sil=1), dict(fx_sil=1, fx_inv=1)
+NEG, THR, THR_W = dict(fx_neg=1), dict(fx_thresh=1), dict(fx_thresh=1, fx_inv=1)
+SKETCH = dict(fx_sketch=1)
+
+
+def series(t, cards):  # story time -> a burst of cards from that film frame
+    return cfx.impact_series(scene, W(t), cards)
+
+
+series(2.93, [(1, BLACK), (2, SIL), (1, NEG)])        # T -> Y: the power wakes; the same shot, burnt through
+# v7 (the fire reference): four cuts are made through the effect, with streaks along the motion (Agor on v5:
+# cuts often had no visible reason). The gesture's white frame becomes the first.
+for _t, _ang, _sd in ((7.20, -62, 71), (9.93, -80, 72), (13.00, 24, 73), (16.90, 76, 74)):
+    afx.wipe(AFXC, cam, W(_t), max(fov_at(_t - 0.02), fov_at(_t)), angle=_ang, seed=_sd)
+series(HERO_T[1], [(1, SIL)])                          # the hero sword sticks beside the dummy
+afx.impact_card(AFXC, cam, W(HERO_T[1]) + 1 / FPS, fov_at(HERO_T[1] - 0.01), frames=2, centre=(0.0, -0.15), seed=8)
+_hl = Vector(bl(HERO_LAND))
+afx.ground_lines(AFXC, [_hl + Vector((16 * math.cos(a), 16 * math.sin(a), 0)) for a in (0.4, 2.3, 4.1)], _hl,
+                 W(HERO_T[1]) - 0.45, W(HERO_T[1]), width=1.6, burn_at=W(HERO_T[1]) + 0.9, fade_len=2.0, seed=32)
+series(9.10, [(1, WHITE), (2, THR), (1, NEG)])         # the second volley: the whole dome lets go
+for n, h in enumerate(HITS):
+    if n == LAST:
+        series(h, [(1, WHITE), (2, SIL), (2, THR), (1, NEG)])  # the hardest blow, inside its 6-frame hit-stop
+    elif n == MEDIUM_HITS[0]:                          # v7 (the red-orb reference): a black spiky burst, in colour
+        afx.black_burst(AFXC, cam, Vector(bl((0, 3.0, 0))) + (Vector(bl(eye_at(h))) - Vector(bl((0, 3.0, 0)))).normalized() * 1.5,
+                        W(h), size=3.6, seed=80 + n)
+    elif n in MEDIUM_HITS:
+        series(h, [(1, SIL)])                          # the swords and the dummy, black on white
+    else:
+        series(h, [(1, LIT)])                          # a lit frame on the blow
+series(G_WAVE, [(1, WHITE), (1, NEG)])                # the gate opens: a release
+afx.swirl(AFXC, Vector(GATE_B), W(G_WAVE) + 2 / FPS, size=48, n=14, life_s=1.2, tilt=10, lift=0.0, seed=61)
+afx.swirl(AFXC, Vector(GATE_B), W(G_WAVE) + 3 / FPS, size=46, n=3, life_s=1.1, tilt=10, lift=0.0, seed=62, mat=afx.mat_accent())
+afx.dome(AFXC, Vector(GATE_B), W(G_WAVE) + 2 / FPS, size=60, dur=0.15, squash=0.35, seed=61)
+afx.halfrings(AFXC, Vector(GATE_B), W(G_WAVE) + 0.2, size=40, n=2, face=Vector(bl((125, 12, 110))), seed=61)
+for ft in FLASHES:
+    if ft < 15.10:                                     # v6: no cards inside the one-shot fall, only the bolts
+        series(ft, [(1, SIL)])                         # lightning shows the falling blade as a black shape
+# the climax: one black frame right before contact, then the longest burst, from the slam itself
+# the climax (v6, the reference's impact frame): black before contact, white, then three frames of the
+# halftone card over the shot in colour, a negative and a silhouette, then the whole blow in colour
+slam_c = W(15.75)
+card_t = cfx.impact_series(scene, slam_c - 1 / FPS, [(1, BLACK), (1, WHITE)])
+afx.impact_card(AFXC, cam, card_t, fov_at(15.70), frames=3, centre=(-0.2, -0.15), seed=7)
+# v7: then the fire reference's card series of ragged four-point stars, dying out in specks (6 frames)
+afx.star_card(AFXC, cam, card_t + 3 / FPS, fov_at(15.70), seed=9)
+slam_end = card_t + 9 / FPS
+cfx.key_fx(scene, slam_end, fx_grade=1.0)              # colour comes back gold: the world has changed
+SB, SE = Vector(bl(COLOSSUS_AT)), Vector(bl(HOLD_EYE))
+a_eye = math.atan2(SE.y - SB.y, SE.x - SB.x)
+# energy tracks crawl over the plaza to the point under the hovering tip, flare on contact, burn to scorch;
+# v6: they cross the plaza in view of the hold camera, from both sides and from behind the tip (the reference's
+# tracks run across the frame), so the whole crawl is on screen
+# v7 (the red-orb reference): a gold ring is traced round the point under the tip while the tracks arrive; both
+# flare, then everything is sucked into that point in 4 frames, three empty frames, and only then the black one
+H0 = W(SLAM_HOLD[0])
+IMPLODE = slam_c - 1 / FPS - 7 / FPS
+afx.ground_lines(AFXC, [SB + Vector((r * math.cos(a_eye + math.radians(d)), r * math.sin(a_eye + math.radians(d)), 0))
+                        for d, r in ((-78, 15), (-112, 17), (74, 15), (106, 17), (180, 22))], SB, H0 - 0.08, H0 + 0.33, width=4.0,
+                 bend=0.06, ease=1.0, implode_at=IMPLODE, seed=31)
+afx.ring_draw(AFXC, cam, SB + Vector((0, 0, 0.22)), H0 + 0.02, H0 + 0.42, radius=9.0, width=0.11,
+              start_angle=a_eye + math.radians(70), flare_at=IMPLODE - 0.05, implode_at=IMPLODE, seed=33)
+afx.converge(AFXC, cam, SB + Vector((0, 0, 1.0)), IMPLODE, size=10.0, n=30, seed=34)
+afx.swirl(AFXC, SB + Vector((0, 0, 1.0)), slam_end, size=15, n=22, life_s=1.8, width=1.3, tilt=40, seed=41)
+afx.swirl(AFXC, SB + Vector((0, 0, 2.0)), slam_end + 0.5, size=11, n=12, life_s=1.2, tilt=40, seed=42)
+afx.swirl(AFXC, SB + Vector((0, 0, 6.0)), slam_end, size=9, n=10, life_s=0.8, upright=True, width=1.4, seed=43)
+afx.swirl(AFXC, SB + Vector((0, 0, 10.0)), slam_end + 0.3, size=12, n=8, life_s=0.9, upright=True, width=1.4, seed=44)
+afx.shards(AFXC, SB, slam_end, size=1.6, n=26, life_s=1.2, seed=41)
+afx.shards(AFXC, SB, slam_end + 0.6, size=1.2, n=14, seed=42)
+afx.dome(AFXC, SB, slam_end + 0.1, size=17, dur=0.12, seed=41)
+afx.dome(AFXC, SB, slam_end + 0.9, size=13, dur=0.1, seed=42)
+for k, d in enumerate((180, 100, -100)):  # the chrome walls go out away from the lens
+    afx.wave(AFXC, SB, slam_end + 0.9 + 0.04 * k, size=15 - 2 * k, direction=a_eye + math.radians(d), life_s=0.65, seed=41 + k)
+afx.halfrings(AFXC, SB, slam_end + 1.0, size=13, n=2, face=SE, seed=41)
+afx.fountains(AFXC, SB - (SE - SB).normalized() * 4, slam_end + 1.25, size=18, n=8, face=SE, spread=0.8, seed=41)
+afx.smoke(AFXC, cam, SB, slam_end + 0.9, size=7, n=6, spread=1.8, life_s=2.0, seed=41)
+afx.dots(AFXC, cam, SB + Vector((0, 0, 4)), slam_end + 1.3, size=4, n=30, seed=41)
+# v7: a sparse hot accent and black ribbons inside the gold (the fire reference's pink and black bands)
+afx.swirl(AFXC, SB + Vector((0, 0, 1.5)), slam_end + 0.06, size=14, n=4, life_s=1.5, width=1.4, tilt=40, seed=45, mat=afx.mat_accent())
+afx.swirl(AFXC, SB + Vector((0, 0, 1.5)), slam_end + 0.1, size=13, n=4, life_s=1.3, width=1.5, tilt=40, seed=46, mat=afx.mat_ink())
+# v7 (the fire reference's long tail): a column of light up the blade that, as the dust settles, thins to a
+# hairline and goes, a beat before the cut to the guard
+_to_eye = (Vector(bl(POST_EYE)) - SB)
+_to_eye.z = 0
+afx.pillar(AFXC, cam, SB + _to_eye.normalized() * 3.0, slam_end + 1.3, W(16.90) - 1.25, W(16.90) - 0.3, height=75.0, width=12.0, seed=47)
+
+
 # Markers, render ---------------------------------------------------------------------------------------
 for t, name in MARKS:
     scene.timeline_markers.new(name, frame=F(t))
@@ -1367,6 +1957,8 @@ try:
 except TypeError:
     pass
 scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
+afx.bloom(scene)  # the style's glow: only the effects' white cores (emission 3.5) pass the 2.6 threshold; at 0.95
+# the hundreds of portals (<= 2.2) summed into a brown haze over the whole night sky (v6 review)
 scene.render.resolution_percentage = int(opt("--scale", "50"))
 try:
     scene.eevee.taa_render_samples = int(opt("--samples", "16"))
@@ -1383,15 +1975,16 @@ try:
 except AttributeError:
     pass
 scene.frame_set(1)
-print("sword rain built:", len(ROOT.objects), "objects,", F(END_T), "frames;", len(rain), "rain swords,", N_PORTALS, "portals")
+print("sword rain built:", len(ROOT.objects), "objects,", F(END_T), "frames (%.1f s);" % W(END_T), len(rain), "rain swords,", N_PORTALS, "portals")
 
 save_path, frames_dir = opt("--save"), opt("--frames")
 if save_path:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(save_path))
 if frames_dir:
     os.makedirs(frames_dir, exist_ok=True)
-    if opt("--from"):  # render only a stretch: --from 8.4 --to 12.3 (seconds)
-        scene.frame_start, scene.frame_end = F(float(opt("--from"))), F(float(opt("--to", str(END_T))))
+    if opt("--from"):  # render only a stretch of the film: --from 20 --to 26 (film seconds)
+        to_f = lambda x: int(round(float(x) * FPS)) + 1
+        scene.frame_start, scene.frame_end = to_f(opt("--from")), min(scene.frame_end, to_f(opt("--to", "999")))
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = os.path.join(os.path.abspath(frames_dir), "")
     bpy.ops.render.render(animation=True)

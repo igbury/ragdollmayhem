@@ -28,7 +28,12 @@ tags:
 | [[Referencje anime - analiza 5 TikTokow]] | rozbiór pięciu TikToków klatka po klatce (v5 najważniejszy), wspólne wnioski | gdy potrzebny wzór ujęcia, impact frame'u albo palety |
 | [[VFX - jak robic efekty zeby pasowaly]] | 14 zasad robienia efektów, liczby z paczek, receptury pod lasso, czego unikać | przed każdym nowym efektem |
 | [[Analiza STAR LOOP v2 - porownanie z referencjami]] | nasze nagranie obok referencji, liczby, wnioski, wynik wersji 3 | gdy poprawiamy STAR LOOP albo sprawdzamy jakość |
-| [[VFX w Blenderze - styl komiksowy (do opracowania)]] | zadanie od Agora: jak robić komiksowe VFX w Blenderze i bibliotekę efektów do podglądów | przed pracą nad efektami w Blenderze (podglądy finisherów) |
+| [[VFX w Blenderze - styl komiksowy (do opracowania)]] | biblioteka komiksowych VFX w Blenderze (`assets/vfx/comic_fx.py`): wyglądy klatki, efekty, jak używać, co dalej | przed pracą nad efektami w Blenderze (podglądy finisherów) |
+| [[Referencje VFX Roblox - 3 TikToki (2026-12-01)]] | trzy filmiki VFX z Roblox od Agora, klatka po klatce: jak naprawdę działają impact frame'y (serie kart, przejścia, animacja na dwójki) | przed każdym impact framem i dużym efektem |
+| [[Impact frame'y w anime - kiedy i po co]] | 7 ujęć walk z anime (One Piece, MHA, JJK, FLCL) klatka po klatce: kiedy dawać impact frame, ile klatek, co pokazuje, rytm przed i po, długie wyglądy z powodem, ciężar bez kart; ocena finishera v3 | **przed każdym impact framem**, finisherem i sceną walki |
+| [[VFX w stylu battlegrounds - refka Haymaker (2026-12-02)]] | **styl efektów, który Agor chce „dokładnie tak”**: biały rdzeń, kolor, czarny kontur i odłamki, poświata, wiry wstęg, kopuła, impact frame z rastrem, płynna fala, fontanny z ciemnymi bliźniakami, rozpad; przepis w złocie pod finisher | **przed każdym efektem VFX** |
+| [[Refki VFX - domena ognia i czerwona kula (2026-12-02)]] | dwie kolejne refki tego stylu, klatka po klatce: ładowanie z ruchem do środka, rysowany okrąg, cięcia przez efekt (karty z ukośnymi smugami), karty z gwiazdami czterokątnymi, implozja i pusta klatka, długi skutek; propozycje do v7 finishera | przed każdym efektem VFX i przed planowaniem cięć |
+| [[Ciężar i skala w anime - deszcz broni (Fate)]] | 3 ujęcia ufotable (Gate of Babylon, Heaven's Feel, motor wśród spadających płyt) klatka po klatce: broń jako postać, lądowanie jako wydarzenie, salwy i oddechy, wolne wielkie masy, aura, pieczęć przed atakiem, skala przez małą postać; plan v5 finishera | przed deszczem pocisków, wielkimi obiektami, aurą |
 
 Załączniki (paski klatek, zrzuty) są w `Anime/Zalaczniki`: `Referencje anime`, `Przyklad STAR LOOP`, `Analiza STAR LOOP v2`, `STAR LOOP v2`.
 
