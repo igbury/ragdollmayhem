@@ -48,9 +48,9 @@ function HeavensArmory.ko(by: any)
 	end
 end
 
--- the free first use, else the pass; while the pass id is 0 (not on sale yet) nobody is locked out
+-- the free first use, else the pass
 local function allowed(player: Player): boolean
-	return player:GetAttribute(Ult.FREE_USED) ~= true or not Shop.locked(player, Ult.PASS)
+	return player:GetAttribute(Ult.FREE_USED) ~= true or Shop.owns(player, Ult.PASS)
 end
 
 local function alive(d: any): boolean
