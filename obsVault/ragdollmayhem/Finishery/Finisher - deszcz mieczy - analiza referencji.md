@@ -686,6 +686,23 @@ Budowa sceny pod czarnym ekranem spadła z 72 do 28 ms. Na komputerze obraz wygl
 
 **Dalej:** test na telefonie, ID passa i cena, potem `tools/promote.py` na prośbę Agora. Publiczne wydanie kolegi (2026-12-04 16:00) ma w `live/` ult bez dźwięku, ze starą aurą i bez tych poprawek.
 
+#### Przegląd po etapie 5 (2026-12-03): pole mieczy, klawisze, lampy
+
+Agor poprosił o sprawdzenie, czy coś przy ulcie jeszcze zostało, i po raporcie o poprawki.
+
+- **Pole mieczy na mapie** (`field()` w `src/client/HeavensArmory.luau`) jest z modeli filmu, a nie z desek z etapu 1. Stoi 26 małych mieczy (w lżejszej wersji 13) i do 3 dużych.
+  - Każdy miecz szuka podłogi na piętrze celu i sprawdza miejsce nad sobą, więc nic nie przebija pomostów ani sufitów. Pod niskim stropem duże nie stają.
+  - W promieniu 4 studów od gracza nie ma żadnego.
+  - Pole staje jeszcze pod czarnym ekranem, więc jest na miejscu, gdy wraca mapa.
+- **Znikanie po 20 s:** w sześciu grupach. Miecz rozbłyska na złoto, zwęża się do kreski światła i gaśnie. Dwie pułapki po drodze:
+  - zmiana materiału na Neon daje czarną klatkę i limonkowy kolor zamiast złota, więc świeci `Highlight`;
+  - półprzezroczysty miecz czernieje, bo prześwituje jego obrys, a przy przezroczystości 0,97 `Highlight` w ogóle gaśnie.
+- **Klawisze w filmie nic nie robią.** Wcześniej M otwierało menu, przytrzymane R resetowało mapę, a Z włączało zwolnione tempo. Przechwytuje je `ContextActionService` na czas filmu, a puszczenie klawisza trzymanego sprzed filmu przechodzi. SKIP na padzie (B) działa dalej.
+- **Lampy w hali po filmie:** silnik liczy światło wokół `Camera.Focus` i po przeskoku potrzebuje ok. 130 klatek, więc hala FACTORY wracała ciemna na kilka sekund. Teraz od cięcia w klatce 1065 (35,5 s) punkt ostrości jest już przy graczu. W ostatnich ujęciach nie widać różnicy, a lampy świecą od pierwszej klatki po filmie. Poniżej ok. 25 kl./s może zabraknąć chwili.
+- **Nie błąd:** „NO TARGET IN RANGE” przy manekinie z samouczka. Ult celowo go pomija.
+
+**Sprawdzone:** w osobnej kopii gry, na ARENIE i w FACTORY, na nagraniach klatka po klatce. Wszystkie obrazki aury mają w Roblox stan Completed. **Niesprawdzone:** prawdziwy telefon i pad.
+
 ## Otwarte pytania (do Agora)
 
 - ID nowego passa HEAVEN'S ARMORY (Agor zakłada go w panelu Roblox).

@@ -36,9 +36,12 @@ local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
 -- what would throw a shadow v7 does not have: the sky's pieces onto the plaza, the houses right across it at dusk
 local NO_SHADOW = { "SR_Portal", "SR_Rim", "SR_Rune", "SR_Gate", "SR_Cloud", "SR_House" }
 local MATTE = { SR_PlazaMesh = true, SR_CraterMesh = true } -- (smooth plastic shines like water in the low sun)
--- The engine works out shadows and lamps round the camera's focus and takes a second or two over a new place, so it stays
--- where it is the whole film: over the plaza, which it has in reach, and as much of the colossus' fall as that allows.
+-- The engine works out shadows and lamps round the camera's focus and takes some 130 frames over a new place, so it stays
+-- where it is: over the plaza, which it has in reach, and as much of the colossus' fall as that allows. From the cut at
+-- HOME on it is with the player on the map, or a hall would be without its lamps for seconds after the film (the last
+-- three shots look the same without it).
 local FOCUS = CFrame.new(0, 78, -4)
+local HOME = 1065
 local CLOUD = Color3.fromRGB(112, 94, 158)
 local AWAY = CFrame.new(0, 6000, 0) -- (over the sky dome)
 local FILL = 0.006 -- seconds a frame, in the dark before the film, for getting the effects' parts ready
@@ -176,6 +179,56 @@ local function shapeBook(shapes: { Fx.Shape }): ((number) -> MeshPart?, (string)
 	end
 end
 
+-- The pieces of a scene mesh, cloned from the import, each with its box in the mesh's space (place: origin * cframe *
+-- CFrame.new(centre) * IMPORT_TURN). The glowing ones are Neon, in the film's colours.
+type Piece = { part: BasePart, centre: Vector3, size: Vector3, neon: boolean, scale: Vector3?, shown: boolean? }
+local book: { [string]: { { name: string, info: any } } }? = nil -- Meshes.luau by scene mesh
+local function pieces(models: Instance, mesh: string): { Piece }
+	local all = book or {}
+	if not book then
+		for name, info in require(script:WaitForChild("Meshes")) :: any do
+			all[info.mesh] = all[info.mesh] or {}
+			table.insert(all[info.mesh], { name = name, info = info })
+		end
+		book = all
+	end
+	local list: { Piece } = {}
+	for _, piece in all[mesh] or {} do
+		local src = models:FindFirstChild(piece.name, true)
+		if src and src:IsA("BasePart") then
+			local p = src:Clone()
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			if piece.info.neon then
+				p.Material, p.Color = Enum.Material.Neon, Look.GLOW[piece.name:match("__(.+)$")] or piece.info.neon
+				p.CastShadow = false
+				if p:IsA("MeshPart") then
+					p.TextureID = ""
+				end
+				for _, look in p:GetChildren() do -- the importer may have put the palette on as a SurfaceAppearance
+					if look:IsA("SurfaceAppearance") then
+						look:Destroy()
+					end
+				end
+			end
+			table.insert(list, { part = p, centre = piece.info.centre, size = piece.info.size, neon = piece.info.neon ~= nil })
+		end
+	end
+	return list
+end
+
+-- One of the film's things for the map, `scale` times its size, its own origin (a sword's: the guard, the blade down) at
+-- `at`; not parented yet. Empty without the imported meshes.
+function Film.prop(mesh: string, at: CFrame, scale: number): { BasePart }
+	local models = ReplicatedStorage:FindFirstChild("HeavensArmory")
+	local out: { BasePart } = {}
+	for _, pc in if models then pieces(models, mesh) else {} do
+		pc.part.Size = pc.size * scale
+		pc.part.CFrame = at * CFrame.new(pc.centre * scale) * IMPORT_TURN
+		table.insert(out, pc.part)
+	end
+	return out
+end
+
 -- The meshes a player has not seen yet would turn up late, half way through a shot: asked for in good time, they are there.
 -- The sounds too.
 function Film.preload()
@@ -195,14 +248,8 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 	if not models then
 		return nil, nil, nil
 	end
-	local Meshes = require(script:WaitForChild("Meshes")) :: any
 	local Camera = require(script:WaitForChild("Camera")) :: any
 	local Figures = require(script:WaitForChild("Figures")) :: any
-	local pieces: { [string]: { { name: string, info: any } } } = {}
-	for name, info in Meshes do
-		pieces[info.mesh] = pieces[info.mesh] or {}
-		table.insert(pieces[info.mesh], { name = name, info = info })
-	end
 
 	local folder = Instance.new("Folder")
 	folder.Name = "HeavensArmoryStage"
@@ -233,7 +280,6 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 	sleeve.Parent = folder
 
 	local colossus: { number }? = nil
-	type Piece = { part: BasePart, centre: Vector3, size: Vector3, neon: boolean, scale: Vector3?, shown: boolean? }
 	local actors: { { track: { number }, parts: { Piece }, mesh: string, name: string, from: number, till: number } } = {} -- (from, till: see `still`)
 	local far, chips = 0, 0
 	for _, chunk in parts("Actors") do
@@ -252,39 +298,24 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 					continue
 				end
 			end
-			local list: { Piece } = {}
-			for _, piece in pieces[actor.mesh] or {} do
-				local src = models:FindFirstChild(piece.name, true)
-				if src and src:IsA("BasePart") then
-					local p = src:Clone()
-					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-					p.Transparency = 1
-					for _, name in NO_SHADOW do
-						if actor.mesh:sub(1, #name) == name then
-							p.CastShadow = false
-						end
+			local list = pieces(models, actor.mesh)
+			for _, pc in list do
+				local p = pc.part
+				p.Transparency = 1
+				for _, name in NO_SHADOW do
+					if actor.mesh:sub(1, #name) == name then
+						p.CastShadow = false
 					end
+				end
+				if not pc.neon then
 					if MATTE[actor.mesh] then
 						p.Material = Enum.Material.Fabric
 					end
 					if actor.mesh:sub(1, 8) == "SR_Cloud" and p:IsA("MeshPart") then -- (its own colour is nearly black)
 						p.TextureID, p.Color, p.Material = "", CLOUD, Enum.Material.SmoothPlastic
 					end
-					if piece.info.neon then
-						p.Material, p.Color = Enum.Material.Neon, Look.GLOW[piece.name:match("__(.+)$")] or piece.info.neon
-						p.CastShadow = false
-						if p:IsA("MeshPart") then
-							p.TextureID = ""
-						end
-						for _, look in p:GetChildren() do -- the importer may have put the palette on as a SurfaceAppearance
-							if look:IsA("SurfaceAppearance") then
-								look:Destroy()
-							end
-						end
-					end
-					p.Parent = folder
-					table.insert(list, { part = p, centre = piece.info.centre, size = piece.info.size, neon = piece.info.neon ~= nil })
 				end
+				p.Parent = folder
 			end
 			if actor.mesh == "SR_ColBlade" then
 				colossus = actor.track
@@ -374,6 +405,7 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 	local kept: { string }? = nil -- `keep` a frame ago
 	local camera = workspace.CurrentCamera
+	local home = if player.Character then player.Character:GetPivot() else camera.CFrame
 	local moved: { BasePart } = {}
 	local frames: { CFrame } = {}
 	local last = Camera.first + Camera.frames - 1
@@ -391,7 +423,7 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 		local _, eye, view = pose(Camera.track, frame)
 		camera.CFrame = origin * eye
-		camera.Focus = origin * FOCUS
+		camera.Focus = if frame < HOME then origin * FOCUS else home
 		local screen = overlay.AbsoluteSize -- (the camera's ViewportSize leaves a phone's notch out)
 		local wide = screen.X / math.max(screen.Y, 1)
 		local fov = view.X
