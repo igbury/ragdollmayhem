@@ -107,6 +107,10 @@ return {
 	{ id = "FlameOn", name = "SUPER NOVA", tag = "power", short = "NOVA", kind = "gun", cd = 0.4, range = 200, speed = 110, dmg = 3, push = 60, punch = 9, blast = 6, crater = 4,
 		beam = { id = "FlameBeam", equipId = "FlameOn", cooldownGroup = "FlameBeam", kind = "gun", auto = true, cd = 0.1, range = 60, dmg = 1.2, push = 10 } },
 	{ id = "GroundSlam", name = "GROUND SLAM", tag = "power", short = "SLAM", kind = "gun", cd = 1.6, range = 14, dmg = 20, push = 55, leap = 75 },
+	-- jetpack (assets/jetpack_industrial): on the back while it is out, the fists free (no kind); jump held in the air
+	-- thrusts up for `fuel` s, filled back `refill` times as fast on the ground; ragdolled while flying it blows
+	-- up (server/Jetpack, client/Jetpack). A gadget (client/Arsenal MISC) with its own game pass (shared/Shop)
+	{ id = "Jetpack", name = "JETPACK", tag = "gun", short = "JET", fuel = 4, refill = 2 },
 	-- EXPLOSIVES
 	{ id = "Grenade", name = "GRENADE", tag = "thrown", short = "GRND", kind = "thrown", cd = 1.5, speed = 70 },
 	{ id = "Molotov", name = "MOLOTOV", tag = "thrown", short = "MOLO", kind = "thrown", cd = 1.5, speed = 60 },

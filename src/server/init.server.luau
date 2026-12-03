@@ -2581,6 +2581,7 @@ end
 do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket, it bowls dummies over
 	local Tank = require(script.Tank)
 	Tank.explode = explode
+	require(script.Jetpack).explode = explode -- a jetpack crashed while flying: its tank (server/Jetpack)
 	function Tank.act(player: Player?)
 		Wanted.act(player, "Tank")
 	end
@@ -3417,6 +3418,10 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg)
 		if char then
 			char:SetAttribute("Flying", (arg == true and char:GetAttribute("EquippedWeapon") == "FlameOn") or nil)
 		end
+		return
+	end
+	if action == "jetpack" then -- jump held in the air with the jetpack on (client/Jetpack); only stored, no rate limit
+		require(script.Jetpack).thrust(player, arg == true)
 		return
 	end
 	if action == "lassoCut" then -- the right mouse with the lasso: the dummy caught last comes free

@@ -94,6 +94,7 @@ local ABOUT = {
 	GroundSlam = "Click: leap and slam the ground, throws everyone near",
 	CosmicPower = "Hold: a cosmic beam from your hand zaps them",
 	LaserVisor = "Hold: short green lasers from your visor",
+	Jetpack = "Hold jump in the air: fly. Crash while flying and it blows up",
 	FlameOn = "Burn all over. Double jump: fly. Click: fireball (close: fire punch). Right: flame beam",
 	TNT = "Three second fuse, huge blast",
 	C4 = "Click: stick a charge. Right click: BOOM",
@@ -107,11 +108,11 @@ local SLOT_ZOOM = { Fists = 1.35, BoxingGloves = 1.35, Handgun = 1.35, Grenade =
 -- with the camera fitted to them and the long side laid across the frame diagonally.
 -- The blocks show at once; the weapon's Blender mesh (WeaponMeshes) replaces them once it is built.
 -- weapons whose icon is their ReplicatedStorage.ArmyKit piece (no WeaponMeshes data), and how it is turned
-local KIT_ICON = { LaserVisor = CFrame.Angles(math.rad(12), math.rad(-60), 0) }
+local KIT_ICON = { LaserVisor = CFrame.Angles(math.rad(12), math.rad(-60), 0), Jetpack = CFrame.Angles(0, math.rad(55), 0) }
 -- icons looked at from the other side (the shield's painted face is its -Z, the camera starts on +Z)
 local ICON_TURN = { Shield = math.pi }
 -- icons that stand straight instead of leaning like a held melee weapon (Super Nova's flame, Cosmic Power's bolt)
-local ICON_LEVEL = { FlameOn = true, CosmicPower = true }
+local ICON_LEVEL = { FlameOn = true, CosmicPower = true, Jetpack = true }
 local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (ViewportFrame, (number?) -> ())
 	local vp = Instance.new("ViewportFrame")
 	vp.BackgroundTransparency = 1
@@ -132,20 +133,26 @@ local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (View
 		p.Anchored = true
 		p.Parent = model
 	end
-	local kit = id and KIT_ICON[id] and game:GetService("ReplicatedStorage"):FindFirstChild("ArmyKit")
-	local kitPiece = kit and kit:FindFirstChild(id)
-	if kitPiece then -- an uploaded kit piece instead of the blocks, turned to show its face
+	local weaponId = id
+	local kitTurn = id and KIT_ICON[id]
+	local function fromKit(piece: Instance) -- an uploaded kit piece instead of the blocks, turned to show its face
 		model:ClearAllChildren()
-		for _, mesh in kitPiece:GetChildren() do
+		for _, mesh in piece:GetChildren() do
 			local p = mesh:Clone() :: BasePart
-			p.CFrame = KIT_ICON[id] * (p:GetAttribute("Place") or CFrame.identity)
+			p.CFrame = kitTurn * (p:GetAttribute("Place") or CFrame.identity)
 			p.Anchored = true
 			p.Parent = model
 		end
+	end
+	local kit = kitTurn and game:GetService("ReplicatedStorage"):FindFirstChild("ArmyKit")
+	local kitPiece = kit and kit:FindFirstChild(id)
+	if kitPiece then
+		fromKit(kitPiece)
+	end
+	if kitTurn then
 		id = nil -- WeaponMeshes has none to swap in
 	end
 	model.Parent = vp
-	local weaponId = id
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
 	cam.Parent = vp
@@ -172,6 +179,17 @@ local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (View
 	end
 	place()
 	vp.Parent = parent
+	if kitTurn and not kitPiece then -- the jetpack's pieces: the server puts them in the kit once loaded (server/Jetpack)
+		task.spawn(function()
+			local army = game:GetService("ReplicatedStorage"):WaitForChild("ArmyKit", 60)
+			local piece = army and army:WaitForChild(weaponId :: string, 60)
+			if piece and vp.Parent then
+				fromKit(piece)
+				fit()
+				place()
+			end
+		end)
+	end
 	if id then
 		task.spawn(function()
 			local mesh, size = WeaponMeshes.icon(id)

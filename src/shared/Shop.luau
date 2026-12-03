@@ -33,6 +33,8 @@ Shop.PASSES = {
 	-- the ult (shared/HeavensArmory): the first use is free, this keeps it after. pass 0 until Agor makes
 	-- it in Creator Hub: till then nobody is locked out (Shop.locked) and the price is a placeholder
 	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 199, pass = 0 },
+	-- pass-only (PASS_ONLY). pass 0 until it is made in Creator Hub: till then it is free for everyone (Shop.locked)
+	{ key = "Jetpack", name = "JETPACK", price = 149, pass = 0 },
 }
 
 -- Cash packs: developer products, bought again and again (server/Shop's ProcessReceipt pays them,
@@ -61,6 +63,7 @@ Shop.PASS_ONLY = {
 	CosmicPower = "Doomsday", WebShot = "Doomsday", GroundSlam = "Doomsday", LaserVisor = "Doomsday", FlameOn = "Doomsday", Shield = "Doomsday",
 	UFO = "Alien", Railgun = "Alien", RiftGun = "Alien",
 	Tank = "Military", AttackHeli = "Military", Jet = "Military", Rocket = "Military", Minigun = "Military",
+	Jetpack = "Jetpack",
 }
 -- VEHICLE PACK: the rides sold for cash (shared/Progression.PRICE), not the pass-only ones
 Shop.VEHICLES = { Scooter = true, Bike = true, Moto = true, RedCoupe = true, MonsterTruck = true, Chopper = true, MegaDozer = true }

@@ -33,6 +33,7 @@ require(script:WaitForChild("ChopperClient")) -- flying the helicopter; runs its
 require(script:WaitForChild("UFOClient")) -- flying the UFO, every UFO's laser; runs itself
 require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the gun; runs itself
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
+require(script:WaitForChild("Jetpack")) -- the jetpack's flight: jump held in the air; runs itself
 local WeaponBob = require(script:WaitForChild("WeaponBob"))
 local WeaponRecoil = require(script:WaitForChild("WeaponRecoil"))
 local BoxingGloves = require(ReplicatedStorage.Shared:WaitForChild("BoxingGloves"))
@@ -3155,7 +3156,8 @@ local function jumpPressed()
 		mv.airJumpUsed = airborne
 		ledgeReadyAt = now + LEDGE_COOLDOWN
 		launch(root, 1)
-	elseif airborne and not mv.airJumpUsed and now > doubleJumpFrom then
+	elseif airborne and not mv.airJumpUsed and now > doubleJumpFrom
+		and char:GetAttribute("EquippedWeapon") ~= "Jetpack" then -- jump held up there is the jetpack's (client/Jetpack)
 		mv.airJumpUsed = true
 		if char:GetAttribute("EquippedWeapon") == "FlameOn" then
 			flight.start(char)
