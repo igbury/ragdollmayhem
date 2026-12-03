@@ -3107,7 +3107,7 @@ end
 
 -- A fresh press of jump (Space, gamepad A, the touch jump button), on top of the Humanoid's own jump.
 local function jumpPressed()
-	if Menu.active or UserInputService:GetFocusedTextBox() then
+	if Menu.active or player:GetAttribute("UltActive") or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	local char = player.Character

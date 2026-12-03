@@ -3,6 +3,7 @@
 -- the same one never plays twice in a row. Local: each player hears their own playlist.
 
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local TRACKS = {
 	"128113376650255", -- assets/music/BrasslineGroove.ogg
@@ -72,9 +73,16 @@ end
 
 local effects = Instance.new("SoundGroup")
 effects.Name, effects.Parent = "Effects", SoundService
+local hush = Instance.new("NumberValue") -- 1 while the ult's film plays: it has music and sounds of its own
 local function apply()
-	sound.Volume = if Music.get("MusicOff") then 0 else VOLUME * Music.get("MusicVolume")
-	effects.Volume = Music.get("SfxVolume")
+	sound.Volume = if Music.get("MusicOff") then 0 else VOLUME * Music.get("MusicVolume") * (1 - hush.Value)
+	effects.Volume = Music.get("SfxVolume") * (1 - hush.Value)
+end
+hush.Changed:Connect(apply)
+
+-- the game's own music and sounds fade out for the ult's film, and back in after it
+function Music.film(on: boolean)
+	TweenService:Create(hush, TweenInfo.new(if on then 0.5 else 1.5), { Value = if on then 1 else 0 }):Play()
 end
 
 function Music.set(name: string, value: any)
