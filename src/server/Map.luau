@@ -11,7 +11,7 @@ local Sfx = require(game:GetService("ReplicatedStorage").Shared.Sfx)
 local Map = {}
 Map.ring = nil :: Model? -- the boxing ring (server/BoxingRing)
 Map.meteor = nil :: Model? -- the crashed meteor that spits aliens (server/MeteorAliens)
-Map.pads = {} :: { [string]: { CFrame } } -- where vehicles come out on the arena (server/PoliceCar.padSpot)
+Map.pads = { ARENA = {} } :: { [string]: { [string]: { CFrame } } } -- per map: where vehicles come out (server/PoliceCar.padSpot)
 
 local CUBE = 4 -- layout unit and floor depth
 -- Both are only what a hit splits a block into (shatter): the map itself is whole CUBE blocks. ponytail: built
@@ -459,6 +459,57 @@ local function slot(origin: CFrame, position: Vector3): string
 	return `{math.round(at.X * 10)},{math.round(at.Y * 10)},{math.round(at.Z * 10)}`
 end
 
+-- Textures on a block (server/TimesSquare) stay where they were in the world on its pieces, so what is left of a
+-- wall looks just as it did. Roblox starts a face's image at the face's top-left corner (as seen from outside) and
+-- runs it right and down: per face, those two directions in the part's own axes (Studio-checked 2026-12-03; Bottom
+-- unchecked, nothing textures it). A piece's face starts elsewhere than the block's, so its offsets move by that much.
+local FACE_UV = {
+	[Enum.NormalId.Front] = { -Vector3.xAxis, -Vector3.yAxis },
+	[Enum.NormalId.Back] = { Vector3.xAxis, -Vector3.yAxis },
+	[Enum.NormalId.Right] = { -Vector3.zAxis, -Vector3.yAxis },
+	[Enum.NormalId.Left] = { Vector3.zAxis, -Vector3.yAxis },
+	[Enum.NormalId.Top] = { -Vector3.xAxis, -Vector3.zAxis },
+	[Enum.NormalId.Bottom] = { -Vector3.xAxis, Vector3.zAxis },
+}
+Map.FACE_UV = FACE_UV
+local function faceCorner(cf: CFrame, size: Vector3, face: Enum.NormalId): Vector3
+	local uv = FACE_UV[face]
+	return cf:PointToWorldSpace((Vector3.FromNormalId(face) - uv[1] - uv[2]) * size / 2)
+end
+Map.faceCorner = faceCorner
+-- A glowing screen (server/TimesSquare): a SurfaceGui (attribute UV) whose image shows the part `r` of itself on
+-- its face, u0, v0 to u1, v1 with v up, through a clipping frame.
+local function showRect(gui: SurfaceGui, r: Rect)
+	gui:SetAttribute("UV", r)
+	local image = gui:FindFirstChild("Image", true) :: ImageLabel
+	local w, h = r.Max.X - r.Min.X, r.Max.Y - r.Min.Y
+	image.Size = UDim2.fromScale(1 / w, 1 / h)
+	image.Position = UDim2.fromScale(-r.Min.X / w, -(1 - r.Max.Y) / h)
+end
+Map.showRect = showRect
+
+-- `p` was the box `cf`, `size` (same turn) when its textures were lined up.
+local function retexture(p: BasePart, cf: CFrame, size: Vector3)
+	for _, t in p:GetChildren() do
+		local r = t:GetAttribute("UV")
+		if t:IsA("Texture") then
+			local uv = FACE_UV[t.Face]
+			local d = faceCorner(p.CFrame, p.Size, t.Face) - faceCorner(cf, size, t.Face)
+			t.OffsetStudsU += d:Dot(cf:VectorToWorldSpace(uv[1]))
+			t.OffsetStudsV += d:Dot(cf:VectorToWorldSpace(uv[2]))
+		elseif r then -- a screen: the piece's share of the face, as fractions of it (b down from the top)
+			local face = (t :: SurfaceGui).Face
+			local uv = FACE_UV[face]
+			local w, h = math.abs(uv[1]:Dot(size)), math.abs(uv[2]:Dot(size))
+			local d = faceCorner(p.CFrame, p.Size, face) - faceCorner(cf, size, face)
+			local a, b = d:Dot(cf:VectorToWorldSpace(uv[1])) / w, d:Dot(cf:VectorToWorldSpace(uv[2])) / h
+			local a1, b1 = a + math.abs(uv[1]:Dot(p.Size)) / w, b + math.abs(uv[2]:Dot(p.Size)) / h
+			local du, dv = r.Max.X - r.Min.X, r.Max.Y - r.Min.Y
+			showRect(t :: SurfaceGui, Rect.new(r.Min.X + du * a, r.Max.Y - dv * b1, r.Min.X + du * a1, r.Max.Y - dv * b))
+		end
+	end
+end
+
 -- Split every whole block/tile among `hits` into its pieces and return what the hit breaks: the
 -- untouched parts of `hits` plus the pieces in reach. Only the pieces that stay or fly are made:
 --  * `reach(cf, size, floor)`: a piece there is broken by the hit.
@@ -489,8 +540,10 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 				if height <= 0.05 then
 					whole.Parent = nil -- the tile's own REGEN destroys it
 				else
+					local cf, size = whole.CFrame, whole.Size
 					whole.Size = Vector3.new(whole.Size.X, height, whole.Size.Z)
 					whole.CFrame *= CFrame.new(0, -FLOOR_DIG / 2, 0)
+					retexture(whole, cf, size)
 				end
 				table.insert(out, whole)
 			end
@@ -580,13 +633,16 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 			end
 			local p = whole:Clone() -- keeps colour, material, surfaces, shadow
 			for _, child in p:GetChildren() do
-				child:Destroy() -- a sign's text is the whole block's, not every piece's
+				if not child:IsA("Texture") and not child:GetAttribute("UV") then
+					child:Destroy() -- a sign's text is the whole block's, not every piece's (a screen's light too)
+				end
 			end
 			local count = c[4]
 			p:SetAttribute("Piece", if count.X * count.Y * count.Z > 1 then piece else nil)
 			p:SetAttribute("Dug", floor or nil)
 			p.Size = size
 			p.CFrame = c[1] * CFrame.new(0, (size.Y - c[3].Y) / 2, 0) -- a dug floor piece keeps its bottom
+			retexture(p, whole.CFrame, whole.Size) -- its share of the block's textures, where they were
 			p.Parent = parent
 			if c[2] then
 				table.insert(out, p)
@@ -1580,6 +1636,7 @@ local function landmark(name: string, boxes: (any) -> (), origin: CFrame?)
 	INSTANT[name] = true
 	buildStructure(name, origin or CFrame.identity)
 end
+Map.landmark = landmark -- (server/TimesSquare: every building and prop)
 
 -- A block with a flat roof cap and a band of windows per storey (rooftops, downtown): a landmark.
 -- `extra(add)` adds more boxes to it (balconies, a spire).
@@ -1607,16 +1664,20 @@ end
 
 -- The helipad (assets/helipad, put in the place by its install.luau): meshes over invisible solid parts. It does
 -- not break: its parts are a folder deeper than a structure's bricks, where blasts find nothing to knock out.
-local function helipad(at: CFrame)
+-- 69 x 66 studs at scale 1 (Times Square has a smaller one); aircraft come out on the middle of its deck on `map`.
+Map.HELIPAD_DECK = 1.6 / 0.28 -- the deck's height at scale 1 (helipad.py PLATE, in studs)
+function Map.helipad(at: CFrame, scale: number, map: string)
 	local kit = game:GetService("ServerStorage"):FindFirstChild("Helipad") :: Model?
 	if not kit then
 		warn("no ServerStorage.Helipad: run assets/helipad/install.luau in Edit and save the place")
 		return
 	end
 	local pad = kit:Clone()
+	pad:ScaleTo(scale)
 	pad:PivotTo(at)
 	pad.Parent = folder
-	Map.pads.helipad = { at * CFrame.new(0, 1.6 / 0.28, 0) } -- the middle of its deck (helipad.py PLATE, in studs)
+	Map.pads[map] = Map.pads[map] or {}
+	Map.pads[map].helipad = { at * CFrame.new(0, scale * Map.HELIPAD_DECK, 0) }
 end
 
 -- The military hangar (assets/hangar, put in the place by its install.luau): like the helipad, it does not break.
@@ -1636,7 +1697,7 @@ local function hangar(at: CFrame)
 			table.insert(bays, house:GetPivot() * CFrame.new(x, 0, z))
 		end
 	end
-	Map.pads.hangar = bays
+	Map.pads.ARENA.hangar = bays
 end
 
 -- The meteor (assets/meteor, put in the place by its install.luau): like the helipad, it does not break. Its pivot is
@@ -2613,7 +2674,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	hangar(CFrame.new(-346, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
 	-- the fighter jet (server/Jet) hovers over the road just out of the base's gate, nose toward the arena, over the pines
 	-- either side (16 high; the gate posts and the hangar's roof are in the way nearer the base)
-	Map.pads.jet = { CFrame.lookAt(Vector3.new(-200, 17, 0), Vector3.new(0, 17, 0)) }
+	Map.pads.ARENA.jet = { CFrame.lookAt(Vector3.new(-200, 17, 0), Vector3.new(0, 17, 0)) }
 	sign("MILITARY HANGAR", Vector3.new(-300, 46, 0), Color3.fromRGB(170, 200, 110))
 	-- NW: rooftops, west of the Myth Yard pits (they reach x = -134). Roofs stepping up westward 6 at
 	-- a time (a jump and a mantle each, 8 apart); two long blocks with a 10-stud alley between them to
@@ -2639,7 +2700,7 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	require(script.Parent.MilitaryBase)({ landmark = landmark, at = at, car = car } :: any)
 	lavaLoop(hurt)
 	-- S: the helipad, stairs toward the arena and west; clear of the Minotaur's dungeon
-	helipad(CFrame.new(8, 0, 137))
+	Map.helipad(CFrame.new(8, 0, 137), 1, "ARENA")
 	sign("HELIPAD", Vector3.new(8, 30, 137), Color3.fromRGB(255, 200, 30))
 	-- zone names inside the arena
 	sign("TOWN", Vector3.new(52, 22, -50), Color3.fromRGB(255, 150, 120))

@@ -570,14 +570,14 @@ function PoliceCar.fit(at: Vector3, look: Vector3, kind: string?): CFrame?
 	return nil
 end
 
--- A kind with `pad` comes out on the arena only at that place of Map.pads (the helicopter on the helipad, the tank
+-- A kind with `pad` comes out only at that place of the player's map in Map.pads (the helicopter on a helipad, the tank
 -- in the hangar), wherever `player` is: on its first free spot. With none free, a car left standing there empty makes
 -- way, if it is the player's own or nobody else is near it. Where, or nil, and what to tell the player.
 local WHERE = { helipad = "on the helipad", hangar = "in the military hangar", jet = "over the road by the military base" }
 function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string)
 	local spec = SPECS[kind]
-	local where, spots = WHERE[spec.pad], Map.pads[spec.pad]
-	if not spots or player:GetAttribute("Map") ~= "ARENA" then
+	local where, spots = WHERE[spec.pad], (Map.pads[player:GetAttribute("Map")] or {})[spec.pad]
+	if not spots then
 		return nil, `There is no {spec.pad} on this map. Go to the ARENA.`
 	end
 	local params = OverlapParams.new()
@@ -585,6 +585,9 @@ function PoliceCar.padSpot(player: Player, kind: string): (CFrame?, string)
 	local function inWay(at: CFrame): ({ [Model]: boolean }, string?)
 		local cars: { [Model]: boolean } = {}
 		for _, part in workspace:GetPartBoundsInBox(at * CFrame.new(0, 0.4 + spec.fit.Y / 2, 0), spec.fit, params) do
+			if part:FindFirstAncestor("Helipad") then
+				continue -- its own net: a big aircraft reaches over it on a small helipad
+			end
 			local car = part:FindFirstAncestorOfClass("Model")
 			while car and not CollectionService:HasTag(car, "Car") do
 				car = car:FindFirstAncestorOfClass("Model")

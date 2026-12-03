@@ -1,0 +1,19 @@
+{
+  "note": "Uploaded 2026-12-03 as Decals to group 1109456163 (all Approved); 'image' is the Decal's Texture id that Texture/ImageLabel use. Files: roblox_tex/ (tex/ upscaled with nearest neighbour).",
+  "decal": {
+    "Billboard_01": 95992525506496, "Billboard_02": 123257895600186, "Billboard_03": 127406455727954, "Billboard_04": 87182477483757,
+    "Billboard_05": 110311059683770, "Billboard_06": 117706151860812, "Billboard_07": 71132307349479, "Billboard_08": 116162855853255,
+    "Billboard_09": 97293723816169, "Billboard_10": 89716111350918, "Billboard_11": 103408269909426, "Billboard_12": 138379440890841,
+    "Asphalt_Comic": 104417136607363, "BikeLane_Green": 106754887594325, "Bollard_Steel": 129959051026770, "Brick_ArtDeco": 85100118007423,
+    "Concrete_Dark": 118279278469928, "Glass_Cyan": 91383083296668, "Sidewalk_Comic": 132150319481181, "Stone_Beige": 113887231326763,
+    "TKTS_RedNeon": 73021364825101, "Traffic_Yellow": 97235056677472
+  },
+  "image": {
+    "Asphalt_Comic": 132444874217461, "BikeLane_Green": 123029600696464,
+    "Billboard_01": 98058499595691, "Billboard_02": 116135781820923, "Billboard_03": 77407481954693, "Billboard_04": 124823531638998,
+    "Billboard_05": 76945979726227, "Billboard_06": 116407509463387, "Billboard_07": 102050658703853, "Billboard_08": 88823910994824,
+    "Billboard_09": 135358810686341, "Billboard_10": 135990226211704, "Billboard_11": 110791988374472, "Billboard_12": 135798222490604,
+    "Bollard_Steel": 112726456604363, "Brick_ArtDeco": 112843621828161, "Concrete_Dark": 139425515545042, "Glass_Cyan": 96051490814393,
+    "Sidewalk_Comic": 110877136709536, "Stone_Beige": 127138246652457, "TKTS_RedNeon": 115062818272481, "Traffic_Yellow": 128356899436876
+  }
+}

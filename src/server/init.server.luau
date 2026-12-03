@@ -136,8 +136,12 @@ local VEHICLES_ENABLED = false -- the police car and the sport car: off for now 
 if not VEHICLES_ENABLED then
 	PoliceCar.KINDS.PoliceCar, PoliceCar.KINDS.SportCar = nil, nil
 end
-local PORT_ENABLED = true -- the Port (Port.luau) is new: false hides it again (and leave it out of client/Menu.luau MAPS)
-local SPAWNS = { ARENA = CFrame.new(0, 5, 0), FACTORY = Factory.SPAWN, ["CITY SQUARE"] = CITY_ENABLED and City.SPAWN or nil, PORT = PORT_ENABLED and Port.SPAWN or nil }
+-- The Factory and the Port: off since 2026-12-03 (only the arena and Times Square are played): not built, no
+-- dummies, not in the menu. True builds one again (and put it back in client/Menu.luau MAPS). One table: this
+-- script is at Luau's 200 top-level locals.
+local MAP_ON = { FACTORY = false, PORT = false }
+local SPAWNS = { ARENA = CFrame.new(0, 5, 0), FACTORY = MAP_ON.FACTORY and Factory.SPAWN or nil, ["CITY SQUARE"] = CITY_ENABLED and City.SPAWN or nil, PORT = MAP_ON.PORT and Port.SPAWN or nil,
+	["TIMES SQUARE"] = require(script.TimesSquare).SPAWN }
 -- Until PLAY picks a map the character waits here, anchored, away from every map (they lie on X, the port at +640 Z).
 local MENU_HOLD = CFrame.new(0, 50, 3000)
 remotes.Parent = ReplicatedStorage
@@ -2577,6 +2581,7 @@ end
 do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket, it bowls dummies over
 	local Tank = require(script.Tank)
 	Tank.explode = explode
+	require(script.Jetpack).explode = explode -- a jetpack crashed while flying: its tank (server/Jetpack)
 	function Tank.act(player: Player?)
 		Wanted.act(player, "Tank")
 	end
@@ -3413,6 +3418,10 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg)
 		if char then
 			char:SetAttribute("Flying", (arg == true and char:GetAttribute("EquippedWeapon") == "FlameOn") or nil)
 		end
+		return
+	end
+	if action == "jetpack" then -- jump held in the air with the jetpack on (client/Jetpack); only stored, no rate limit
+		require(script.Jetpack).thrust(player, arg == true)
 		return
 	end
 	if action == "lassoCut" then -- the right mouse with the lasso: the dummy caught last comes free
@@ -4470,9 +4479,11 @@ local function hazard(model: Model, damage: number, velocity: Vector3, kind: str
 	end
 	knockPlayer(player, humanoid, velocity, damage, 2.5, true)
 end
-Factory.build(hazard)
-for _, spot in Factory.DUMMY_SPOTS do
-	spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
+if MAP_ON.FACTORY then
+	Factory.build(hazard)
+	for _, spot in Factory.DUMMY_SPOTS do
+		spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
+	end
 end
 Map.build(hazard)
 require(script.Pools).start({ -- the acid, lava and electric pools between the launch ramp and the ruins
@@ -4600,11 +4611,16 @@ if CITY_ENABLED then
 		spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 	end
 end
-if PORT_ENABLED then
+if MAP_ON.PORT then
 	Port.build()
 	for _, spot in Port.DUMMY_SPOTS do
 		spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 	end
+end
+-- Times Square (server/TimesSquare): all of it breaks like the arena
+require(script.TimesSquare).build()
+for _, spot in require(script.TimesSquare).DUMMY_SPOTS do
+	spawnDummy(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 end
 for i = 1, 8 do
 	local angle = i / 8 * math.pi * 2
@@ -4696,7 +4712,8 @@ require(script.MapReset).start({
 	end,
 	restock = function(map: string) -- the dummies the server puts on that map at start (above)
 		local spots = if map == "FACTORY" then Factory.DUMMY_SPOTS elseif map == "PORT" then Port.DUMMY_SPOTS
-			elseif map == "CITY SQUARE" then City.DUMMY_SPOTS else nil
+			elseif map == "CITY SQUARE" then City.DUMMY_SPOTS elseif map == "TIMES SQUARE" then require(script.TimesSquare).DUMMY_SPOTS
+			else nil
 		if not spots then -- the arena: a ring of 8 round the middle
 			spots = {}
 			for i = 1, 8 do
