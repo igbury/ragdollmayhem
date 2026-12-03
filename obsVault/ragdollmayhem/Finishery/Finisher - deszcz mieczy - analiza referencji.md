@@ -704,7 +704,7 @@ Agor poprosił o sprawdzenie, czy coś przy ulcie jeszcze zostało, i po raporci
   - zmiana materiału na Neon daje czarną klatkę i limonkowy kolor zamiast złota, więc świeci `Highlight`;
   - półprzezroczysty miecz czernieje, bo prześwituje jego obrys, a przy przezroczystości 0,97 `Highlight` w ogóle gaśnie.
 - **Klawisze w filmie nic nie robią.** Wcześniej M otwierało menu, przytrzymane R resetowało mapę, a Z włączało zwolnione tempo. Przechwytuje je `ContextActionService` na czas filmu, a puszczenie klawisza trzymanego sprzed filmu przechodzi. SKIP na padzie (B) działa dalej.
-- **Lampy w hali po filmie:** silnik liczy światło wokół `Camera.Focus` i po przeskoku potrzebuje ok. 130 klatek, więc hala FACTORY wracała ciemna na kilka sekund. Teraz od cięcia w klatce 1065 (35,5 s) punkt ostrości jest już przy graczu. W ostatnich ujęciach nie widać różnicy, a lampy blisko gracza świecą od razu po filmie. Poniżej ok. 25 kl./s może zabraknąć chwili. **Poprawka z nagrania finalnego:** dalsze części hali dochodzą później. Gdy gracz patrzy w głąb FACTORY, sufit i dalekie ściany są czarne jeszcze 1-6 s, zależnie od widoku. Nienaprawione.
+- **Lampy w hali po filmie:** silnik liczy światło wokół `Camera.Focus` i po przeskoku potrzebuje ok. 130 klatek, więc hala FACTORY wracała ciemna na kilka sekund. Teraz od cięcia w klatce 1065 (35,5 s) punkt ostrości jest już przy graczu. W ostatnich ujęciach nie widać różnicy, a lampy blisko gracza świecą od razu po filmie. Poniżej ok. 25 kl./s może zabraknąć chwili. **Poprawka z nagrania finalnego:** dalsze części hali dochodzą później. Gdy gracz patrzy w głąb FACTORY, sufit i dalekie ściany były czarne jeszcze 1-6 s, zależnie od widoku. **Naprawione 2026-12-03:** silnik liczy lampy miejsca dopiero, gdy kamera na nie patrzy. W FACTORY czerń z końca filmu trwa więc o 45 klatek dłużej (najwyżej 1,2 s), z kamerą już na miejscu, potem odsłania się w 0,5 s. Przez 8 s jasne `Ambient` zastępuje brakujące lampy i gaśnie do zwykłego. Zostaje tylko ciemny kawałek dachu, który dochodzi przez kilka sekund. Test rób z `PerfMode` na OFF i oknem na wierzchu: tryb AUTO przy wolnym oknie gasi wszystkie lampy hali i wynik nic nie mówi.
 - **Nie błąd:** „NO TARGET IN RANGE” przy manekinie z samouczka. Ult celowo go pomija.
 
 **Sprawdzone:** w osobnej kopii gry, na ARENIE i w FACTORY, na nagraniach klatka po klatce. Wszystkie obrazki aury mają w Roblox stan Completed. **Niesprawdzone:** prawdziwy telefon i pad.
@@ -713,11 +713,11 @@ Agor poprosił o sprawdzenie, czy coś przy ulcie jeszcze zostało, i po raporci
 
 - Nowy ult jest w `live/` (premiera 2026-12-04, 16:00), bez niewydanych rzeczy z builda dev (Times Square, jetpack).
 - **Zasada (decyzja Agora):** pierwsze użycie darmowe, każde następne tylko z passem HEAVEN'S ARMORY. To osobny pass na ten jeden ult, 149 Robux; pakiet na wszystkie ulty dopiero, gdy będą 2-3. Bez ID passa (`Shop.PASSES`) po darmowym użyciu ult jest zamknięty.
-- Ikona passa: `assets/finisher/upload/heavens_armory_pass_icon.png`.
+- Pass założony 2026-12-03: ID **2108760108**, 149 Robux, w sprzedaży; wpisany w `src/` i `live/`. Ikona: `assets/finisher/upload/heavens_armory_pass_icon.png`.
 
 ## Otwarte pytania (do Agora)
 
-- ID nowego passa HEAVEN'S ARMORY (Agor zakłada go w panelu Roblox).
+- Test na prawdziwym telefonie i prawdziwy zakup na koncie, które nie ma jeszcze passa.
 
 ## Powiązane
 

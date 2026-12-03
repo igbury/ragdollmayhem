@@ -65,6 +65,11 @@ local CARDS = {
 }
 local LOAD_WAIT = 3 -- at most this long in the dark for meshes that are not there yet (the server gives the film about 5 s over)
 local WARM_UP = 0.8
+-- The engine works out the lamps of a place only once the camera looks at it, so the FACTORY hall came back piece by piece
+-- (far walls, then the roof, up to 6 s). There the dark of the film's end stays for HALL_FRAMES more (HALL_DARK s at most)
+-- and goes in HALL_FADE s, and an ambient light stands in for the lamps still missing, down to the hall's own in HALL_EASE s.
+local HALL_FRAMES, HALL_DARK, HALL_FADE, HALL_EASE = 45, 1.2, 0.5, 8
+local HALL_AMBIENT = Color3.fromRGB(220, 220, 220)
 local LIGHT_FROM = 2 -- client/PerfMode's level from which the lighter film plays
 local NIGHT_AT = 5.3 -- the sky goes dark as the power is let loose
 local PORTALS, PORTAL_FROM, PORTAL_TO = 80, 7.2, 14.5
@@ -589,6 +594,14 @@ function HeavensArmory.start()
 	skipCorner.CornerRadius = UDim.new(0.3, 0)
 	skipCorner.Parent = skip
 
+	local ease: Tween? = nil -- the light standing in for the hall's lamps, on its way down
+	local hallOwn = Lighting.Ambient
+	player:GetAttributeChangedSignal("Map"):Connect(function() -- off to another map, which sets its own (client/init)
+		if ease then
+			ease:Cancel()
+			ease = nil
+		end
+	end)
 	local laid = false -- this film's sword field is on the map
 	local function lay(at: Vector3)
 		if not laid then
@@ -601,6 +614,10 @@ function HeavensArmory.start()
 			return
 		end
 		playing, laid = true, false
+		if ease then -- still on from the last film: the hall's own light at once, or this film would give back the stand-in
+			ease:Cancel()
+			ease, Lighting.Ambient = nil, hallOwn
+		end
 		-- the game's keys and pad buttons do nothing in the film (M: the menu, R: the map's reset); what was held before it
 		-- may still be let go. SKIP's own B comes through: InputBegan hears every key, sunk ones as `processed`.
 		ContextActionService:BindActionAtPriority("HeavensArmorySink", function(_, state)
@@ -691,7 +708,9 @@ function HeavensArmory.start()
 		for _, c in overlay:GetChildren() do
 			c:Destroy()
 		end
-		filmGui.Enabled, skipGui.Enabled = false, false
+		local hall = player:GetAttribute("Map") == "FACTORY" and PerfMode.level() == 0 -- (the levels above put its lamps out)
+		overlay.BackgroundColor3, overlay.BackgroundTransparency = INK, if hall then 0 else 1
+		filmGui.Enabled, skipGui.Enabled = hall, false
 		if leave then
 			leave()
 		end
@@ -702,6 +721,31 @@ function HeavensArmory.start()
 		camera.CameraType = Enum.CameraType.Custom
 		if humanoid then
 			camera.CameraSubject = humanoid
+		end
+		if hall then
+			hallOwn = Lighting.Ambient
+			Lighting.Ambient = HALL_AMBIENT
+			local since, frames = os.clock(), 0
+			while frames < HALL_FRAMES and os.clock() - since < HALL_DARK do
+				hide()
+				RunService.RenderStepped:Wait()
+				frames += 1
+			end
+			local fade = TweenService:Create(overlay, TweenInfo.new(HALL_FADE), { BackgroundTransparency = 1 })
+			fade.Completed:Once(function()
+				filmGui.Enabled = playing
+			end)
+			fade:Play()
+			if player:GetAttribute("Map") == "FACTORY" then
+				local back = TweenService:Create(Lighting, TweenInfo.new(HALL_EASE, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Ambient = hallOwn })
+				back.Completed:Once(function()
+					if ease == back then
+						ease = nil
+					end
+				end)
+				ease = back
+				back:Play()
+			end
 		end
 		for _, g in hidden do
 			if g.Parent then
