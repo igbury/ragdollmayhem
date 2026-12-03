@@ -1,6 +1,7 @@
 --!strict
 -- HEAVEN'S ARMORY on the client (rules: shared/HeavensArmory, server/HeavensArmory): the bar above the
--- weapon bar with its ULT button, U on the keyboard, and the film.
+-- weapon bar with its ULT button, U on the keyboard, down on the pad, a round button by the thumb on a touch screen while it is
+-- charged (client/TouchControls), and the film.
 --
 -- The film is one timeline on one clock: every value on screen (camera, stand-ins, swords, cards) is
 -- worked out from the film's second `t`, so SKIP can jump to SKIP_TO and a capture can hold any second
@@ -10,8 +11,8 @@
 -- the film ends ("done"), where the sword field (FIELD_FOR s) then marks the spot.
 --
 -- The film itself is client/HeavensArmoryFilm, the Blender bake with its effects (stages 2 and 3 of the port, vault
--- card "Finisher - deszcz mieczy", "Plan przejścia do gry"); without its imported meshes the animatic of v7's beats
--- below (stage 1, built from Parts) plays instead. Stage 4 adds the sound.
+-- card "Finisher - deszcz mieczy", "Plan przejścia do gry") and its sound (stage 4); without its imported meshes the
+-- animatic of v7's beats below (stage 1, built from Parts) plays instead, silent.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,6 +25,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ult = require(Shared:WaitForChild("HeavensArmory"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Baked = require(script.Parent:WaitForChild("HeavensArmoryFilm")) -- the film from the Blender bake
+local Music = require(script.Parent:WaitForChild("Music"))
+local PerfMode = require(script.Parent:WaitForChild("PerfMode"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 
 local HeavensArmory = {}
 
@@ -59,6 +63,7 @@ local CARDS = {
 }
 local LOAD_WAIT = 3 -- at most this long in the dark for meshes that are not there yet (the server gives the film about 5 s over)
 local WARM_UP = 0.8
+local LIGHT_FROM = 2 -- client/PerfMode's level from which the lighter film plays
 local NIGHT_AT = 5.3 -- the sky goes dark as the power is let loose
 local PORTALS, PORTAL_FROM, PORTAL_TO = 80, 7.2, 14.5
 local SWORDS, RAIN_FROM, RAIN_TO, FALL = 120, 15.2, 31.2, 0.5
@@ -390,13 +395,14 @@ function HeavensArmory.start()
 		end)
 	end
 
+	local thumb: TextButton?, thumbRim: UIStroke? = nil, nil -- the touch screen's own button
 	local playing = false
 	local function full(): boolean
 		local c = player:GetAttribute(Ult.CHARGE)
 		return type(c) == "number" and c >= Ult.FULL
 	end
 	local loaded, loading = false, false
-	local function load() -- the film's meshes, once
+	local function load() -- the film's meshes and sounds, once
 		if not loading then
 			loading = true
 			task.spawn(function()
@@ -416,16 +422,26 @@ function HeavensArmory.start()
 		local ready = share >= 1
 		ring.Color = if ready then GOLD else Color3.new(1, 1, 1)
 		ring.Transparency = if ready then 0 else 0.4
-		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		label.Text = if ready then (if touch then "TAP ULT!" else "PRESS U!") else Ult.NAME
+		local pad = UserInputService:GetLastInputType().Name:find("Gamepad") ~= nil
+		label.Text = if not ready then Ult.NAME elseif TouchControls.active() then "TAP ULT!" elseif pad then "D-PAD DOWN!" else "PRESS U!"
 		label.TextColor3 = if ready then GOLD else Color3.new(1, 1, 1)
+		if thumb and thumbRim then
+			thumb.Visible = ready
+			thumbRim.Color, thumbRim.Transparency = GOLD, 0
+		end
 	end
 	player:GetAttributeChangedSignal(Ult.CHARGE):Connect(show)
 	player:GetAttributeChangedSignal("Map"):Connect(show)
+	UserInputService.LastInputTypeChanged:Connect(function()
+		task.defer(show) -- after TouchControls has judged the new input
+	end)
 	show()
 	RunService.Heartbeat:Connect(function() -- the ready button pulses
 		if full() and hud.Visible then
 			ring.Thickness = 2 + (math.sin(os.clock() * 6) + 1) * 1.5
+			if thumbRim then
+				thumbRim.Thickness = ring.Thickness
+			end
 		elseif ring.Thickness ~= 2 then
 			ring.Thickness = 2
 		end
@@ -475,8 +491,10 @@ function HeavensArmory.start()
 		remote:FireServer("fire", aimed())
 	end
 	button.Activated:Connect(fire)
+	thumb, thumbRim = TouchControls.extra("Ult", fire)
+	show()
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if input.KeyCode == Enum.KeyCode.U and not processed and not UserInputService:GetFocusedTextBox() then
+		if (input.KeyCode == Enum.KeyCode.U or input.KeyCode == Enum.KeyCode.DPadDown) and not processed and not UserInputService:GetFocusedTextBox() then
 			fire()
 		end
 	end)
@@ -485,7 +503,7 @@ function HeavensArmory.start()
 	local filmGui = Instance.new("ScreenGui")
 	filmGui.Name = "HeavensArmoryFilm"
 	filmGui.ResetOnSpawn = false
-	filmGui.IgnoreGuiInset = true
+	filmGui.ScreenInsets = Enum.ScreenInsets.None -- the whole screen, under a phone's notch too
 	filmGui.DisplayOrder = 50
 	filmGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	filmGui.Enabled = false
@@ -494,6 +512,13 @@ function HeavensArmory.start()
 	overlay.Size, overlay.BackgroundTransparency = UDim2.fromScale(1, 1), 1
 	overlay.Active = true -- clicks on the film do not reach the weapons
 	overlay.Parent = filmGui
+	local skipGui = Instance.new("ScreenGui") -- clear of the notch
+	skipGui.Name = "HeavensArmorySkip"
+	skipGui.ResetOnSpawn = false
+	skipGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	skipGui.DisplayOrder = 51
+	skipGui.Enabled = false
+	skipGui.Parent = player.PlayerGui
 	local skip = Instance.new("TextButton")
 	skip.AnchorPoint = Vector2.new(1, 1)
 	skip.Position = UDim2.new(1, -24, 1, -24)
@@ -505,8 +530,7 @@ function HeavensArmory.start()
 	skip.TextColor3 = Color3.new(1, 1, 1)
 	skip.Text = "SKIP  ▶"
 	skip.Modal = true
-	skip.ZIndex = 5
-	skip.Parent = filmGui
+	skip.Parent = skipGui
 	local skipCorner = Instance.new("UICorner")
 	skipCorner.CornerRadius = UDim.new(0.3, 0)
 	skipCorner.Parent = skip
@@ -520,7 +544,7 @@ function HeavensArmory.start()
 		local hidden = {} -- the other HUDs, back on afterwards
 		local function hide() -- every frame: some turn themselves on again
 			for _, g in player.PlayerGui:GetChildren() do
-				if g:IsA("ScreenGui") and g ~= filmGui and g.Enabled then
+				if g:IsA("ScreenGui") and g ~= filmGui and g ~= skipGui and g.Enabled then
 					g.Enabled = false
 					if not table.find(hidden, g) then
 						table.insert(hidden, g)
@@ -530,14 +554,19 @@ function HeavensArmory.start()
 		end
 		hide()
 		local clockWas, fovWas, viewWas = Lighting.ClockTime, camera.FieldOfView, camera.CFrame
-		filmGui.Enabled = true
+		filmGui.Enabled, skipGui.Enabled = true, true
+		skip.Visible = false
+		skip.Text = if UserInputService:GetLastInputType().Name:find("Gamepad") then "SKIP  (B)" else "SKIP  ▶"
 		overlay.BackgroundColor3, overlay.BackgroundTransparency = INK, 0
+		Music.film(true)
+		PerfMode.film(true)
+		Baked.fire()
 		load()
 		local since = os.clock()
 		while not loaded and os.clock() - since < LOAD_WAIT do
 			task.wait()
 		end
-		local folder, film, leave = Baked.build(player, target, overlay, CFrame.new(STAGE))
+		local folder, film, leave = Baked.build(player, target, overlay, CFrame.new(STAGE), PerfMode.level() >= LIGHT_FROM)
 		if not folder or not film then -- the meshes are not imported yet: the animatic
 			folder, film = build(player, target, overlay)
 		end
@@ -553,11 +582,17 @@ function HeavensArmory.start()
 		local started = os.clock()
 		local offset = 0
 		local skipped = false
-		local conn = skip.Activated:Connect(function()
+		local function jump()
 			local t = os.clock() - started + offset
 			if t < Ult.SKIP_TO then
 				offset += Ult.SKIP_TO - t
 				skipped = true
+			end
+		end
+		local conn = skip.Activated:Connect(jump)
+		local padConn = UserInputService.InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.ButtonB then
+				jump()
 			end
 		end)
 		local finished = false
@@ -581,14 +616,17 @@ function HeavensArmory.start()
 		until finished or not player.Parent
 		RunService:UnbindFromRenderStep("HeavensArmory")
 		conn:Disconnect()
+		padConn:Disconnect()
 		folder:Destroy()
 		for _, c in overlay:GetChildren() do
 			c:Destroy()
 		end
-		filmGui.Enabled = false
+		filmGui.Enabled, skipGui.Enabled = false, false
 		if leave then
 			leave()
 		end
+		Music.film(false)
+		PerfMode.film(false)
 		Lighting.ClockTime, camera.FieldOfView, camera.CFrame = clockWas, fovWas, viewWas
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		camera.CameraType = Enum.CameraType.Custom

@@ -36,6 +36,11 @@ end
 function TouchControls.attackLeft(): number?
 	return nil
 end
+-- One more round button of LAYOUT, for a module of its own (after start()): hidden till that shows it. The button and its
+-- rim, or nil without a touch screen.
+function TouchControls.extra(_name: string, _pressed: () -> ()): (TextButton?, UIStroke?)
+	return nil, nil
+end
 
 local INK = Color3.fromRGB(16, 15, 20)
 local ASSIST_CONE = math.cos(math.rad(7)) -- a shot bends to a dummy this close to the crosshair
@@ -49,6 +54,7 @@ local LAYOUT = {
 	Attack = { -90, -15, 80, "ATTACK" },
 	Aim = { -10, -95, 56, "AIM" },
 	Grab = { -95, -100, 54, "GRAB" },
+	Ult = { -53, -153, 54, "ULT" }, -- client/HeavensArmory's, only while it is charged
 }
 local CAS_ACTIONS = { "Sprint", "Dash", "Slam" } -- init.client's bind()
 
@@ -192,6 +198,12 @@ function TouchControls.start(mv, dummyFolder: Folder, aiming: () -> boolean)
 	button("Grab").Activated:Connect(function()
 		mv.began(E, false)
 	end)
+	function TouchControls.extra(name: string, pressed: () -> ()): (TextButton?, UIStroke?)
+		local b = button(name)
+		b.Visible = false
+		b.Activated:Connect(pressed)
+		return b, buttons[name].stroke
+	end
 
 	-- placed on Roblox's jump button (bigger on a tablet: the layout scales with it); Roblox's own
 	-- move buttons kept hidden (it can make them again on a respawn)

@@ -593,6 +593,10 @@ def export_fbx(table):
     vl.objects.active = was[1]
 
 
+# the player's aura is the game's own (src/client/HeavensArmoryFilm/Aura.luau): anime_fx's aura() and gather() stay out
+OWN_AURA = re.compile(r"AFX_(Aura|Gather|Wisp)")
+
+
 def main():
     sc = bpy.context.scene
     cam = sc.camera
@@ -602,7 +606,7 @@ def main():
     export_fbx(table)
     effects, cards = [], []
     for o in sc.objects:
-        if o.type != "MESH":
+        if o.type != "MESH" or OWN_AURA.match(o.name):
             continue
         if on_camera(o):
             cards.append(o)

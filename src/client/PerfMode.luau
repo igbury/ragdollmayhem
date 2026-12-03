@@ -11,6 +11,8 @@
 --     detail pieces and no ink twins (PerfMode.active()).
 --  2. particles to a quarter, Fx detail to a quarter, map details (<= 8 studs) past 300 studs hidden.
 --  3. particles to a tenth, map details past 150 studs and mid-sized pieces (<= 24) past 400 hidden.
+-- While HEAVEN'S ARMORY's film plays (PerfMode.film) the level stays as it is and the map is not culled: the film has its
+-- own light, stage and lighter version (client/HeavensArmoryFilm), and its lamps are not cut.
 -- (Terrain.Decoration, the grass, and the graphics quality cannot be set by a game script. Roblox's own
 -- automatic graphics quality still works on top of this.)
 local Lighting = game:GetService("Lighting")
@@ -79,6 +81,9 @@ end
 local function track(o: Instance)
 	local name = o.ClassName
 	if POST[name] or LIGHT[name] or name == "ParticleEmitter" then
+		if o:FindFirstAncestor("HeavensArmoryStage") then
+			return
+		end
 		tracked[o] = true
 		if level > 0 then
 			tune(o)
@@ -202,7 +207,7 @@ end
 
 -- the frame-rate governor ("auto")
 local mode = Music.get("PerfMode")
-local focused = true
+local focused, filming = true, false
 local frames, clock = 0, 0
 local low, good = 0, 0
 local changedAt, relaxedAt, relax = -math.huge, -math.huge, RELAX
@@ -224,7 +229,7 @@ end
 
 local function judge(fps: number)
 	local now = os.clock()
-	if mode ~= "auto" or not focused or now - startedAt < WARMUP then
+	if mode ~= "auto" or not focused or filming or now - startedAt < WARMUP then
 		return
 	end
 	low = if fps < LOW then low + 1 else 0
@@ -267,8 +272,16 @@ RunService.RenderStepped:Connect(function(dt)
 			prune()
 		end
 	end
-	cullStep()
+	if not filming then
+		cullStep()
+	end
 end)
+
+-- HEAVEN'S ARMORY's film is on or over (client/HeavensArmory)
+function PerfMode.film(on: boolean)
+	filming = on
+	warmUp()
+end
 
 -- what turns up later: the map's effects (server/Map), weapon fire, new dummies' gear
 for _, o in Lighting:GetDescendants() do
