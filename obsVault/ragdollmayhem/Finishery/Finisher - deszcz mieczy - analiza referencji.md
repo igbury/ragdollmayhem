@@ -713,11 +713,11 @@ Agor poprosił o sprawdzenie, czy coś przy ulcie jeszcze zostało, i po raporci
 
 - Nowy ult jest w `live/` (premiera 2026-12-04, 16:00), bez niewydanych rzeczy z builda dev (Times Square, jetpack).
 - **Zasada (decyzja Agora):** pierwsze użycie darmowe, każde następne tylko z passem HEAVEN'S ARMORY. To osobny pass na ten jeden ult, 149 Robux; pakiet na wszystkie ulty dopiero, gdy będą 2-3. Bez ID passa (`Shop.PASSES`) po darmowym użyciu ult jest zamknięty.
-- Ikona passa: `assets/finisher/upload/heavens_armory_pass_icon.png`.
+- Pass założony 2026-12-03: ID **2108760108**, 149 Robux, w sprzedaży; wpisany w `src/` i `live/`. Ikona: `assets/finisher/upload/heavens_armory_pass_icon.png`.
 
 ## Otwarte pytania (do Agora)
 
-- ID nowego passa HEAVEN'S ARMORY (Agor zakłada go w panelu Roblox).
+- Test na prawdziwym telefonie i prawdziwy zakup na koncie, które nie ma jeszcze passa.
 
 ## Powiązane
 
