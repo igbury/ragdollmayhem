@@ -40,7 +40,7 @@ local HALFTONE_IMAGE = "rbxassetid://82675619059195" -- assets/fx/halftone.png, 
 local SHOW_MODES = false
 -- ponytail: only the choice is kept (Menu.mode); the server has no modes yet, send it like the map once it does.
 local MODES = { "SANDBOX", "REALISM", "ZOMBIES" }
-local MAPS = { "ARENA", "FACTORY", "PORT" } -- keys of SPAWNS on the server; "CITY SQUARE" hidden while in development (see City.luau)
+local MAPS = { "ARENA", "TIMES SQUARE" } -- keys of SPAWNS on the server; "FACTORY" and "PORT" off (server MAP_ON), "CITY SQUARE" hidden while in development (see City.luau)
 local POWS = { "POW!", "BAM!", "ZOOM!", "WHAM!", "BOOM!" }
 local MARGIN = 16 -- px of white page round the panels
 local GAP = 9 -- px, half the white gutter between panels
