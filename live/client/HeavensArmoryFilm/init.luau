@@ -1,7 +1,8 @@
 --!strict
 -- HEAVEN'S ARMORY's film from the Blender bake (stages 2 and 3 of the port, vault card "Finisher - deszcz mieczy"):
 -- the camera, the two figures, every stage piece and every effect exactly as in assets/finisher/sword_rain.blend,
--- frame by frame. Look has the light, the sky and the whole-frame looks, Fx plays the effects, Cards the comic cards.
+-- frame by frame. Look has the light, the sky and the whole-frame looks, Fx plays the effects, Cards the comic cards,
+-- Score the music and the sound, Aura what burns round the player.
 -- The data beside this module is generated (assets/finisher/bake_film.py, export_game.py, bake_fx.py; never edit it):
 --   Camera, Figures, Actors1..n: tracks of samples, 12 numbers each: frame, flags (1 shown, 2 hold), x, y, z,
 --     qx, qy, qz, qw, sx, sy, sz (Roblox axes, studs, the plaza's middle at the origin); a value between two
@@ -21,10 +22,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Look = require(script:WaitForChild("Look"))
 local Fx = require(script:WaitForChild("Fx"))
 local Cards = require(script:WaitForChild("Cards"))
+local Score = require(script:WaitForChild("Score"))
+local Aura = require(script:WaitForChild("Aura"))
 
 local Film = {}
 
 local FPS = 30
+local WIDE = 16 / 9 -- the screen the film was shot for
 local INK = Color3.fromRGB(20, 18, 26)
 -- Roblox's 3D Importer turns the FBX half a turn about Y (an imported mesh's x and z are the scene's -x and -z;
 -- Meshes.luau keeps the scene's axes), so every piece is turned back about its box centre
@@ -32,11 +36,16 @@ local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
 -- what would throw a shadow v7 does not have: the sky's pieces onto the plaza, the houses right across it at dusk
 local NO_SHADOW = { "SR_Portal", "SR_Rim", "SR_Rune", "SR_Gate", "SR_Cloud", "SR_House" }
 local MATTE = { SR_PlazaMesh = true, SR_CraterMesh = true } -- (smooth plastic shines like water in the low sun)
--- The engine works out shadows and lamps round the camera's focus and takes a second or two over a new place, so it stays
--- where it is the whole film: over the plaza, which it has in reach, and as much of the colossus' fall as that allows.
+-- The engine works out shadows and lamps round the camera's focus and takes some 130 frames over a new place, so it stays
+-- where it is: over the plaza, which it has in reach, and as much of the colossus' fall as that allows. From the cut at
+-- HOME on it is with the player on the map, or a hall would be without its lamps for seconds after the film (the last
+-- three shots look the same without it).
 local FOCUS = CFrame.new(0, 78, -4)
+local HOME = 1065
 local CLOUD = Color3.fromRGB(112, 94, 158)
 local AWAY = CFrame.new(0, 6000, 0) -- (over the sky dome)
+local FILL = 0.006 -- seconds a frame, in the dark before the film, for getting the effects' parts ready
+local LIGHT_FAR = 11 -- studs round the plaza's middle where the light film keeps every sword
 local LAWN = { 100, 130, 160, 190 } -- studs round the plaza's middle: the grass goes over to the field in rings
 -- The colossus slides out of the gate, so what has not come through yet must not show above it: a cylinder in the
 -- clouds' colour hides it, in the thundercloud that stands over the gate (in a silhouette on its own, white).
@@ -72,6 +81,24 @@ local function pose(track: { number }, frame: number): (boolean, CFrame, Vector3
 	local u = math.clamp((frame - track[i + 1]) / (track[j + 1] - track[i + 1]), 0, 1)
 	local b = CFrame.new(track[j + 3], track[j + 4], track[j + 5], track[j + 6], track[j + 7], track[j + 8], track[j + 9])
 	return flags % 2 == 1, a:Lerp(b, u), s:Lerp(Vector3.new(track[j + 10], track[j + 11], track[j + 12]), u)
+end
+
+-- the frames from which and till which (not included) it stays as it is at `frame`; the same two when it is on its way
+local function still(track: { number }, frame: number): (number, number)
+	local i = find(track, frame)
+	local o = (i - 1) * 12
+	local from = if i == 1 then -math.huge else track[o + 1]
+	if i == #track // 12 then
+		return from, math.huge
+	end
+	if track[o + 2] == 1 then -- shown and not held: the next sample must be the same
+		for k = 3, 12 do
+			if track[o + k] ~= track[o + 12 + k] then
+				return frame, frame
+			end
+		end
+	end
+	return from, track[o + 13]
 end
 
 -- a joint the film turns: a Motor6D, or an avatar's AnimationConstraint (kinematic, it holds its Transform
@@ -152,28 +179,77 @@ local function shapeBook(shapes: { Fx.Shape }): ((number) -> MeshPart?, (string)
 	end
 end
 
--- The meshes a player has not seen yet would turn up late, half way through a shot: asked for in good time, they are there.
-function Film.preload()
-	ContentProvider:PreloadAsync({ ReplicatedStorage:FindFirstChild("HeavensArmory"), ReplicatedStorage:FindFirstChild("HeavensArmoryFx") } :: any)
+-- The pieces of a scene mesh, cloned from the import, each with its box in the mesh's space (place: origin * cframe *
+-- CFrame.new(centre) * IMPORT_TURN). The glowing ones are Neon, in the film's colours.
+type Piece = { part: BasePart, centre: Vector3, size: Vector3, neon: boolean, scale: Vector3?, shown: boolean? }
+local book: { [string]: { { name: string, info: any } } }? = nil -- Meshes.luau by scene mesh
+local function pieces(models: Instance, mesh: string): { Piece }
+	local all = book or {}
+	if not book then
+		for name, info in require(script:WaitForChild("Meshes")) :: any do
+			all[info.mesh] = all[info.mesh] or {}
+			table.insert(all[info.mesh], { name = name, info = info })
+		end
+		book = all
+	end
+	local list: { Piece } = {}
+	for _, piece in all[mesh] or {} do
+		local src = models:FindFirstChild(piece.name, true)
+		if src and src:IsA("BasePart") then
+			local p = src:Clone()
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			if piece.info.neon then
+				p.Material, p.Color = Enum.Material.Neon, Look.GLOW[piece.name:match("__(.+)$")] or piece.info.neon
+				p.CastShadow = false
+				if p:IsA("MeshPart") then
+					p.TextureID = ""
+				end
+				for _, look in p:GetChildren() do -- the importer may have put the palette on as a SurfaceAppearance
+					if look:IsA("SurfaceAppearance") then
+						look:Destroy()
+					end
+				end
+			end
+			table.insert(list, { part = p, centre = piece.info.centre, size = piece.info.size, neon = piece.info.neon ~= nil })
+		end
+	end
+	return list
 end
 
--- The stage and everything on it, built once per film at `origin`; nil without the imported meshes.
+-- One of the film's things for the map, `scale` times its size, its own origin (a sword's: the guard, the blade down) at
+-- `at`; not parented yet. Empty without the imported meshes.
+function Film.prop(mesh: string, at: CFrame, scale: number): { BasePart }
+	local models = ReplicatedStorage:FindFirstChild("HeavensArmory")
+	local out: { BasePart } = {}
+	for _, pc in if models then pieces(models, mesh) else {} do
+		pc.part.Size = pc.size * scale
+		pc.part.CFrame = at * CFrame.new(pc.centre * scale) * IMPORT_TURN
+		table.insert(out, pc.part)
+	end
+	return out
+end
+
+-- The meshes a player has not seen yet would turn up late, half way through a shot: asked for in good time, they are there.
+-- The sounds too.
+function Film.preload()
+	ContentProvider:PreloadAsync({ ReplicatedStorage:FindFirstChild("HeavensArmory"), ReplicatedStorage:FindFirstChild("HeavensArmoryFx") } :: any)
+	Score.preload()
+	Aura.preload()
+end
+Film.fire = Score.fire -- the ult's own sound as it goes off
+
+-- The stage and everything on it, built once per film at `origin`; nil without the imported meshes. `light`: for a slow
+-- device, the same film with fewer swords in the ground, sparks, crumbs and less smoke.
 -- Returns the folder (destroy it after), film(t), which puts everything where it is at second t, and leave(), which
 -- gives the map its light back. Before the start (t < 0, in the dark) film(t) has every effect's shape drawn once, small,
 -- before the lens: the engine only gets a mesh ready when it has to draw it, and would be late with it in the film.
-function Film.build(player: Player, target: Model, overlay: Frame, origin: CFrame): (Folder?, ((number) -> ())?, (() -> ())?)
+function Film.build(player: Player, target: Model, overlay: Frame, origin: CFrame, light: boolean): (Folder?, ((number) -> ())?, (() -> ())?)
 	local models = ReplicatedStorage:FindFirstChild("HeavensArmory")
 	if not models then
 		return nil, nil, nil
 	end
-	local Meshes = require(script:WaitForChild("Meshes")) :: any
 	local Camera = require(script:WaitForChild("Camera")) :: any
 	local Figures = require(script:WaitForChild("Figures")) :: any
-	local pieces: { [string]: { { name: string, info: any } } } = {}
-	for name, info in Meshes do
-		pieces[info.mesh] = pieces[info.mesh] or {}
-		table.insert(pieces[info.mesh], { name = name, info = info })
-	end
 
 	local folder = Instance.new("Folder")
 	folder.Name = "HeavensArmoryStage"
@@ -204,49 +280,48 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 	sleeve.Parent = folder
 
 	local colossus: { number }? = nil
-	type Piece = { part: BasePart, centre: Vector3, size: Vector3, neon: boolean, scale: Vector3?, shown: boolean? }
-	local actors: { { track: { number }, parts: { Piece }, mesh: string, name: string } } = {}
+	local actors: { { track: { number }, parts: { Piece }, mesh: string, name: string, from: number, till: number } } = {} -- (from, till: see `still`)
+	local far, chips = 0, 0
 	for _, chunk in parts("Actors") do
 		for _, actor in chunk do
-			local list: { Piece } = {}
-			for _, piece in pieces[actor.mesh] or {} do
-				local src = models:FindFirstChild(piece.name, true)
-				if src and src:IsA("BasePart") then
-					local p = src:Clone()
-					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-					p.Transparency = 1
-					for _, name in NO_SHADOW do
-						if actor.mesh:sub(1, #name) == name then
-							p.CastShadow = false
-						end
+			if light and actor.name:match("^SR_Sword%d") then -- every other one that goes into the ground away from the dummy
+				local n = #actor.track
+				if Vector3.new(actor.track[n - 9], 0, actor.track[n - 7]).Magnitude > LIGHT_FAR then
+					far += 1
+					if far % 2 == 0 then
+						continue
 					end
+				end
+			elseif light and actor.name:sub(1, 7) == "SR_Chip" then
+				chips += 1
+				if chips % 2 == 0 then
+					continue
+				end
+			end
+			local list = pieces(models, actor.mesh)
+			for _, pc in list do
+				local p = pc.part
+				p.Transparency = 1
+				for _, name in NO_SHADOW do
+					if actor.mesh:sub(1, #name) == name then
+						p.CastShadow = false
+					end
+				end
+				if not pc.neon then
 					if MATTE[actor.mesh] then
 						p.Material = Enum.Material.Fabric
 					end
 					if actor.mesh:sub(1, 8) == "SR_Cloud" and p:IsA("MeshPart") then -- (its own colour is nearly black)
 						p.TextureID, p.Color, p.Material = "", CLOUD, Enum.Material.SmoothPlastic
 					end
-					if piece.info.neon then
-						p.Material, p.Color = Enum.Material.Neon, Look.GLOW[piece.name:match("__(.+)$")] or piece.info.neon
-						p.CastShadow = false
-						if p:IsA("MeshPart") then
-							p.TextureID = ""
-						end
-						for _, look in p:GetChildren() do -- the importer may have put the palette on as a SurfaceAppearance
-							if look:IsA("SurfaceAppearance") then
-								look:Destroy()
-							end
-						end
-					end
-					p.Parent = folder
-					table.insert(list, { part = p, centre = piece.info.centre, size = piece.info.size, neon = piece.info.neon ~= nil })
 				end
+				p.Parent = folder
 			end
 			if actor.mesh == "SR_ColBlade" then
 				colossus = actor.track
 			end
 			if #list > 0 then
-				table.insert(actors, { track = actor.track, parts = list, mesh = actor.mesh, name = actor.name })
+				table.insert(actors, { track = actor.track, parts = list, mesh = actor.mesh, name = actor.name, from = 0, till = 0 })
 			end
 		end
 	end
@@ -271,7 +346,7 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 			local shape = Instance.new("Highlight") -- black in a silhouette, whatever light is still on it
 			shape.FillColor, shape.FillTransparency, shape.OutlineTransparency = Color3.new(), 0, 1
 			shape.DepthMode, shape.Enabled, shape.Adornee, shape.Parent = Enum.HighlightDepthMode.Occluded, false, copy, folder
-			table.insert(figures, { shape = shape, model = copy, data = data, hrp = hrp, offset = root.C1 * root.C0:Inverse(), joints = joints, shown = true })
+			table.insert(figures, { key = key, shape = shape, model = copy, data = data, hrp = hrp, offset = root.C1 * root.C0:Inverse(), joints = joints, shown = true })
 		elseif copy then
 			copy:Destroy() -- not an R15 rig: it sits the film out
 		end
@@ -281,7 +356,7 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 	local shapes = require(script:WaitForChild("FxShapes")) :: { Fx.Shape }
 	local shape, named = shapeBook(shapes)
-	local effects = Fx.build(folder, origin, shapes, parts("FxTracks"), shape, IMPORT_TURN, Look.tint)
+	local effects, fill = Fx.build(folder, origin, shapes, parts("FxTracks"), shape, IMPORT_TURN, Look.tint, light)
 	local look, leave = Look.enter(folder, origin, overlay, function(name)
 		local p, _, size = named(name .. "_0")
 		return p, size
@@ -295,6 +370,28 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 	fade.Size, fade.BorderSizePixel, fade.BackgroundColor3, fade.BackgroundTransparency, fade.ZIndex = UDim2.fromScale(1, 1), 0, INK, 1, 4
 	fade.Parent = overlay
 
+	local landings = {} -- where each sword of the rain goes into the ground, and when: the first sample where it is as it stays
+	for _, a in actors do
+		if a.name:match("^SR_Sword%d") then
+			local stays = Vector3.zero
+			for i = 0, #a.track - 1, 12 do
+				if a.track[i + 2] % 2 == 1 then
+					stays = Vector3.new(a.track[i + 3], a.track[i + 4], a.track[i + 5])
+				end
+			end
+			for i = 0, #a.track - 1, 12 do
+				local at = Vector3.new(a.track[i + 3], a.track[i + 4], a.track[i + 5])
+				if a.track[i + 2] % 2 == 1 and (at.Y < 4 or (at - stays).Magnitude < 0.02) then
+					local _, eye = pose(Camera.track, a.track[i + 1])
+					table.insert(landings, { frame = a.track[i + 1], at = at, far = (eye.Position - at).Magnitude })
+					break
+				end
+			end
+		end
+	end
+	local sound = Score.build(folder, origin, landings)
+	local aura = if figures[1] and figures[1].key == "Player" then Aura.build(folder, figures[1].model :: any, light) else function() end
+
 	local warm: { MeshPart } = {}
 	for i in shapes do
 		local src = shape(i)
@@ -306,7 +403,9 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 		end
 	end
 
+	local kept: { string }? = nil -- `keep` a frame ago
 	local camera = workspace.CurrentCamera
+	local home = if player.Character then player.Character:GetPivot() else camera.CFrame
 	local moved: { BasePart } = {}
 	local frames: { CFrame } = {}
 	local last = Camera.first + Camera.frames - 1
@@ -316,14 +415,22 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 				p.CFrame = AWAY -- (kept, so what was got ready stays)
 			end
 			table.clear(warm)
+		elseif t < 0 then
+			fill(FILL)
 		end
 		local frame = math.clamp(Camera.first + t * FPS, Camera.first, last)
 		local whole = math.floor(frame + 1e-6)
 
 		local _, eye, view = pose(Camera.track, frame)
 		camera.CFrame = origin * eye
-		camera.Focus = origin * FOCUS
-		camera.FieldOfView = view.X
+		camera.Focus = if frame < HOME then origin * FOCUS else home
+		local screen = overlay.AbsoluteSize -- (the camera's ViewportSize leaves a phone's notch out)
+		local wide = screen.X / math.max(screen.Y, 1)
+		local fov = view.X
+		if wide < WIDE then -- a tablet: half of what it would lose at the sides it gets back, with a bit more above and below
+			fov = math.deg(2 * math.atan(math.tan(math.rad(fov / 2)) * math.sqrt(WIDE / wide)))
+		end
+		camera.FieldOfView = fov
 		local blade = CFrame.identity
 		if colossus then
 			local _, at = pose(colossus, frame)
@@ -341,7 +448,13 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 
 		table.clear(moved)
 		table.clear(frames)
-		for _, a in actors do
+		local same = keep == kept
+		kept = keep
+		for _, a in actors do -- (a tenth of them moves at most)
+			if same and frame >= a.from and frame < a.till then
+				continue
+			end
+			a.from, a.till = still(a.track, frame)
 			local here, cf, s = pose(a.track, frame)
 			if here and keep then
 				here = false
@@ -383,8 +496,10 @@ function Film.build(player: Player, target: Model, overlay: Frame, origin: CFram
 			end
 		end
 
-		effects(if keep and not (frameLook :: any).fx then -1 else frame, origin * eye, keep ~= nil)
+		aura(frame, origin * eye, fov, keep ~= nil, wide)
+		effects(frame, origin * eye, if not keep then nil elseif (frameLook :: any).fx then "sky" else "all")
 		cards(if t < 0 then -1 else whole)
+		sound(t)
 		fade.BackgroundTransparency = math.min(1 - math.clamp((frame - (last - 9)) / 9, 0, 1), math.clamp((frame - Camera.first - 2) / 4, 0, 1))
 	end
 	return folder, film, leave

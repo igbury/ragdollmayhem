@@ -30,9 +30,8 @@ Shop.PASSES = {
 	{ key = "Sniper", name = "HEAVY SNIPER", price = 149, pass = 2105764584 },
 	{ key = "Flamethrower", name = "FLAMETHROWER", price = 149, pass = 2104462630 },
 	{ key = "RiftGun", name = "RIFT GUN", price = 149, pass = 2105188630 },
-	-- the ult (shared/HeavensArmory): the first use is free, this keeps it after. pass 0 until Agor makes
-	-- it in Creator Hub: till then nobody is locked out (Shop.locked) and the price is a placeholder
-	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 199, pass = 0 },
+	-- the ult (shared/HeavensArmory): the first use is free, every one after it needs this
+	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 149, pass = 0 },
 	-- pass-only (PASS_ONLY). pass 0 until it is made in Creator Hub: till then it is free for everyone (Shop.locked)
 	{ key = "Jetpack", name = "JETPACK", price = 149, pass = 0 },
 }
