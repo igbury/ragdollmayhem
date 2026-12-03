@@ -17,6 +17,12 @@ tags:
 
 # Finisher: deszcz mieczy z kopuły portali
 
+## Finalna wersja w grze (nagranie z 2026-12-03)
+
+![[HEAVENS ARMORY - finalna wersja w grze.mp4]]
+
+Cały ult z dźwiękiem, 51 s, 30 kl./s, pełna grafika, mapa FACTORY: odpalenie, film, powrót na mapę, pole mieczy i jego znikanie. Kod jak w `main` (PR 13). Sklejone z dwóch odpaleń, bo nagrywarka Studia bierze najwyżej ok. 30 s; między staniem mieczy a ich znikaniem wycięte jest ok. 13 s czekania.
+
 > [!todo] Stan prac i od czego zacząć (aktualizacja 2026-12-02, etap 3 w grze)
 > **Teraz (2026-12-03):** film działa w grze w wersji v8, ma muzykę, efekty dźwiękowe i nową aurę, a na słabszych urządzeniach gra lżejsza wersja. Start następnej sesji: sekcja „Etap 5 zrobiony”. Zostało: test na prawdziwym telefonie, ID passa i cena od Agora, wydanie do `live/` na jego prośbę. Reszta tego bloku to historia prac w Blenderze.
 >
@@ -698,7 +704,7 @@ Agor poprosił o sprawdzenie, czy coś przy ulcie jeszcze zostało, i po raporci
   - zmiana materiału na Neon daje czarną klatkę i limonkowy kolor zamiast złota, więc świeci `Highlight`;
   - półprzezroczysty miecz czernieje, bo prześwituje jego obrys, a przy przezroczystości 0,97 `Highlight` w ogóle gaśnie.
 - **Klawisze w filmie nic nie robią.** Wcześniej M otwierało menu, przytrzymane R resetowało mapę, a Z włączało zwolnione tempo. Przechwytuje je `ContextActionService` na czas filmu, a puszczenie klawisza trzymanego sprzed filmu przechodzi. SKIP na padzie (B) działa dalej.
-- **Lampy w hali po filmie:** silnik liczy światło wokół `Camera.Focus` i po przeskoku potrzebuje ok. 130 klatek, więc hala FACTORY wracała ciemna na kilka sekund. Teraz od cięcia w klatce 1065 (35,5 s) punkt ostrości jest już przy graczu. W ostatnich ujęciach nie widać różnicy, a lampy świecą od pierwszej klatki po filmie. Poniżej ok. 25 kl./s może zabraknąć chwili.
+- **Lampy w hali po filmie:** silnik liczy światło wokół `Camera.Focus` i po przeskoku potrzebuje ok. 130 klatek, więc hala FACTORY wracała ciemna na kilka sekund. Teraz od cięcia w klatce 1065 (35,5 s) punkt ostrości jest już przy graczu. W ostatnich ujęciach nie widać różnicy, a lampy blisko gracza świecą od razu po filmie. Poniżej ok. 25 kl./s może zabraknąć chwili. **Poprawka z nagrania finalnego:** dalsze części hali dochodzą później. Gdy gracz patrzy w głąb FACTORY, sufit i dalekie ściany są czarne jeszcze 1-6 s, zależnie od widoku. Nienaprawione.
 - **Nie błąd:** „NO TARGET IN RANGE” przy manekinie z samouczka. Ult celowo go pomija.
 
 **Sprawdzone:** w osobnej kopii gry, na ARENIE i w FACTORY, na nagraniach klatka po klatce. Wszystkie obrazki aury mają w Roblox stan Completed. **Niesprawdzone:** prawdziwy telefon i pad.
