@@ -31,7 +31,7 @@ Shop.PASSES = {
 	{ key = "Flamethrower", name = "FLAMETHROWER", price = 149, pass = 2104462630 },
 	{ key = "RiftGun", name = "RIFT GUN", price = 149, pass = 2105188630 },
 	-- the ult (shared/HeavensArmory): the first use is free, every one after it needs this
-	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 149, pass = 0 },
+	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 149, pass = 2108760108 },
 }
 
 -- Cash packs: developer products, bought again and again (server/Shop's ProcessReceipt pays them,
