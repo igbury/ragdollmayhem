@@ -6,7 +6,7 @@ aliases:
 type: animation-reference
 project: Ragdoll Mayhem
 created: 2026-12-01
-status: w grze (build dev) jako ult HEAVEN'S ARMORY, etapy 1-3 z 5 zrobione i poprawione po uwagach Agora (v8); dalej jego ocena v8 i etap 4 (dźwięk)
+status: w grze (build dev) jako ult HEAVEN'S ARMORY, wszystkie 5 etapów zrobione (v8, dźwięk i aura przyjęte przez Agora); zostaje test na prawdziwym telefonie, ID passa i wydanie do live
 tags:
   - animacja
   - finisher
@@ -18,7 +18,7 @@ tags:
 # Finisher: deszcz mieczy z kopuły portali
 
 > [!todo] Stan prac i od czego zacząć (aktualizacja 2026-12-02, etap 3 w grze)
-> **Teraz (2026-12-02):** film działa w grze w wersji v8 (trafienia w manekina, nowe portale i niebo, miasteczko za domkami, nowe światło). Start następnej sesji: sekcja „v8 w grze”, uwagi Agora do v8, potem etap 4 (dźwięk). Reszta tego bloku to historia prac w Blenderze.
+> **Teraz (2026-12-03):** film działa w grze w wersji v8, ma muzykę, efekty dźwiękowe i nową aurę, a na słabszych urządzeniach gra lżejsza wersja. Start następnej sesji: sekcja „Etap 5 zrobiony”. Zostało: test na prawdziwym telefonie, ID passa i cena od Agora, wydanie do `live/` na jego prośbę. Reszta tego bloku to historia prac w Blenderze.
 >
 > **Zrobione:**
 > - Analiza refki klatka po klatce (tabela niżej) i storyboard v1 (~20 s).
@@ -593,7 +593,98 @@ Film w grze wygląda jak v7: światło, niebo, wszystkie efekty, karty komiksowe
 
 **Niesprawdzone:** telefon, płynność na żywo i koszt klatki po tych zmianach (etap 5). Podgląd `sword_rain_preview.mp4` to nadal v7.
 
-**Dalej:** ocena v8 przez Agora, potem etap 4 (dźwięk, skill `roblox-sfx`).
+**Dalej:** ocena v8 przez Agora, potem etap 4 (dźwięk).
+
+#### Etap 4 zrobiony (2026-12-02): muzyka i dźwięk
+
+Wszystko jest w `src/client/HeavensArmoryFilm/Score.luau`: tabela `CLIPS` (id, sekunda uderzenia w klipie, szczyt w dB) i tabela `CUES` (klatka filmu, klip, głośność, dodatki). Żeby coś zmienić, wystarczy linia w tabeli. Dźwięk liczy się z sekundy filmu, tak jak obraz, więc SKIP, późno wczytany klip i `UltHold` same wychodzą dobrze.
+
+**Muzyka:** jeden utwór, „Battle Divine” (biblioteka APM w Creator Store, orkiestra z chórem, 75 uderzeń na minutę), w trzech kawałkach. Jego akcenty bez zmiany tempa trafiają w film:
+
+| Film | Utwór od | Co się zgadza |
+|---|---|---|
+| 0,0–22,7 s | 22,5 s | wejście = wystrzał w górę (2,3 s), cisza i drop = opuszczenie ręki (15,1 s) |
+| 24,4–31,4 s | 81,4 s | narasta z wirem, pełna od otwarcia bramy |
+| 32,2 s do końca | 97,6 s | finał utworu na wbicie kolosa, wybrzmiewa do końca |
+
+**Cięcia do ciszy** (`CUTS`): na klatce 681 (ostatni cios deszczu) i 943 (kolos zawisa) urywa się wszystko, co grało. Dzięki temu cios i wbicie wychodzą z ciszy. SKIP też ląduje na 943.
+
+**Efekty:** ok. 150 uderzeń na klatkach filmu, każdy z 12 ciosów ma ostrze, stal i głuche uderzenie w ciało. Miecze wbijające się w plac grają w 3D tam, gdzie wbijają się naprawdę (moduł czyta to z wypieku; najbliższy kamerze na każde 8 klatek). Klipy to biblioteki Pro Sound Effects, APM i Roblox oraz nasze `Sfx`, bez dźwięków z anime i gier.
+
+**Miks:** dwie grupy w SoundService. `FilmEffects` ma limiter, `FilmMusic` ścisza się sama pod efektami. Słuchają suwaków i wyłącznika muzyki z ustawień. Na czas filmu muzyka i odgłosy gry cichną (`Music.film`) i wracają po nim.
+
+**Czego się nauczyłem:**
+- Nagranie ze Studia (`video_capture`) **ma ścieżkę audio**, więc miks da się zmierzyć: głośność co 50 ms, cisze, narost przy każdym ciosie. (Notatka w `docs/audyt-pierwsze-5-minut.md`, że nagrania nie mają dźwięku, jest nieaktualna.)
+- Pojedynczy klip mierzy `AudioPlayer` → `Wire` → `AudioAnalyzer` w trybie Edit. Potrzebna jest sekunda uderzenia, bo klipy mają od 0 do 5 s rozbiegu.
+- Klip spóźniony o klatkę trzeba puścić **od początku**, a nie przewijać o spóźnienie. Atak ciosu to pierwsze 10 ms i przewinięcie go ucina. Za pierwszym razem połowa kroków i część ciosów znikała losowo.
+- Równanie klipów do wspólnego szczytu nie równa ich głośności: gongi, braamy i grzmoty są dużo głośniejsze od ciosów o tym samym szczycie. Pierwszy miks był płaski (wszystko tak samo głośno). Pomogło ściszenie tła o 3–10 dB i skrócenie ogonów.
+
+**Sprawdzone:** w osobnej kopii gry, bez Rojo i bez wspólnego miejsca (kolega tam pracował). Dwa pełne przebiegi po ostatniej poprawce, SKIP, `UltHold`, wyłączona muzyka, powrót dźwięków gry. Zmierzone: -16,5 LUFS, ciosy w deszczu z odstępem wychodzą 4–8 dB nad tło, te najgęstsze (co 0,2 s) tylko 0–3 dB, wbicie kolosa najgłośniejsze w filmie po 0,1 s ciszy.
+
+**Niesprawdzone:** słuchem (ja widzę tylko wykresy, ocenia Agor), telefon, pamięć i koszt ponad 200 obiektów Sound (etap 5).
+
+**Uwaga, wersja publiczna:** kolega ustawił publiczne wydanie na **2026-12-04 16:00**. W `live/` jest ult v8 **bez dźwięku**. Dźwięk trafi do graczy dopiero po `tools/promote.py`, a to tylko na wyraźną prośbę.
+
+**Ocena Agora (2026-12-02): „Zajebiście”**, z jedną uwagą: miecze wbijające się w podłogę brzmią jak wykałaczki i są trochę za głośne. Poprawione tego samego dnia:
+- **Przyczyna:** to były nagrania strzał wbijających się w drewno. Cztery z sześciu oddawały 90% energii w 8–19 ms, czyli były tyknięciami, i padały co 0,1 s. Dwa były o 5–7 dB głośniejsze, niż miały być, bo `AudioAnalyzer` próbkowany co klatkę nie łapie szczytu krótszego od klatki.
+- **Teraz:** każde wbicie ma dwie warstwy, głuche łupnięcie o ziemię (`ThudA–C`) i zwolnione pęknięcie betonu pod siekierą (`StoneA–D`). Obie są krótkie, najwyżej jedno wbicie na 8 klatek (30 zamiast 69). W głównym deszczu ta warstwa jest o ok. 2,5 dB cichsza, a jej szczyty w całym filmie niższe o kilka dB.
+- **Pierwsza próba** (samo pęknięcie, 0,4 s, co 6 klatek) zlewała się w jeden chrobot. Ciężar słychać dopiero, gdy każde uderzenie ma mocny początek i ciszę po sobie.
+- **Krótkie klipy mierzyć z nagrania** (`video_capture`, potem WAV i widmo), nie samym `AudioAnalyzer`.
+
+**Agor na nowe wbicia: „Dźwięki OK”.** Dźwięku już nie ruszać.
+
+#### Nowa aura gracza (2026-12-03)
+
+Agor po dźwięku: „jedyne co odstaje teraz jakością, to ta aura”. Przysłał kadr z anime i dodał, że chodzi o **styl, nie o kolor**. W trakcie pracy kazał usunąć świecące oczy, bo każdy gracz ma inny awatar i nie będą pasować. Rozbiór kadru i przepis: [[Aura w stylu anime - rozbiór i przepis]].
+
+- **Wyleciało:** złote sierpy, szare smugi, kropki i żółta kula na brzuchu. To 222 efekty z wypieku (`FxTracks1–3`), wycięte skryptem. `bake_fx.py` pomija je od teraz (`OWN_AURA`). W podglądzie z Blendera (`sword_rain.py`) stara aura dalej jest.
+- **Weszło:** `src/client/HeavensArmoryFilm/Aura.luau`, robione od razu w grze. Obrazki maluje `assets/finisher/aura_images.py` do `assets/finisher/upload/aura/` (8 plików: 4 arkusze tuszu, mgła, smugi, tło, poświata).
+- **Światło** w zbliżeniu ciemnieje razem z tłem (`Look.luau`, wpis `at = 127`), a na klatce 150 wraca zmierzch.
+- **Przebieg:** klatka 116 zapala się kontur, 117–126 dym zasłania niebo, 142–146 narasta do cięcia, 150 wybuch razem z pierścieniem, potem płomień z daleka aż do wskazania ręką (455), gaśnie na 493.
+
+**Ocena Agora (2026-12-03): „zajebiście ci wyszła ta aura”.** Obrazki są wgrane na Roblox (za jego zgodą, na konto pingwin233, tak jak inne obrazki gry), a ID wpisane do `Aura.IMAGES`:
+
+| Obrazek | ID |
+|---|---|
+| ink0–ink3 | 76059493220494, 106500268676517, 125431802386737, 91775434114935 |
+| fog, wisp | 100356449893869, 105805104966580 |
+| veil, glow | 135717942194382, 119569121623775 |
+
+**Sprawdzone:** nagranie całego odcinka z aurą w ruchu, klatka po klatce zbliżenie i ujęcia z daleka, sylwetki (aura znika), potem wszystko jeszcze raz z wgranymi obrazkami. **Niesprawdzone:** awatary z dużymi dodatkami (skrzydła i peleryny są pomijane przy poświacie).
+
+#### Etap 5 zrobiony (2026-12-03): wydajność i telefon
+
+**Koszt filmu** (sam skrypt, bez rysowania, na Macu Agora):
+
+| Wersja | Średnio | 99% klatek poniżej | Najgorsza klatka |
+|---|---|---|---|
+| przed | 0,88 ms | ok. 2 ms | 4–8 ms (klatki 514, 651, 684) |
+| pełna teraz | 0,29 ms | 0,96 ms | 2,4 ms |
+| lżejsza | 0,21 ms | 0,64 ms | 1,8 ms |
+
+Budowa sceny pod czarnym ekranem spadła z 72 do 28 ms. Na komputerze obraz wygląda tak samo: porównałem starą i nową wersję w 2446 punktach filmu, każdą część osobno, przy wyłączonym odświeżaniu na zmianę (niżej). Zostały różnice wielkości zaokrągleń w 36 klatkach. Po włączeniu odświeżania obejrzałem cały film na nagraniu.
+
+**Co to dało:**
+- Z 533 aktorów sceny naraz rusza się najwyżej ok. 90. Reszta jest pomijana, dopóki jej ścieżka stoi (`still()` w `init.luau`).
+- Części efektów są klonowane przed filmem, w ciemności, i czekają **rozstawione na siatce** (`berth`). Gdy tysiąc stał w jednym punkcie, wyjęcie jednej kosztowało ok. 10 µs. To były te skoki do 8 ms.
+- Wolne części nieba odświeżają się na zmianę (`LAZY`), a na cięciu wszystkie naraz.
+
+**Lżejsza wersja** włącza się, gdy tryb wydajności jest na poziomie 2 lub wyżej w chwili startu filmu (na telefonie „ON”, które gra poleca, to poziom 3). Montaż, karty i dźwięk są te same. Znikają pyłki, co druga iskra i odłamek, co drugi miecz wbity dalej niż 11 studów od środka placu, co drugi kamyk i 40% dymu aury. **Portali jest tyle samo**, inaczej niż w wywiadzie: trzymają kompozycję nieba, więc zamiast je wycinać, rzadziej je odświeżam.
+
+**Telefon, tablet i pad:**
+- Duży złoty przycisk ULT przy kciuku. Pokazuje się dopiero przy pełnym pasku i pulsuje razem z nim. Na padzie ult to strzałka w dół, a SKIP to B.
+- Film i karty sięgają krawędzi ekranu także przy wcięciu. SKIP stoi poza wcięciem.
+- Na ekranach węższych niż 16:9 (tablet) kamera ma szerszy kąt, żeby boki kadru się nie ucinały.
+
+**Błąd znaleziony po drodze:** tryb wydajności kolegi gasił lampy filmu od poziomu 1 i mógł w trakcie przestawić Bloom. Teraz film zgłasza się przez `PerfMode.film(true/false)`, poziom stoi w miejscu, a lampy filmu są nietykalne.
+
+**Sprawdzone:** w osobnej kopii gry. Symulowany iPhone 14 (start przyciskiem, SKIP, powrót interfejsu, kluczowe kadry), iPad 9 (4:3, cztery kadry), iPhone 7 (przyciski i start). Na komputerze całe nagranie klatka po klatce, bez błędów w konsoli.
+
+**Niesprawdzone:** prawdziwy telefon. Symulator pokazuje układ ekranu, ale liczy na Macu, więc płynność i pamięć na słabym telefonie pozostają nieznane. Pada też nie miałem w ręku.
+
+**Do zgłoszenia koledze (nie ruszałem):** na telefonie i tablecie panel zdrowia manekina zasłania AIM, skok i kawałek ULT, gdy manekin jest blisko.
+
+**Dalej:** test na telefonie, ID passa i cena, potem `tools/promote.py` na prośbę Agora. Publiczne wydanie kolegi (2026-12-04 16:00) ma w `live/` ult bez dźwięku, ze starą aurą i bez tych poprawek.
 
 ## Otwarte pytania (do Agora)
 

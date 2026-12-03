@@ -65,6 +65,10 @@ local LIGHTS: { Light } = {
 	{ at = 67, sky = "SkyDusk", clock = 8.7, latitude = -48, brightness = 1.6, sun = rgb(120, 50, 16), ambient = rgb(138, 86, 82), lawn = neon(72, 58, 45), field = neon(78, 60, 48) },
 	{ at = 112, sky = "SkyDusk", clock = 8.7, latitude = -48, brightness = 1.6, sun = rgb(120, 50, 16), ambient = rgb(150, 98, 92), lawn = neon(72, 58, 45), field = neon(78, 60, 48),
 		points = { Face = 0.75 } },
+	-- the aura lights up, the world goes dark behind him (see Aura)
+	{ at = 127, ease = 10, sky = "SkyDusk", clock = 8.7, latitude = -48, brightness = 0.6, sun = rgb(160, 80, 10), ambient = rgb(104, 62, 48), lawn = neon(72, 58, 45), field = neon(78, 60, 48),
+		points = { Face = 0.3 } },
+	{ at = 150, sky = "SkyDusk", clock = 8.7, latitude = -48, brightness = 1.6, sun = rgb(120, 50, 16), ambient = rgb(138, 86, 82), lawn = neon(72, 58, 45), field = neon(78, 60, 48) },
 	-- from here the light is gold (the beam, the circles, the swords) and the shadows are the sky's violet
 	{ at = 160, sky = "SkyNight", clock = 12, latitude = 30, brightness = 0.1, sun = rgb(40, 60, 160), ambient = rgb(32, 28, 66), lawn = NIGHT_LAWN, field = NIGHT_FIELD,
 		points = { Aura = 0.8 } },
@@ -262,7 +266,7 @@ function Look.enter(folder: Instance, origin: CFrame, overlay: Frame, sky: (stri
 					light = 0
 				end
 			end
-			lamp.Brightness = light
+			lamp.Brightness, lamp.Enabled = light, light > 0
 		end
 		cc.TintColor = l.tint or Color3.new(1, 1, 1)
 		local grade: any = if sil then crush else frameLook or {}

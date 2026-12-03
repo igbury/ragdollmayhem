@@ -52,6 +52,20 @@ function Cards.build(overlay: Frame, data: any, shape: (string) -> (MeshPart?, V
 	view.Visible = true
 
 	local bars: { { frame: Frame, corner: UICorner, gradient: UIGradient } } = {}
+	local function newBar()
+		local f = Instance.new("Frame")
+		f.AnchorPoint, f.BorderSizePixel, f.Visible = Vector2.new(0.5, 0.5), 0, false
+		local corner, gradient = Instance.new("UICorner"), Instance.new("UIGradient")
+		gradient.Color, gradient.Rotation = ENERGY, 90
+		corner.Parent, gradient.Parent = f, f
+		f.Parent = root
+		local bar = { frame = f, corner = corner, gradient = gradient }
+		table.insert(bars, bar)
+		return bar
+	end
+	for _ = 1, 150 do -- (a card has up to 154: made when it comes, they would cost it a frame)
+		newBar()
+	end
 	local meshes: { MeshPart } = {}
 	local last = -1
 	return function(whole: number)
@@ -106,17 +120,7 @@ function Cards.build(overlay: Frame, data: any, shape: (string) -> (MeshPart?, V
 				continue
 			end
 			n += 1
-			local bar = bars[n]
-			if not bar then
-				local f = Instance.new("Frame")
-				f.AnchorPoint, f.BorderSizePixel = Vector2.new(0.5, 0.5), 0
-				local corner, gradient = Instance.new("UICorner"), Instance.new("UIGradient")
-				gradient.Color, gradient.Rotation = ENERGY, 90
-				corner.Parent, gradient.Parent = f, f
-				f.Parent = root
-				bar = { frame = f, corner = corner, gradient = gradient }
-				bars[n] = bar
-			end
+			local bar = bars[n] or newBar()
 			local round = kind == "Disc"
 			if w > 3.5 and h > 1.9 then
 				w, h = 12, 4 -- a whole-frame card: v7's frame is 16:9, a screen may be wider

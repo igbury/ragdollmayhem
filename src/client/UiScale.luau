@@ -15,7 +15,7 @@ local MIN, MAX = 0.6, 1.5
 local SKIP = {
 	TouchGui = true, Freecam = true, ContextActionGui = true, ProximityPrompts = true, BubbleChat = true,
 	Menu = true, Arsenal = true, AdminPanel = true, TouchControls = true,
-	ComicFrames = true, Splatted = true, MoveFx = true, HeavensArmoryFilm = true,
+	ComicFrames = true, Splatted = true, MoveFx = true, HeavensArmoryFilm = true, HeavensArmorySkip = true,
 }
 
 local current = 1
