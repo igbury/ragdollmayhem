@@ -910,7 +910,7 @@ function Toolbox.start(gui: ScreenGui, actionRemote: RemoteEvent, api, aim)
 		setOpen(false)
 	end)
 	UIS.InputBegan:Connect(function(input, processed)
-		if UIS:GetFocusedTextBox() then
+		if UIS:GetFocusedTextBox() or Players.LocalPlayer:GetAttribute("UltActive") then -- (not behind HEAVEN'S ARMORY's film)
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Tab then

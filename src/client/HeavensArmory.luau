@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
@@ -32,6 +33,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local HeavensArmory = {}
 
 local GOLD = Color3.fromRGB(255, 196, 60)
+local LIT = Color3.fromRGB(255, 214, 110) -- the swords on the map as they go
 local CREAM = Color3.fromRGB(255, 243, 212)
 local INK = Color3.fromRGB(20, 18, 26)
 
@@ -67,7 +69,15 @@ local LIGHT_FROM = 2 -- client/PerfMode's level from which the lighter film play
 local NIGHT_AT = 5.3 -- the sky goes dark as the power is let loose
 local PORTALS, PORTAL_FROM, PORTAL_TO = 80, 7.2, 14.5
 local SWORDS, RAIN_FROM, RAIN_TO, FALL = 120, 15.2, 31.2, 0.5
-local FIELD_SWORDS = 26
+-- the sword field, by the film's meshes: how many (`light`: for a slow device), how far from the target and from each
+-- other, how many times their size, and from the guard (their origin) down to the point and up to the pommel, in studs
+local FIELD = {
+	{ mesh = "SR_SwordMesh", count = 26, light = 13, near = 2, far = 16, apart = 1.7, small = 0.85, big = 1.25, point = 5.25, pommel = 1.85 },
+	{ mesh = "SR_MediumMesh", count = 3, light = 3, near = 12, far = 22, apart = 7, small = 0.24, big = 0.34, point = 40.3, pommel = 14.2 },
+}
+local FIELD_UP = 10 -- studs over the target the floor is looked for from: its own storey, not the decks and roofs over it
+local FIELD_CLEAR = 4 -- none this close to the player: not in his face as the film lets him go
+local FIELD_GROUPS, FIELD_GO = 6, 0.22 -- they go in so many groups, so many s apart
 local AIM_CONE = math.rad(12) -- radians off the crosshair that still count as aimed at
 
 local function smooth(a: number): number
@@ -263,41 +273,85 @@ local function build(player: Player, target: Model, overlay: Frame)
 	return folder, film
 end
 
--- The sword field where the target fell: swords stuck in the floor round `at`, gone after FIELD_FOR s.
-local function field(at: Vector3)
+-- The sword field where the target fell: the film's swords stuck in the floor round `at`, a few big ones behind them
+-- wherever they have room. After FIELD_FOR s they turn to light, one after another, and are gone.
+local function field(at: Vector3, light: boolean)
 	local folder = Instance.new("Folder")
 	folder.Name = "HeavensArmoryField"
+	local me = Players.LocalPlayer.Character
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local skipped: { Instance } = { folder }
-	for _, inst in { Players.LocalPlayer.Character :: Instance?, workspace:FindFirstChild("Dummies") } do
+	local skipped: { Instance } = {}
+	for _, inst in { me :: Instance?, workspace:FindFirstChild("Dummies") } do
 		if inst then
 			table.insert(skipped, inst)
 		end
 	end
 	params.FilterDescendantsInstances = skipped
+	local roof = workspace:Raycast(at, Vector3.yAxis * FIELD_UP, params)
+	local up = if roof then math.max(roof.Distance - 0.5, 0) else FIELD_UP
+	local root = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local rng = Random.new()
-	local blades = {}
-	for _ = 1, FIELD_SWORDS do
-		local a, r = rng:NextNumber() * math.pi * 2, rng:NextNumber(2, 16)
-		local top = at + Vector3.new(math.cos(a) * r, 20, math.sin(a) * r)
-		local hit = workspace:Raycast(top, Vector3.new(0, -60, 0), params)
-		if hit then
-			local tilt = CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber() * math.pi * 2, rng:NextNumber(-0.25, 0.25))
-			local blade = part({ Size = Vector3.new(0.4, 6, 1.1), Material = Enum.Material.Metal, Color = Color3.fromRGB(230, 200, 120),
-				CFrame = CFrame.new(hit.Position) * tilt * CFrame.new(0, 1.6, 0) }, folder)
-			part({ Size = Vector3.new(2.4, 0.4, 0.6), Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 110, 50),
-				CFrame = blade.CFrame * CFrame.new(0, 3, 0) }, folder)
-			table.insert(blades, blade)
+	local groups: { Model } = {}
+	for i = 1, FIELD_GROUPS do
+		groups[i] = Instance.new("Model")
+		groups[i].Parent = folder
+	end
+	local spots: { Vector3 } = {}
+	local function free(spot: Vector3, apart: number): boolean
+		if root and ((root.Position - spot) * Vector3.new(1, 0, 1)).Magnitude < FIELD_CLEAR then
+			return false
+		end
+		for _, other in spots do
+			if (other - spot).Magnitude < apart then
+				return false
+			end
+		end
+		return true
+	end
+	for _, kind in FIELD do
+		local left = if light then kind.light else kind.count
+		for _ = 1, left * 5 do -- (some spots are no good)
+			if left == 0 then
+				break
+			end
+			local a, r = rng:NextNumber() * math.pi * 2, rng:NextNumber(kind.near, kind.far)
+			local hit = workspace:Raycast(at + Vector3.new(math.cos(a) * r, up, math.sin(a) * r), Vector3.new(0, -up - 20, 0), params)
+			local scale = rng:NextNumber(kind.small, kind.big)
+			local out = kind.point * scale * rng:NextNumber(0.62, 0.78) -- the guard, so far over the floor
+			if not hit or not (hit.Instance :: BasePart).Anchored -- no floor, or something that can move from under it
+				or not free(hit.Position, kind.apart)
+				or workspace:Raycast(hit.Position + Vector3.yAxis * 0.1, Vector3.yAxis * (out + kind.pommel * scale), params) then -- no room
+				continue
+			end
+			left -= 1
+			table.insert(spots, hit.Position)
+			local lean = CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0) * CFrame.Angles(rng:NextNumber(0.06, 0.4), 0, 0)
+			for _, p in Baked.prop(kind.mesh, CFrame.new(hit.Position) * lean * CFrame.new(0, out, 0), scale) do
+				p.CastShadow = p.CastShadow and not light
+				p.Parent = groups[#spots % FIELD_GROUPS + 1]
+			end
 		end
 	end
 	folder.Parent = workspace
 	task.delay(Ult.FIELD_FOR, function()
-		local info = TweenInfo.new(1)
-		for _, p in folder:GetChildren() do
-			TweenService:Create(p, info, { Transparency = 1 }):Play()
+		for _, group in groups do
+			local glow = Instance.new("Highlight") -- (Neon in the place of their texture shows them black for a moment)
+			glow.FillColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = LIT, 1, 1, Enum.HighlightDepthMode.Occluded
+			glow.Parent = group
+			TweenService:Create(glow, TweenInfo.new(0.25), { FillTransparency = 0 }):Play()
+			task.delay(0.3, function() -- all light, they draw in to a line and are gone (half see-through, their ink would show)
+				for _, p in group:GetChildren() do
+					if p:IsA("BasePart") then
+						TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = Vector3.new(0.05, p.Size.Y, 0.05) }):Play()
+					end
+				end
+				task.wait(0.4)
+				group:Destroy()
+			end)
+			task.wait(FIELD_GO)
 		end
-		task.wait(1.1)
+		task.wait(1)
 		folder:Destroy()
 	end)
 end
@@ -535,11 +589,23 @@ function HeavensArmory.start()
 	skipCorner.CornerRadius = UDim.new(0.3, 0)
 	skipCorner.Parent = skip
 
+	local laid = false -- this film's sword field is on the map
+	local function lay(at: Vector3)
+		if not laid then
+			laid = true
+			field(at, PerfMode.level() >= LIGHT_FROM)
+		end
+	end
 	local function play(target: Model)
 		if playing then
 			return
 		end
-		playing = true
+		playing, laid = true, false
+		-- the game's keys and pad buttons do nothing in the film (M: the menu, R: the map's reset); what was held before it
+		-- may still be let go. SKIP's own B comes through: InputBegan hears every key, sunk ones as `processed`.
+		ContextActionService:BindActionAtPriority("HeavensArmorySink", function(_, state)
+			return if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then Enum.ContextActionResult.Pass else Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value + 1000, Enum.UserInputType.Keyboard, Enum.UserInputType.MouseWheel, Enum.UserInputType.Gamepad1)
 		show()
 		local hidden = {} -- the other HUDs, back on afterwards
 		local function hide() -- every frame: some turn themselves on again
@@ -615,6 +681,10 @@ function HeavensArmory.start()
 			task.wait()
 		until finished or not player.Parent
 		RunService:UnbindFromRenderStep("HeavensArmory")
+		local body = (target:FindFirstChild("HumanoidRootPart") or target:FindFirstChild("UpperTorso")) :: BasePart?
+		if body and target:IsDescendantOf(workspace) then
+			lay(body.Position) -- still in the dark, so it stands there as the map comes back
+		end
 		conn:Disconnect()
 		padConn:Disconnect()
 		folder:Destroy()
@@ -638,6 +708,7 @@ function HeavensArmory.start()
 				g.Enabled = true
 			end
 		end
+		ContextActionService:UnbindAction("HeavensArmorySink")
 		playing = false
 		show()
 		remote:FireServer("done")
@@ -647,7 +718,7 @@ function HeavensArmory.start()
 		if what == "film" and typeof(arg) == "Instance" and arg:IsA("Model") then
 			task.spawn(play, arg)
 		elseif what == "field" and typeof(arg) == "Vector3" then
-			field(arg)
+			lay(arg) -- the target was not here to see: where the server had it last
 		elseif what == "none" then
 			say("NO TARGET IN RANGE")
 		elseif what == "busy" then
