@@ -3266,6 +3266,22 @@ function EVENTS.Furrow(_, from: Vector3, to: Vector3, normal: Vector3, speed: nu
 end
 
 -- The punt's kick landing on the body: no comic burst, just the jolt and a puff of dust off it.
+-- The hydraulic press (server/HydraulicPress) landing on its table: a ring and dust out from under the plate, sparks
+-- off its corners, a shake, and a word over it when it caught someone. half: half the plate's side.
+local PRESS_YELLOW = Color3.fromRGB(255, 209, 26)
+function EVENTS.PressSlam(_, position: Vector3, half: number, crushed: number)
+	Fx.shake(position, 1.1, 0.35)
+	Fx.ring(CFrame.new(position + UP * 0.3), half, half * 2.4, 0.45, DUST, { thick = 1.4, height = 0.6 })
+	for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+		local at = position + corner * half
+		Fx.dust(at, 5, half * 0.8, 2)
+		Fx.sparks(at, 8, half * 0.5, PRESS_YELLOW, corner)
+	end
+	if crushed > 0 then
+		Fx.text(position + UP * (half + 3), if crushed >= 3 then "MEGA CRUNCH!" else "CRUNCH!", PRESS_YELLOW, 2.2)
+	end
+end
+
 function EVENTS.Punt(_, position: Vector3, dir: Vector3)
 	Fx.dust(position, 4, 1.5, 0.7)
 	Fx.shake(position, 0.6, 0.2)

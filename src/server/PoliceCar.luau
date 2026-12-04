@@ -529,6 +529,7 @@ function PoliceCar.spawn(cf: CFrame, owner: Player?, kind: string?): Model
 	model.Name = kind or "PoliceCar"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the driver's client needs every constraint
 	model:SetAttribute("Driver", "")
+	model:SetAttribute("Owner", if owner then owner.UserId else 0) -- client/RideGuide shows the owner the way to it
 	local chassis, seat, door, exit = (spec.build or carBody)(model, spec, cf)
 	seatUp(model, chassis, seat, cf, spec.label, door, exit, spec.eject)
 	local prompt = (chassis:FindFirstChild("Door") :: Instance):FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt

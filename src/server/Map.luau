@@ -1419,15 +1419,6 @@ function KINDS.Apartment(add)
 	end
 end
 
--- a tall free-standing wall, 36 long and 20 high: one to run along, two side by side an alley
-function KINDS.HighWall(add)
-	for x = -4, 4 do
-		for y = 0, 4 do
-			add(x, y, 0, y == 4 and PLAZA_DARK or (x + y) % 2 == 0 and BRICK_RED or STONE, Enum.Material.Brick)
-		end
-	end
-end
-
 -- a pine: a trunk under three to five layers of needles, each narrower and drifting off the one under it
 function KINDS.Pine(add, rng)
 	local needles = shade(rng, Color3.fromRGB(26, 96, 56), 0.12)
@@ -2611,7 +2602,8 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		at("Lamp", math.round(math.cos(angle) * 20 / 2) * 2, math.round(math.sin(angle) * 20 / 2) * 2)
 	end
 	at("Statue", 0, -40, 2)
-	for _, d in { { 24, 24 }, { -24, 24 }, { 24, -24 }, { -24, -24 } } do
+	-- (the SW one a step further out, 8 clear of the hydraulic press's east side)
+	for _, d in { { 24, 24 }, { -20, 28 }, { 24, -24 }, { -24, -24 } } do
 		at("AdColumn", d[1], d[2])
 	end
 	-- park gates on the four paths out
@@ -2633,11 +2625,12 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 		at(if i == 4 then "ParkPine" else ({ "OakA", "OakB", "OakC" })[i % 3 + 1], t[1], t[2])
 	end
 	at("Kiosk", -28, -38, 1)
-	-- the boxing ring (SW), cover beside it
+	-- the boxing ring (SW), cover beside it: the wall on its west side and the oak in the corner past it, so
+	-- the hydraulic press north of the ring has room to walk round (10 behind it, 8 at its sides)
 	boxingRing(CFrame.new(-50, 0, 51))
-	at("Wall", -52, 32)
+	at("Wall", -70, 47, 1) -- x -76..-68, z 33..61
 	at("Rock", -30, 72)
-	at("OakB", -72, 30)
+	at("OakB", -72, 72)
 	-- building site (SE): two scaffolds, a tower crane swinging its load over them, a cement mixer, crates
 	at("Scaffold", 44, 56)
 	at("Scaffold", 66, 34, 1)
@@ -2646,11 +2639,10 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	at("Crates", 30, 40)
 	at("Tower", 30, 70)
 	at("Rock", 40, 26)
-	-- movement: flats at the town's west end (an alley to the houses, a step up from their roofs), a
-	-- walled alley in the southwest, steps up east of the plaza toward the scaffold's top deck
+	-- movement: flats at the town's west end (an alley to the houses, a step up from their roofs), steps up
+	-- east of the plaza toward the scaffold's top deck. (The walled alley west of the plaza made way for the
+	-- hydraulic press, server/HydraulicPress.)
 	at("Apartment", 18, -64) -- east of the north gate
-	at("HighWall", -48, 6)
-	at("HighWall", -48, 18)
 	at("Steps", 46, 14) -- x 24..68, clear of the pillar and the east arch; top 16, 9 short of the scaffold's 26 deck
 
 	-- the landmarks on the rim: structures too (landmark), they break like the rest ------------------

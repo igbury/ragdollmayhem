@@ -33,6 +33,7 @@ require(script:WaitForChild("ChopperClient")) -- flying the helicopter; runs its
 require(script:WaitForChild("UFOClient")) -- flying the UFO, every UFO's laser; runs itself
 require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the gun; runs itself
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
+require(script:WaitForChild("RideGuide")) -- a ride we spawn: lit through walls, an arrow to it; runs itself
 require(script:WaitForChild("Jetpack")) -- the jetpack's flight: jump held in the air; runs itself
 local WeaponBob = require(script:WaitForChild("WeaponBob"))
 local WeaponRecoil = require(script:WaitForChild("WeaponRecoil"))

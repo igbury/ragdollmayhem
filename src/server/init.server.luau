@@ -4519,6 +4519,10 @@ require(script.Pools).start({ -- the acid, lava and electric pools between the l
 	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
 	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,
 })
+require(script.HydraulicPress).start({ -- the press where the parkour alley stood: whom its ram flattens
+	dummies = dummies, knockDown = knockDown, release = release, addInjury = addInjury, say = say, hazard = hazard,
+	fx = fxRemote, Sfx = Sfx, sign = Map.sign,
+})
 require(script.UFO).start({ dummies = dummies, knockDown = knockDown, release = release }) -- whom its laser sucks up
 require(script.BoxingRing).start({ -- the two who fight in the boxing ring
 	dummies = dummies, spawn = spawnDummy, say = say, stop = stopFighting,
