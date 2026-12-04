@@ -143,6 +143,8 @@ local function figure(model: Model?): Model?
 	return copy :: Model
 end
 
+Film.pose, Film.figure, Film.isJoint, Film.IMPORT_TURN = pose, figure, isJoint, IMPORT_TURN -- (client/SignatureGloves plays its film the same way)
+
 -- the generated data in pieces: name1, name2, ...
 local function parts(name: string): { any }
 	local out: { any } = {}

@@ -26,6 +26,7 @@ local HEAT = {
 local recent = setmetatable({}, { __mode = "k" }) -- [Model] = os.clock() of our last blow on it
 local koAt = setmetatable({}, { __mode = "k" }) -- [Model] = os.clock() its KO played
 local lastKo = -math.huge
+local HitFeel = { film = false } -- film: a SIGNATURE move's film is on (client/Signature), it shows its own KO
 
 -- Combo counter ---------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
@@ -141,7 +142,7 @@ dummies.ChildAdded:Connect(watch)
 -- stars. The server pays before the body's "Dead" state reaches us, so wait a moment for that KO first.
 local function paid(position: Vector3)
 	local now = os.clock()
-	if now - lastKo < 0.5 or (workspace.CurrentCamera.CFrame.Position - position).Magnitude > 150 then
+	if HitFeel.film or now - lastKo < 0.5 or (workspace.CurrentCamera.CFrame.Position - position).Magnitude > 150 then
 		return
 	end
 	for model, at in koAt do
@@ -158,4 +159,14 @@ ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx").OnClientEvent:Conne
 	end
 end)
 
-return {}
+-- a SIGNATURE move's KO, as its film has the body hit the ground (client/Signature): the quiet one, its cards were the blow's;
+-- the film has its own sound for it, and `drawn`: its own effects too
+function HitFeel.ko(position: Vector3, victim: Model, drawn: boolean)
+	koAt[victim] = os.clock()
+	lastKo = os.clock()
+	if not drawn then
+		Fx.ko(position, victim, true)
+	end
+end
+
+return HitFeel

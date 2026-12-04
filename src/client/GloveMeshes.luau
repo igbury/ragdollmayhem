@@ -71,7 +71,7 @@ function GloveMeshes.watch(parent: Instance, hidden: (Model) -> boolean)
 				if not (gloveModel and hand) then
 					return
 				end
-				local glove = { model = gloveModel, pieces = {}, origin = Gloves.origin(side) }
+				local glove = { model = gloveModel, pieces = {}, origin = Gloves.worn(side) }
 				GloveMeshes.dress(glove, side, parent)
 				if not glove.mesh then
 					return

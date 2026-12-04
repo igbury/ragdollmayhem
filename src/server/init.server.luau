@@ -860,7 +860,7 @@ local RESPAWN: any = { MAX_BODIES = 20, POOF = 5, BEHIND = { 30, 22, 14 } }
 -- whatever finishes it off while their film plays (server/HeavensArmory).
 local function blameOf(d): (Player?, string?)
 	if d.ultBy then
-		return d.ultBy, "Ability" -- paid like an anime attack (Progression.cash)
+		return d.ultBy, d.ultWith or "Ability" -- paid like an anime attack (Progression.cash); a SIGNATURE move: as its weapon (server/Signature)
 	end
 	local by, weapon = Wanted.culprit(), Wanted.weapon()
 	if by == nil and d.blameAt and os.clock() - d.blameAt < BLAME_FOR then
@@ -1266,6 +1266,9 @@ local SHOT_LINES = { "That tickled!", "Hey, that stings!", "Missed! ...No, you d
 -- `kind` is the weapon's `hurt` (blunt when left out), `pos` the point that was hit.
 -- `from` is where the attacker stands: the dummy and the ones watching run from there.
 local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number?, kind: string?, pos: Vector3?, from: Vector3?)
+	if d.signature then
+		return -- in a SIGNATURE move's film (server/Signature): nothing else touches it
+	end
 	local power = (scale or 1) * d.armor
 	d.attackerAt = from or d.attackerAt -- the ground hitting it (impacts) is nobody to run from
 	local attacker = from and (playerAt(from) or dummyAt(from, d))
@@ -1315,7 +1318,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 
 	-- what the client shows: `bone` X-rays the part ("broken" draws the break), `blood` sprays
 	local bone, blood, line = nil, 0, nil
-	local cutOff, burst = false, false -- a limb's worth of damage (breaks the bone), a head's (a KO)
+	local cutOff, burst, offered = false, false, false -- a limb's worth of damage (breaks the bone), a head's (a KO), a SIGNATURE move on offer
 	local function breakBone()
 		if not p.broken then
 			p.broken = true
@@ -1416,7 +1419,27 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 			-- still on its feet: the blow shoves it back a step
 			root.AssemblyLinearVelocity += dir * Vector3.new(1, 0, 1) * math.min(6 + power * 5, 20)
 		end
-		if d.hp <= 0 or headGone then
+		require(script.Signature).blow(culprit, d, Wanted.weapon())
+		local who, with = blameOf(d)
+		if culprit and from then -- a player's blows on it in a row
+			d.row = if d.rowAt and os.clock() - d.rowAt <= BoxingGloves.ROW then d.row + 1 else 1
+			d.rowAt = os.clock()
+		end
+		-- the boxing gloves' KO takes three to five of them (shared/BoxingGloves; more on an armoured one, the DAMAGE setting
+		-- counts too), and a fall or a wall right after one brings it no sooner, short of a long fall
+		if who and BoxingGloves.BLOWS[with or ""] and d.row and d.state ~= "Out cold" and not headGone
+			and os.clock() - d.rowAt < 3 and (from or power < 2.5) then
+			local blows = d.row * harmScale * d.armor + 0.01
+			if blows < BoxingGloves.LEAST then
+				d.hp, d.daze = math.max(d.hp, 1), math.min(d.daze, 74)
+			elseif blows >= BoxingGloves.MOST then
+				d.daze = math.max(d.daze, 75) -- out cold
+			end
+		end
+		local dies = d.hp <= 0 or headGone
+		if (dies or (d.daze >= 75 and d.state ~= "Out cold")) and require(script.Signature).ko(who, d, with, d.blameAt or 0, dies) then
+			offered = true -- the KO is held back: that weapon's SIGNATURE move is on offer for it (server/Signature)
+		elseif dies then
 			kill(d)
 		elseif d.daze >= 75 then
 			knockDown(d, 8, "Out cold")
@@ -1446,7 +1469,7 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 	fxRemote:FireAllClients("Wound", nil, part, point, dir, blood, bone, not d.zombie and kind or "blunt")
 	express(d)
 
-	if d.state == "Awake" or d.state == "Knocked down" or d.state == "Held" then
+	if not offered and (d.state == "Awake" or d.state == "Knocked down" or d.state == "Held") then -- (its bubble would be under the key)
 		say(d, line or d.nextLine or Body.fresh(d, zone.lines))
 	end
 	syncAttributes(d)
@@ -3283,7 +3306,7 @@ local function nearestDummy(d, root: BasePart): (any, BasePart?, number)
 	for _, other in dummies do
 		local r = other.model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local dist = r and (r.Position - root.Position).Magnitude or math.huge
-		if other ~= d and other.state ~= "Dead" and dist < bestDist
+		if other ~= d and other.state ~= "Dead" and dist < bestDist and not other.signature
 			and not (d.gear == "Bat" and other.gear and not d.team) -- a hooligan picks on the unarmed ones
 			and not (d.zombie and other.zombie) -- zombies leave their own alone
 			and not (d.team and other.team == d.team) -- teammates (Toolbox TEAMS)
@@ -3528,7 +3551,7 @@ local function strike(d, b, name: string, target, now: number)
 		root.AssemblyLinearVelocity += root.CFrame.LookVector * XZ * 12
 	end
 	task.delay(move.at / Sandbox.time.scale, function()
-		if b.swingToken ~= swingToken or d.target ~= target or d.state ~= "Awake"
+		if b.swingToken ~= swingToken or d.target ~= target or d.state ~= "Awake" or require(script.Signature).busy(target)
 			or d.model:GetAttribute("Ragdolled") or not root.Parent then
 			return
 		end
@@ -4119,6 +4142,9 @@ local function behave(d, now: number): boolean
 	if not root then
 		return false
 	end
+	if d.target and require(script.Signature).busy(d.target) then
+		return false -- in a SIGNATURE move's film: not now
+	end
 	if d.zombie then
 		return ZOMBIE.fight(d, root, now)
 	end
@@ -4326,6 +4352,9 @@ RunService.Heartbeat:Connect(function(dt)
 		local core = d.model:FindFirstChild("UpperTorso") :: BasePart?
 		if not core or not d.model:FindFirstChild("HumanoidRootPart") or core.Position.Y < workspace.FallenPartsDestroyHeight + 40 then
 			d.model:Destroy()
+			continue
+		end
+		if d.signature then -- held for a SIGNATURE move's film (server/Signature)
 			continue
 		end
 		if Sandbox.frozen and (d.frozen or now - d.born > 0.8) then -- TIME STOP: still; a new one lands first
@@ -4729,3 +4758,5 @@ require(script.MapReset).start({
 })
 -- HEAVEN'S ARMORY, the ult: its bar, target and KO (server/HeavensArmory; the film: client/HeavensArmory)
 require(script.HeavensArmory).start({ dummies = dummies, kill = kill, touch = Progress.touch, remotes = remotes })
+-- SIGNATURE moves: a weapon's own finishing attack (server/Signature; the film: client/Signature)
+require(script.Signature).start({ dummies = dummies, kill = kill, own = setOwner, remotes = remotes, down = knockDown })

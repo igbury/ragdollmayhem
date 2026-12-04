@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local HeavensArmory = require(ReplicatedStorage.Shared.HeavensArmory)
+local Signature = require(ReplicatedStorage.Shared.Signature)
 
 local Admin = {}
 
@@ -109,6 +110,11 @@ function Admin.start(remotes: Folder, api)
 			player:SetAttribute(HeavensArmory.CHARGE, HeavensArmory.FULL)
 			player:SetAttribute(HeavensArmory.FREE_USED, nil)
 			return "HEAVEN'S ARMORY ready: aim at a dummy and press U."
+		end,
+		signature = function(player) -- no roll and no cooldown for SIGNATURE moves (server/Signature)
+			local always = not player:GetAttribute(Signature.ALWAYS)
+			player:SetAttribute(Signature.ALWAYS, always)
+			return if always then "SIGNATURE every time: a KO with the gloves, then T." else "SIGNATURE by chance again."
 		end,
 		pass = function(player, key)
 			if typeof(key) ~= "string" or not Shop.item(key) then

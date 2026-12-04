@@ -99,7 +99,7 @@ RunService.RenderStepped:Connect(function()
 			local at = hand and hand.CFrame * (grip and grip.CFrame or DEFAULT_GRIP) * GRIP[entry.id]
 			local cframes = {}
 			for i, p in entry.parts do
-				p.LocalTransparencyModifier = at and 0 or 1
+				p.LocalTransparencyModifier = if at and hand then hand.LocalTransparencyModifier else 1 -- (a film puts the body out of sight: this too)
 				cframes[i] = at and at * entry.offsets[i] or p.CFrame
 			end
 			workspace:BulkMoveTo(entry.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
@@ -111,7 +111,7 @@ RunService.RenderStepped:Connect(function()
 		end
 		-- a hand cut off or not streamed in: nothing to hold it
 		local hand = model:FindFirstChild("RightHand") :: BasePart?
-		mesh.Transparency = hand and 0 or 1
+		mesh.Transparency = if hand and hand.LocalTransparencyModifier < 1 then 0 else 1
 		if hand then
 			local grip = hand:FindFirstChild("RightGripAttachment") :: Attachment?
 			mesh.CFrame = hand.CFrame * (grip and grip.CFrame or DEFAULT_GRIP) * GRIP[entry.id]

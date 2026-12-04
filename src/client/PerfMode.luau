@@ -81,7 +81,7 @@ end
 local function track(o: Instance)
 	local name = o.ClassName
 	if POST[name] or LIGHT[name] or name == "ParticleEmitter" then
-		if o:FindFirstAncestor("HeavensArmoryStage") then
+		if o:FindFirstAncestor("HeavensArmoryStage") or o:FindFirstAncestor("SignatureStage") then
 			return
 		end
 		tracked[o] = true
@@ -277,7 +277,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- HEAVEN'S ARMORY's film is on or over (client/HeavensArmory)
+-- a film is on or over (client/HeavensArmory, client/Signature)
 function PerfMode.film(on: boolean)
 	filming = on
 	warmUp()

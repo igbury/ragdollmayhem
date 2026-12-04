@@ -186,6 +186,16 @@ local function fill(mesh: EditableMesh, data, offset: Vector3, noOutline: boolea
 	for i = 1, #data.c, 3 do
 		table.insert(c, mesh:AddColor(Color3.new(data.c[i], data.c[i + 1], data.c[i + 2]), 1))
 	end
+	local shaded = {} -- [colour index * 100 + shade] = a colour id: data.t, the folds' shade per vertex (assets/weapons/glove.py)
+	local function shade(color: number, vertex: number): number
+		local t = data.t[vertex]
+		local key = color * 100 + t
+		if not shaded[key] then
+			local at = color * 3 - 2
+			shaded[key] = mesh:AddColor(Color3.new(data.c[at] * t / 16, data.c[at + 1] * t / 16, data.c[at + 2] * t / 16), 1)
+		end
+		return shaded[key]
+	end
 	local f = data.f
 	for i = 1, #f, 7 do
 		if noOutline and black[f[i + 6]] then
@@ -194,7 +204,11 @@ local function fill(mesh: EditableMesh, data, offset: Vector3, noOutline: boolea
 		local face = mesh:AddTriangle(v[f[i]], v[f[i + 1]], v[f[i + 2]])
 		mesh:SetFaceNormals(face, { n[f[i + 3]], n[f[i + 4]], n[f[i + 5]] })
 		local color = if black[f[i + 6]] then c[f[i + 6]] else tinted[f[i]] or c[f[i + 6]]
-		mesh:SetFaceColors(face, { color, color, color })
+		if data.t and not black[f[i + 6]] then
+			mesh:SetFaceColors(face, { shade(f[i + 6], f[i]), shade(f[i + 6], f[i + 1]), shade(f[i + 6], f[i + 2]) })
+		else
+			mesh:SetFaceColors(face, { color, color, color })
+		end
 	end
 	return v, n
 end

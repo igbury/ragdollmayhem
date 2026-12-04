@@ -7,6 +7,11 @@ local WHITE = Color3.fromRGB(242, 236, 224)
 -- The glove is grown about the cuff so it stays on the wrist while the padding swallows the whole hand.
 local SCALE, CUFF = 1.2, Vector3.new(0, -0.08, 0.42)
 
+-- Their KO (out cold or for good) comes by the third blow in a row at the soonest and the fifth at the latest, wherever they land
+-- (server hit()): the ids of their blows (Weapons), the least and the most, and s between two in a row.
+Gloves.BLOWS = { BoxingGloves = true, BoxingHeavy = true }
+Gloves.LEAST, Gloves.MOST, Gloves.ROW = 3, 5, 6
+
 function Gloves.specs(side: number)
 	local specs = {
 		{ Enum.PartType.Ball, Vector3.new(0.76, 0.78, 0.84), CFrame.new(0, 0.08, -0.25), RED },
@@ -40,6 +45,12 @@ function Gloves.origin(side: number): CFrame
 	return CFrame.new(-0.09 * side, -0.42, 0) -- measured on the viewmodel's stretched forearm
 end
 
+-- The same on a body: turned to how an R15 hand hangs, its thumb forward and its back out, so that the palms face in when the
+-- arms come up. (A tool's grip has the thumbs in and the backs forward: palms out in a guard.)
+function Gloves.worn(side: number): CFrame
+	return Gloves.origin(side) * CFrame.Angles(0, 0, -side * math.pi / 2)
+end
+
 -- The hand's grip attachment, or where an R15 one would be.
 function Gloves.grip(hand: BasePart): CFrame
 	local grip = hand:FindFirstChild((hand.Name:gsub("Hand", "GripAttachment"))) :: Attachment?
@@ -52,7 +63,7 @@ function Gloves.create(parent: Instance, name: string, side: number, hand: BaseP
 	model.Name = name
 	local pieces = {}
 	local offset = hand and Gloves.grip(hand) or CFrame.identity
-	local onForearm = Gloves.origin(side)
+	local onForearm = if hand then Gloves.worn(side) else Gloves.origin(side)
 	for i, spec in Gloves.specs(side) do
 		spec[3] = onForearm * spec[3]
 		local p = Instance.new("Part")

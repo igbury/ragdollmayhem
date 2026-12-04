@@ -109,8 +109,10 @@ local SLOT_ZOOM = { Fists = 1.35, BoxingGloves = 1.35, Handgun = 1.35, Grenade =
 -- The blocks show at once; the weapon's Blender mesh (WeaponMeshes) replaces them once it is built.
 -- weapons whose icon is their ReplicatedStorage.ArmyKit piece (no WeaponMeshes data), and how it is turned
 local KIT_ICON = { LaserVisor = CFrame.Angles(math.rad(12), math.rad(-60), 0), Jetpack = CFrame.Angles(0, math.rad(55), 0) }
--- icons looked at from the other side (the shield's painted face is its -Z, the camera starts on +Z)
-local ICON_TURN = { Shield = math.pi }
+-- icons looked at from the other side (the shield's painted face is its -Z, the camera starts on +Z; the glove's thumb)
+local ICON_TURN = { Shield = math.pi, BoxingGloves = math.pi }
+-- icons looked down on by that much, from a little further off: the star on the back of the glove
+local ICON_DOWN = { BoxingGloves = math.rad(38) }
 -- icons that stand straight instead of leaning like a held melee weapon (Super Nova's flame, Cosmic Power's bolt)
 local ICON_LEVEL = { FlameOn = true, CosmicPower = true, Jetpack = true }
 local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (ViewportFrame, (number?) -> ())
@@ -166,7 +168,7 @@ local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (View
 		end
 		upright = size.Y > size.Z -- melee stands up out of the fist, guns point along -Z
 		flat = size.Z < size.X * 0.5 -- the pan: its face looks forward, so look at it from the front
-		dist = math.max(size.Y, size.Z, size.X, 0.8) / (2 * math.tan(math.rad(15))) * 0.95 * (zoom or 1)
+		dist = math.max(size.Y, size.Z, size.X, 0.8) / (2 * math.tan(math.rad(15))) * 0.95 * (zoom or 1) * (if ICON_DOWN[weaponId] then 1.12 else 1)
 	end
 	fit()
 	local spin = 0
@@ -175,7 +177,7 @@ local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (View
 		spin += (dt or 0) * (if turn then 1 else 1.2)
 		local base = (flat and 0.35 or math.pi / 2) + (ICON_TURN[weaponId] or 0)
 		local side = CFrame.Angles(0, if turn then base + spin else base + math.sin(spin) * 0.35, 0) -- from the right (+X)
-		cam.CFrame = CFrame.new(box.Position) * side * CFrame.new(0, 0, dist) * CFrame.Angles(0, 0, if ICON_LEVEL[weaponId] then 0 elseif upright then math.rad(-42) else math.rad(18))
+		cam.CFrame = CFrame.new(box.Position) * side * CFrame.Angles(-(ICON_DOWN[weaponId] or 0), 0, 0) * CFrame.new(0, 0, dist) * CFrame.Angles(0, 0, if ICON_LEVEL[weaponId] then 0 elseif upright then math.rad(-42) else math.rad(18))
 	end
 	place()
 	vp.Parent = parent
@@ -714,13 +716,14 @@ function WeaponBar.start(gui: ScreenGui, weapons, viewmodels, fistSpec, api)
 	-- The banner is for what a locked weapon still needs, and for a moment the name of what was just taken
 	-- (the slots show only its picture).
 	local banner = text(gui, {
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96), Size = UDim2.fromOffset(420, 34),
+		AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(420, 34),
 		TextSize = 24, Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 214, 90), TextStrokeTransparency = 0.2, Text = "", Visible = false,
 	})
 	local bannerToken = 0
 	flash = function(message: string, seconds: number?)
 		bannerToken += 1
 		local token = bannerToken
+		banner.Position = UDim2.new(0.5, 0, 1, if TouchControls.active() then -96 else -128) -- over the ult's bar (client/HeavensArmory; none on a touch screen)
 		banner.Text, banner.Visible = message, true
 		task.delay(seconds or 2.5, function()
 			if bannerToken == token then

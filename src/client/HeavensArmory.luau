@@ -1,7 +1,7 @@
 --!strict
 -- HEAVEN'S ARMORY on the client (rules: shared/HeavensArmory, server/HeavensArmory): the bar above the
--- weapon bar with its ULT button, U on the keyboard, down on the pad, a round button by the thumb on a touch screen while it is
--- charged (client/TouchControls), and the film.
+-- weapon bar (U on the keyboard, down on the pad), on a touch screen only a round button by the thumb that fills and lights up once
+-- it is charged (client/ComicBar, client/TouchControls), and the film.
 --
 -- The film is one timeline on one clock: every value on screen (camera, stand-ins, swords, cards) is
 -- worked out from the film's second `t`, so SKIP can jump to SKIP_TO and a capture can hold any second
@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ult = require(Shared:WaitForChild("HeavensArmory"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local Baked = require(script.Parent:WaitForChild("HeavensArmoryFilm")) -- the film from the Blender bake
+local ComicBar = require(script.Parent:WaitForChild("ComicBar"))
 local Music = require(script.Parent:WaitForChild("Music"))
 local PerfMode = require(script.Parent:WaitForChild("PerfMode"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
@@ -83,6 +84,7 @@ local FIELD = {
 local FIELD_UP = 10 -- studs over the target the floor is looked for from: its own storey, not the decks and roofs over it
 local FIELD_CLEAR = 4 -- none this close to the player: not in his face as the film lets him go
 local FIELD_GROUPS, FIELD_GO = 6, 0.22 -- they go in so many groups, so many s apart
+local STAND, OVER_BLOCKS, OVER_VEHICLE = -104, -174, -212 -- the bar's middle, up from the screen's bottom
 local AIM_CONE = math.rad(12) -- radians off the crosshair that still count as aimed at
 
 local function smooth(a: number): number
@@ -366,96 +368,24 @@ function HeavensArmory.start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("HeavensArmory") :: RemoteEvent
 	local camera = workspace.CurrentCamera
 
-	-- the HUD: a bar and the ULT button, above the weapon bar
+	-- the HUD: the bar above the weapon bar, or the thumb's button
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HeavensArmory"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 6
+	gui.DisplayOrder = -1 -- always there; the Arsenal, the wheel and the toolbox open over it
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local hud = Instance.new("Frame")
-	hud.Name = "Bar"
-	hud.AnchorPoint = Vector2.new(0.5, 1)
-	hud.Position = UDim2.new(0.5, 0, 1, -94)
-	hud.Size = UDim2.fromOffset(240, 44)
-	hud.BackgroundTransparency = 1
-	hud.Parent = gui
-	local button = Instance.new("TextButton")
-	button.Name = "Ult"
-	button.Size = UDim2.fromOffset(44, 44)
-	button.BackgroundColor3 = INK
-	button.BackgroundTransparency = 0.25
-	button.AutoButtonColor = false
-	button.Font = Enum.Font.GothamBlack
-	button.TextSize = 13
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Text = "ULT"
-	button.Parent = hud
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = button
-	local ring = Instance.new("UIStroke")
-	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	ring.Thickness, ring.Color, ring.Transparency = 2, Color3.new(1, 1, 1), 0.4
-	ring.Parent = button
-	local label = Instance.new("TextLabel")
-	label.Position = UDim2.fromOffset(52, 2)
-	label.Size = UDim2.new(1, -52, 0, 18)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 13
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Text = Ult.NAME
-	label.Parent = hud
-	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(52, 24)
-	track.Size = UDim2.new(1, -52, 0, 12)
-	track.BackgroundColor3 = INK
-	track.BackgroundTransparency = 0.15
-	track.BorderSizePixel = 0
-	track.ClipsDescendants = true
-	track.Parent = hud
-	local rim = Instance.new("UIStroke")
-	rim.Color, rim.Thickness, rim.Transparency = Color3.new(1, 1, 1), 1.5, 0.35
-	rim.Parent = track
-	local trackCorner = Instance.new("UICorner")
-	trackCorner.CornerRadius = UDim.new(0.5, 0)
-	trackCorner.Parent = track
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = GOLD
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	local fillCorner = Instance.new("UICorner")
-	fillCorner.CornerRadius = UDim.new(0.5, 0)
-	fillCorner.Parent = fill
-
-	local toast = Instance.new("TextLabel") -- "NO TARGET IN RANGE" and the like, over the bar
-	toast.AnchorPoint = Vector2.new(0.5, 1)
-	toast.Position = UDim2.new(0.5, 0, 0, -6)
-	toast.Size = UDim2.fromOffset(260, 20)
-	toast.BackgroundTransparency = 1
-	toast.Font = Enum.Font.GothamBlack
-	toast.TextSize = 14
-	toast.TextColor3 = GOLD
-	toast.TextStrokeTransparency = 0.3
-	toast.Text = ""
-	toast.Parent = hud
-	local toastAt = 0
+	local bar = ComicBar.new(gui, UDim2.new(0.5, 0, 1, STAND), ComicBar.GOLD, false)
+	local hud, word = bar.root, ComicBar.word(gui, UDim2.new(0.5, 0, 1, -146))
 	local function say(text: string)
-		toast.Text = text
-		toastAt = os.clock()
-		task.delay(2, function()
-			if os.clock() - toastAt >= 1.9 then
-				toast.Text = ""
-			end
-		end)
+		(if TouchControls.active() then word else bar.say)(text)
 	end
+	hud.Name = "Bar"
+	bar.name(Ult.NAME)
 
-	local thumb: TextButton?, thumbRim: UIStroke? = nil, nil -- the touch screen's own button
+	local badge: ((number, boolean) -> ())? = nil -- the touch screen's own button
 	local playing = false
+	local seated = false -- in a vehicle: no ult from there
 	local function full(): boolean
 		local c = player:GetAttribute(Ult.CHARGE)
 		return type(c) == "number" and c >= Ult.FULL
@@ -476,34 +406,20 @@ function HeavensArmory.start()
 		if share > 0.5 then
 			load() -- well before it can play
 		end
-		fill.Size = UDim2.fromScale(share, 1)
-		hud.Visible = player:GetAttribute("Map") ~= nil and not playing
-		local ready = share >= 1
-		ring.Color = if ready then GOLD else Color3.new(1, 1, 1)
-		ring.Transparency = if ready then 0 else 0.4
+		local ready = share >= 1 and not seated
 		local pad = UserInputService:GetLastInputType().Name:find("Gamepad") ~= nil
-		label.Text = if not ready then Ult.NAME elseif TouchControls.active() then "TAP ULT!" elseif pad then "D-PAD DOWN!" else "PRESS U!"
-		label.TextColor3 = if ready then GOLD else Color3.new(1, 1, 1)
-		if thumb and thumbRim then
-			thumb.Visible = ready
-			thumbRim.Color, thumbRim.Transparency = GOLD, 0
+		bar.set(share)
+		bar.lit(ready)
+		bar.key(if pad then Enum.KeyCode.DPadDown else "U")
+		bar.note(if share >= 1 then "READY" else `{math.floor(share * 100)}%`)
+		if badge then
+			badge(share, ready)
 		end
 	end
 	player:GetAttributeChangedSignal(Ult.CHARGE):Connect(show)
 	player:GetAttributeChangedSignal("Map"):Connect(show)
 	UserInputService.LastInputTypeChanged:Connect(function()
 		task.defer(show) -- after TouchControls has judged the new input
-	end)
-	show()
-	RunService.Heartbeat:Connect(function() -- the ready button pulses
-		if full() and hud.Visible then
-			ring.Thickness = 2 + (math.sin(os.clock() * 6) + 1) * 1.5
-			if thumbRim then
-				thumbRim.Thickness = ring.Thickness
-			end
-		elseif ring.Thickness ~= 2 then
-			ring.Thickness = 2
-		end
 	end)
 
 	-- the dummy under the crosshair (touch) or the mouse, like init's aim
@@ -540,7 +456,7 @@ function HeavensArmory.start()
 	end
 
 	local function fire()
-		if playing or player:GetAttribute("Map") == nil then
+		if playing or player:GetAttribute(Ult.ACTIVE) or player:GetAttribute("Map") == nil then
 			return
 		end
 		if not full() then
@@ -549,9 +465,32 @@ function HeavensArmory.start()
 		end
 		remote:FireServer("fire", aimed())
 	end
-	button.Activated:Connect(fire)
-	thumb, thumbRim = TouchControls.extra("Ult", fire)
+	hud.Activated:Connect(fire)
+	local thumb, thumbRim = TouchControls.extra("Ult", fire)
+	if thumb and thumbRim then
+		badge = ComicBar.badge(thumb, thumbRim, ComicBar.GOLD)
+	end
 	show()
+	-- On the map, till a film plays (a SIGNATURE move's too). The bar gives its place to a SIGNATURE move on offer (the ult can be
+	-- fired all the same), and stands over the vehicles' own bars and the blocks'.
+	RunService.Heartbeat:Connect(function()
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local sits = humanoid ~= nil and humanoid.SeatPart ~= nil
+		if sits ~= seated then
+			seated = sits
+			show()
+		end
+		local on = player:GetAttribute("Map") ~= nil and not playing and not player:GetAttribute(Ult.ACTIVE)
+		local prompt = player.PlayerGui:FindFirstChild("SignaturePrompt") -- client/Signature's
+		local move = prompt and prompt:FindFirstChild("Bar") :: GuiObject?
+		hud.Visible = on and not TouchControls.active() and not (move and move.Visible)
+		if thumb then
+			thumb.Visible = on and not seated
+		end
+		local main = player.PlayerGui:FindFirstChild("RagdollHud")
+		local hotbar = main and main:FindFirstChild("Hotbar") :: GuiObject?
+		hud.Position = UDim2.new(0.5, 0, 1, if seated then OVER_VEHICLE elseif hotbar and not hotbar.Visible then OVER_BLOCKS else STAND)
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if (input.KeyCode == Enum.KeyCode.U or input.KeyCode == Enum.KeyCode.DPadDown) and not processed and not UserInputService:GetFocusedTextBox() then
 			fire()
@@ -578,21 +517,8 @@ function HeavensArmory.start()
 	skipGui.DisplayOrder = 51
 	skipGui.Enabled = false
 	skipGui.Parent = player.PlayerGui
-	local skip = Instance.new("TextButton")
-	skip.AnchorPoint = Vector2.new(1, 1)
-	skip.Position = UDim2.new(1, -24, 1, -24)
-	skip.Size = UDim2.fromOffset(120, 44)
-	skip.BackgroundColor3 = INK
-	skip.BackgroundTransparency = 0.3
-	skip.Font = Enum.Font.GothamBlack
-	skip.TextSize = 16
-	skip.TextColor3 = Color3.new(1, 1, 1)
-	skip.Text = "SKIP  ▶"
+	local skip, skipKey = ComicBar.chip(skipGui, UDim2.new(1, -28, 1, -28), "SKIP")
 	skip.Modal = true
-	skip.Parent = skipGui
-	local skipCorner = Instance.new("UICorner")
-	skipCorner.CornerRadius = UDim.new(0.3, 0)
-	skipCorner.Parent = skip
 
 	local ease: Tween? = nil -- the light standing in for the hall's lamps, on its way down
 	local hallOwn = Lighting.Ambient
@@ -639,7 +565,7 @@ function HeavensArmory.start()
 		local clockWas, fovWas, viewWas = Lighting.ClockTime, camera.FieldOfView, camera.CFrame
 		filmGui.Enabled, skipGui.Enabled = true, true
 		skip.Visible = false
-		skip.Text = if UserInputService:GetLastInputType().Name:find("Gamepad") then "SKIP  (B)" else "SKIP  ▶"
+		skipKey(if UserInputService:GetLastInputType().Name:find("Gamepad") then Enum.KeyCode.ButtonB else "▶")
 		overlay.BackgroundColor3, overlay.BackgroundTransparency = INK, 0
 		Music.film(true)
 		PerfMode.film(true)
