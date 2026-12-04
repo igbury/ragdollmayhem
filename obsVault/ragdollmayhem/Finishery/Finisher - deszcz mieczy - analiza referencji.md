@@ -715,6 +715,10 @@ Agor poprosił o sprawdzenie, czy coś przy ulcie jeszcze zostało, i po raporci
 - **Zasada (decyzja Agora):** pierwsze użycie darmowe, każde następne tylko z passem HEAVEN'S ARMORY. To osobny pass na ten jeden ult, 149 Robux; pakiet na wszystkie ulty dopiero, gdy będą 2-3. Bez ID passa (`Shop.PASSES`) po darmowym użyciu ult jest zamknięty.
 - Pass założony 2026-12-03: ID **2108760108**, 149 Robux, w sprzedaży; wpisany w `src/` i `live/`. Ikona: `assets/finisher/upload/heavens_armory_pass_icon.png`.
 
+#### Nowy wygląd paska ULT (2026-12-04, build dev)
+
+Pasek (na telefonie sam przycisk ULT) i SKIP są w spokojnym komiksowym stylu gry, wspólnym z atakami SIGNATURE (`src/client/ComicBar.luau`). Opis i zrzuty: [[Mini finisher - rękawice bokserskie - analiza referencji#Wygląd pasków (2026-12-04)]]. Gracze zobaczą go dopiero po wydaniu (`promote.py`).
+
 ## Otwarte pytania (do Agora)
 
 - Test na prawdziwym telefonie i prawdziwy zakup na koncie, które nie ma jeszcze passa.

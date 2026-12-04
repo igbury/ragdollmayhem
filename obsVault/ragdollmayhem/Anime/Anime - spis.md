@@ -35,6 +35,7 @@ tags:
 | [[Refki VFX - domena ognia i czerwona kula (2026-12-02)]] | dwie kolejne refki tego stylu, klatka po klatce: ładowanie z ruchem do środka, rysowany okrąg, cięcia przez efekt (karty z ukośnymi smugami), karty z gwiazdami czterokątnymi, implozja i pusta klatka, długi skutek; propozycje do v7 finishera | przed każdym efektem VFX i przed planowaniem cięć |
 | [[Aura w stylu anime - rozbiór i przepis]] | wzór każdej aury (kadr od Agora), z czego jest i jak ją zrobić w grze | **przed każdą aurą** |
 | [[Ciężar i skala w anime - deszcz broni (Fate)]] | 3 ujęcia ufotable (Gate of Babylon, Heaven's Feel, motor wśród spadających płyt) klatka po klatce: broń jako postać, lądowanie jako wydarzenie, salwy i oddechy, wolne wielkie masy, aura, pieczęć przed atakiem, skala przez małą postać; plan v5 finishera | przed deszczem pocisków, wielkimi obiektami, aurą |
+| [[Mini finisher - rękawice bokserskie - analiza referencji]] | kończący atak broni: wahadło po ósemce, trzymany zamach, cięcie przez rękawicę, seria sierpów z zatrzymaniami, każda klatka; podgląd ruchu i podgląd z efektami, czego nauczyły | przed mini finisherem dowolnej broni i przed seriami ciosów |
 
 Załączniki (paski klatek, zrzuty) są w `Anime/Zalaczniki`: `Referencje anime`, `Przyklad STAR LOOP`, `Analiza STAR LOOP v2`, `STAR LOOP v2`.
 

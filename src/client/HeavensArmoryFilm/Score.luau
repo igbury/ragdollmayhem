@@ -22,7 +22,8 @@ local CUTS = { 681, 943 }
 -- id, the second its hit falls on, its peak (dB), as measured in Studio with an AudioAnalyzer. Every clip is brought to the
 -- same peak (LEVEL), so a cue's volume says how loud it is in the film.
 local LEVEL = -6
-local CLIPS: { [string]: { any } } = {
+type Clips = { [string]: { any } }
+local CLIPS: Clips = {
 	Divine = { "9043171221", 0, LEVEL }, -- the music: "Battle Divine" (APM), 75 beats a minute, orchestra and choir
 
 	StepA = { "9114523345", 0, -21 }, StepB = { "9114523358", 0, -21 }, StepC = { "9114523629", 0, -20 },
@@ -162,9 +163,9 @@ end
 local effects = group("FilmEffects", { Threshold = -8, Ratio = 12, Attack = 0.001, Release = 0.12, GainMakeup = 0 })
 local music = group("FilmMusic", { Threshold = -20, Ratio = 2.5, Attack = 0.01, Release = 0.35, GainMakeup = 0, SideChain = effects })
 
-local function clip(name: string): Sound
+local function clip(clips: Clips, name: string): Sound
 	local s = Instance.new("Sound")
-	s.Name, s.SoundId = name, "rbxassetid://" .. CLIPS[name][1]
+	s.Name, s.SoundId = name, "rbxassetid://" .. clips[name][1]
 	s.SoundGroup = if name == "Divine" then music else effects -- (before it has a parent: client/Music takes those without)
 	return s
 end
@@ -174,23 +175,26 @@ local function volumes()
 	music.Volume = if Music.get("MusicOff") then 0 else Music.get("MusicVolume")
 end
 
-local ready: { Sound } = {} -- one of each, kept: a clip that has come once is there at once
+local ready: { [Clips]: { Sound } } = {} -- one of each, kept: a clip that has come once is there at once
 
--- Asks for every clip in good time; waits until they are there.
-function Score.preload()
-	if #ready == 0 then
-		for name in CLIPS do
-			table.insert(ready, clip(name))
+-- Asks for every clip (of another film, for its Score) in good time; waits until they are there.
+function Score.preload(of: Clips?)
+	local clips = of or CLIPS
+	local all = ready[clips] or {}
+	if not ready[clips] then
+		ready[clips] = all
+		for name in clips do
+			table.insert(all, clip(clips, name))
 		end
 	end
-	ContentProvider:PreloadAsync(ready :: any)
+	ContentProvider:PreloadAsync(all :: any)
 end
 
 -- the ult goes off: over the dark before the film
 function Score.fire()
 	volumes()
 	for _, name in { "Gong", "Spell" } do
-		local s = clip(name)
+		local s = clip(CLIPS, name)
 		s.Volume = 0.25 * 10 ^ ((LEVEL - CLIPS[name][3]) / 20)
 		s.Parent = SoundService
 		s.Ended:Connect(function()
@@ -200,36 +204,69 @@ function Score.fire()
 	end
 end
 
--- `landings`: where a sword of the rain goes into the ground and when, with how far that is from the camera
--- Returns play(t), to call every frame with the film's second. Its sounds are in `folder` and go with it.
-function Score.build(folder: Folder, origin: CFrame, landings: { { frame: number, at: Vector3, far: number } }): (number) -> ()
+-- A film's sound, for the other films too (client/SignatureGloves/Score): its clips, its last frame and its CUTS. Returns add(the
+-- frame the hit falls on, the clip, volume, what is not as usual (see CUES), where it goes) and play(t), to call every frame with the film's second.
+function Score.player(clips: Clips, final: number, cuts: { number }): ((number, string, number, { [string]: number }, Instance) -> Sound, (number) -> ())
 	volumes()
 	type Playing = { sound: Sound, volume: number, pitch: number, from: number, start: number, stop: number, fadeIn: number, fadeOut: number, on: boolean }
 	local cues: { Playing } = {}
 	local function add(at: number, name: string, volume: number, o: { [string]: number }, parent: Instance): Sound
-		local before, after = 1, LAST
-		for _, cut in CUTS do
+		local before, after = 1, final
+		for _, cut in cuts do
 			if cut <= at then
 				before = cut
-			elseif after == LAST then
+			elseif after == final then
 				after = cut
 			end
 		end
-		local hit, pitch, from = o.hit or CLIPS[name][2], o.pitch or 1, o.from or 0
+		local hit, pitch, from = o.hit or clips[name][2], o.pitch or 1, o.from or 0
 		local start = (at - 1) / FPS - (hit - from) / pitch
 		local open = (before - 1) / FPS
 		if start < open then -- it would begin before the cut (or the film): from further in
 			from += (open - start) * pitch
 			start = open
 		end
-		local stop = math.min(o.till or LAST, after)
-		local s = clip(name)
+		local stop = math.min(o.till or final, after)
+		local s = clip(clips, name)
 		s.PlaybackSpeed, s.Volume = pitch, 0
 		s.Parent = parent
-		table.insert(cues, { sound = s, volume = volume * 10 ^ ((LEVEL - CLIPS[name][3]) / 20), pitch = pitch, from = from, start = start, stop = (stop - 1) / FPS,
-			fadeIn = o.fadeIn or 0, fadeOut = o.fadeOut or (if stop == LAST then 0.4 else 0.05), on = false })
+		table.insert(cues, { sound = s, volume = volume * 10 ^ ((LEVEL - clips[name][3]) / 20), pitch = pitch, from = from, start = start, stop = (stop - 1) / FPS,
+			fadeIn = o.fadeIn or 0, fadeOut = o.fadeOut or (if stop == final then 0.4 else 0.05), on = false })
 		return s
 	end
+
+	local last = -1
+	return add, function(t: number)
+		local held = t <= last -- one frame held, or an earlier one: quiet, and from there on again when it runs
+		last = t
+		for _, c in cues do
+			if held or t < c.start or t >= c.stop then
+				if c.on then
+					c.on = false
+					c.sound:Stop()
+				end
+				continue
+			end
+			if not c.on and c.sound.IsLoaded then
+				c.on = true
+				local late = t - c.start -- a frame or two: from its start all the same, a blow is in a clip's first hundredth of a second
+				local at = c.from + (if late > LATE then late * c.pitch else 0)
+				if at < c.sound.TimeLength then
+					c.sound.TimePosition = at
+					c.sound:Play()
+				end
+			end
+			if c.on then
+				c.sound.Volume = c.volume * math.min(1, if c.fadeIn > 0 then (t - c.start) / c.fadeIn else 1, (c.stop - t) / c.fadeOut)
+			end
+		end
+	end
+end
+
+-- `landings`: where a sword of the rain goes into the ground and when, with how far that is from the camera
+-- Returns play(t), to call every frame with the film's second. Its sounds are in `folder` and go with it.
+function Score.build(folder: Folder, origin: CFrame, landings: { { frame: number, at: Vector3, far: number } }): (number) -> ()
+	local add, play = Score.player(CLIPS, LAST, CUTS)
 	for _, c in CUES do
 		add(c[1], c[2], c[3], c[4] or {}, folder)
 	end
@@ -260,33 +297,7 @@ function Score.build(folder: Folder, origin: CFrame, landings: { { frame: number
 			s.RollOffMode, s.RollOffMinDistance, s.RollOffMaxDistance = Enum.RollOffMode.InverseTapered, NEAR, FAR
 		end
 	end
-
-	local last = -1
-	return function(t: number)
-		local held = t <= last -- one frame held, or an earlier one: quiet, and from there on again when it runs
-		last = t
-		for _, c in cues do
-			if held or t < c.start or t >= c.stop then
-				if c.on then
-					c.on = false
-					c.sound:Stop()
-				end
-				continue
-			end
-			if not c.on and c.sound.IsLoaded then
-				c.on = true
-				local late = t - c.start -- a frame or two: from its start all the same, a blow is in a clip's first hundredth of a second
-				local at = c.from + (if late > LATE then late * c.pitch else 0)
-				if at < c.sound.TimeLength then
-					c.sound.TimePosition = at
-					c.sound:Play()
-				end
-			end
-			if c.on then
-				c.sound.Volume = c.volume * math.min(1, if c.fadeIn > 0 then (t - c.start) / c.fadeIn else 1, (c.stop - t) / c.fadeOut)
-			end
-		end
-	end
+	return play
 end
 
 return Score

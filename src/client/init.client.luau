@@ -1127,9 +1127,10 @@ for side, x in { left = -1, right = 1 } do
 end
 GloveMeshes.watch(camera, function(character)
 	-- our own: the viewmodel pair draws instead in first person, and holding one with F (or kicking it)
-	-- the hands are bare
+	-- the hands are bare; with the arsenal open the camera is held still in the head, and only the hidden body tells
+	local head = character:FindFirstChild("Head") :: BasePart?
 	return character == player.Character
-		and (isFirstPerson() or (holding ~= nil and holding.drag == true) or os.clock() < puntUntil)
+		and (isFirstPerson() or (head ~= nil and head.LocalTransparencyModifier == 1) or player:GetAttribute("UltActive") or (holding ~= nil and holding.drag == true) or os.clock() < puntUntil)
 end)
 for id, specs in VIEWMODELS do
 	for _, spec in specs do
@@ -4535,5 +4536,6 @@ require(script:WaitForChild("MedicAim")).start(dummyFolder)
 require(script:WaitForChild("Disasters")).start() -- tornado, tsunami, meteors, nuke (server/Disasters)
 require(script:WaitForChild("CashHud")).start() -- the cash counter, top right
 require(script:WaitForChild("HeavensArmory")).start() -- the ult: its bar, U, and the film (shared/HeavensArmory)
+require(script:WaitForChild("Signature")).start() -- a weapon's own finishing attack: T and its film (shared/Signature)
 require(script:WaitForChild("ReleaseCountdown")).start() -- the update's countdown, top centre (shared/Release)
 require(script:WaitForChild("HitFeel")) -- our blows' combo counter and KO moment (Fx.ourHit)

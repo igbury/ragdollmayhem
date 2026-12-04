@@ -31,7 +31,7 @@ UserInputService.LastInputTypeChanged:Connect(judge)
 function TouchControls.active(): boolean
 	return touching
 end
--- The ATTACK button's left edge in screen pixels while it shows, else nil (client/WeaponBar keeps the
+-- The ATTACK button's left edge (FINISH's, left of it, while that shows) in screen pixels while they show, else nil (client/WeaponBar keeps the
 -- hotbar left of it: on a narrow phone the Anime Pack's bar would run under it). Set by start().
 function TouchControls.attackLeft(): number?
 	return nil
@@ -54,7 +54,8 @@ local LAYOUT = {
 	Attack = { -90, -15, 80, "ATTACK" },
 	Aim = { -10, -95, 56, "AIM" },
 	Grab = { -95, -100, 54, "GRAB" },
-	Ult = { -53, -153, 54, "ULT" }, -- client/HeavensArmory's, only while it is charged
+	Ult = { -53, -153, 54, "ULT" }, -- client/HeavensArmory's: fills, and lights up once it is charged
+	Signature = { -178, 8, 66, "FINISH" }, -- client/Signature's, only while the move is on offer (left of ATTACK: the hit dummy's card is over it)
 }
 local CAS_ACTIONS = { "Sprint", "Dash", "Slam" } -- init.client's bind()
 
@@ -115,6 +116,7 @@ function TouchControls.start(mv, dummyFolder: Folder, aiming: () -> boolean)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TouchControls"
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 1 -- over the hit dummy's card (init's RagdollHud): ULT has to be seen lighting up
 	gui.IgnoreGuiInset = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player.PlayerGui
@@ -161,7 +163,8 @@ function TouchControls.start(mv, dummyFolder: Folder, aiming: () -> boolean)
 	local attackTouch: InputObject? = nil
 	local attack = button("Attack")
 	function TouchControls.attackLeft(): number?
-		return if root.Visible then attack.AbsolutePosition.X else nil
+		local finish = buttons.Signature and buttons.Signature.button
+		return if not root.Visible then nil elseif finish and finish.Visible then finish.AbsolutePosition.X else attack.AbsolutePosition.X
 	end
 	attack.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch and not attackTouch then

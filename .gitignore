@@ -29,3 +29,9 @@ rojo.exe
 # Reference-only package: no declared redistribution license.
 /.claude/skills/roblox-mesh-vfx/
 tools/blender/grab_out/
+
+# CMU motion capture (mocap.cs.cmu.edu): fine to use in the game, not to pass on as data
+/assets/signature/mocap/
+
+# SIGNATURE preview films: about 110 MB, kept on the disk only
+/assets/signature/preview/*.mp4

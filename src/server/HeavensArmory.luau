@@ -108,7 +108,7 @@ local function finish(player: Player)
 end
 
 local function fire(player: Player, aimed: any)
-	if running[player] then
+	if running[player] or player:GetAttribute(Ult.ACTIVE) then -- (the latter: a SIGNATURE move's film too, server/Signature)
 		return
 	end
 	local full = player:GetAttribute(Ult.CHARGE)

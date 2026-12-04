@@ -47,7 +47,8 @@ PREFIX = "AFX_"
 PALETTE = dict(core=(255, 250, 236), mid=(255, 186, 48), edge=(240, 96, 10), ink=(14, 9, 6), scorch=(52, 26, 10),
                smoke=(112, 110, 124), smoke_dark=(74, 72, 88), star=(255, 252, 240),
                # v7 (the fire / red-orb references, 2026-12-02): a sparse hot accent inside the gold, cream for cards
-               acc_core=(255, 228, 242), acc_mid=(214, 32, 86), acc_edge=(110, 24, 150), cream=(255, 243, 212))
+               acc_core=(255, 228, 242), acc_mid=(214, 32, 86), acc_edge=(110, 24, 150), cream=(255, 243, 212),
+               chrome_lit=(255, 222, 150), chrome=(214, 132, 34), chrome_dark=(110, 52, 12))  # the liquid wave's body
 PROPS = dict(afx_reveal=1.0, afx_erase=0.0, afx_dissolve=0.0, afx_glow=1.0, afx_alpha=1.0, afx_burn=0.0, afx_seed=0.0)
 _MATS, _MESHES = {}, {}
 
@@ -243,8 +244,7 @@ def mat_chrome():  # the liquid wave: cream with dark gold blotches, white glint
     tc = nt.nodes.new("ShaderNodeTexCoord")
     blot = _noise(nt, _vmul(nt, tc.outputs["UV"], (3.0, 7.0, 1.0)), 1.0, 2.0, _math(nt, "ADD", _attr(nt, "afx_seed"), 3.1))
     glint = _noise(nt, _vmul(nt, tc.outputs["UV"], (14.0, 2.5, 1.0)), 1.0, 1.0, _math(nt, "ADD", _attr(nt, "afx_seed"), 7.7))
-    base = _ramp(nt, blot, [(0.0, rgba("core")), (0.42, (lin(255), lin(222), lin(150), 1.0)), (0.62, (lin(214), lin(132), lin(34), 1.0)),
-                            (0.8, (lin(110), lin(52), lin(12), 1.0))])
+    base = _ramp(nt, blot, [(0.0, rgba("core")), (0.42, rgba("chrome_lit")), (0.62, rgba("chrome")), (0.8, rgba("chrome_dark"))])
     col = nt.nodes.new("ShaderNodeMix")
     col.data_type = "RGBA"
     hi = _math(nt, "GREATER_THAN", glint, 0.78)

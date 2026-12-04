@@ -2,7 +2,8 @@
 # Run inside Blender with the .blend open:  exec(open(r"<repo>/assets/weapons/export.py").read())
 # Set NAMES first to export only some objects (default: every mesh except "Cube").
 # Axes: Roblox (x, y, z) = Blender (-x, z, y)  (Blender +Z up -> Roblox +Y, Blender -Y -> Roblox -Z forward).
-# Origin = the object's origin = the grip. Colours: the "Col" corner attribute (sRGB), one per face.
+# Origin = the object's origin = the grip. Colours: the "Col" corner attribute (sRGB), one per face; a "Tone" vertex attribute
+# (glove.py), if there is one, goes along as a shade per vertex, in sixteenths.
 import os
 
 import bpy
@@ -21,6 +22,7 @@ def export(ob):
     me.calc_loop_triangles()
     col = me.color_attributes["Col"]
     normals = me.corner_normals
+    tone, shades = me.attributes.get("Tone"), {}
     piece = me.attributes.get("Piece")  # moving pieces (comic.py / longguns.py), names in ob["pieces"]
     names = list(ob.get("pieces", []))
     vs, ns, cs = {}, {}, {}
@@ -39,6 +41,8 @@ def export(ob):
         for li in tri.loops:
             co = me.vertices[me.loops[li].vertex_index].co
             f.append(idx(vs, (name, fmt(-co.x), fmt(co.z), fmt(co.y))))
+            if tone:
+                shades.setdefault(f[-1], round(16 * min(1, tone.data[me.loops[li].vertex_index].value)))
         for li in tri.loops:
             n = normals[li].vector
             f.append(idx(ns, (name, fmt(-n.x), fmt(n.z), fmt(n.y))))
@@ -60,12 +64,14 @@ def export(ob):
         fh.write(
             "-- Generated from assets/weapons/weapons.blend. v = xyz per vertex, n = xyz per normal, c = rgb per colour,\n"
             "-- f = 7 numbers per triangle: 3 vertex ids, 3 normal ids, 1 colour id (all 1-based),\n"
-            "-- p = the vertex and normal ids of each moving piece (WeaponMeshes.pose).\n"
+            "-- p = the vertex and normal ids of each moving piece (WeaponMeshes.pose)"
+            + (", t = the shade of each vertex (of 16)" if tone else "") + ".\n"
             "return {\n"
             f"\tv = {{{flat(vs)}}},\n"
             f"\tn = {{{flat(ns)}}},\n"
             f"\tc = {{{flat(cs)}}},\n"
             f"\tf = {{{','.join(','.join(map(str, f)) for f in faces)}}},\n"
+            + (f"\tt = {{{','.join(str(shades[i + 1]) for i in range(len(vs)))}}},\n" if tone else "")
             + (f"\tp = {{\n{p}\t}},\n" if p else "")
             + "}\n"
         )
