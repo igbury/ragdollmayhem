@@ -7,7 +7,7 @@ aliases:
 type: animation-reference
 project: Ragdoll Mayhem
 created: 2026-12-03
-status: przeniesione do gry w buildzie dev (kod, efekty, dźwięk; 2026-12-04), niezacommitowane; czeka na import siatek efektów do Studio i test w czasie rzeczywistym
+status: w buildzie dev i na mainie (PR 17, 2026-12-04); siatki efektów są we wspólnym miejscu, skryptów tam jeszcze nie ma; czeka też test na telefonie
 tags:
   - animacja
   - mini-finisher
@@ -234,7 +234,7 @@ Napisu „KO!” nie ma w podglądzie, bo gra pokazuje swój (`Fx.ko`).
 
 ## W grze (build dev, 2026-12-04)
 
-Całość jest tylko w `src/`. Buildu graczy (`live/`) nie ruszałem, niczego nie wysłałem na Roblox i niczego nie zacommitowałem.
+Całość jest tylko w `src/`. Buildu graczy (`live/`) nie ruszałem, niczego nie wysłałem na Roblox. Kod jest na mainie od 2026-12-04 (PR 17), filmy podglądowe i mocap tylko na dysku.
 
 ### Jak to działa
 
@@ -331,7 +331,7 @@ Widoki rysuje `assets/signature/process_views.py` zwykłym oknem Blendera (`bpy.
 3. **Przeniesienie:** animacje postaci, kamera, ściemnianie, efekty (**zrobione, siatki zaimportowane, rękawice poprawione w v2**).
 4. **Dźwięk,** mierzony jak przy HEAVEN'S ARMORY (**zrobione, ucho Agora decyduje**).
 5. **Telefon i wydajność:** procesor zmierzony, prawdziwy telefon **do zrobienia**.
-6. **Wspólne miejsce:** siatki już w nim są, skryptów jeszcze nie. Najpierw scalić main, potem podłączyć Rojo, kiedy miejsce będzie wolne.
+6. **Wspólne miejsce:** siatki już w nim są, skryptów jeszcze nie. Sprawdzone 2026-12-04: w miejscu są nowe skrypty, których nie ma w żadnym commicie (`HydraulicPress`, `RideGuide` i zmiany w `Fx`, `Map`, `PoliceCar`, `SlowMo` oraz głównych skryptach klienta i serwera). Rojo by je skasowało, więc najpierw ich autor musi je wypchnąć, potem scalić main i dopiero podłączyć Rojo.
 
 Kod w punkcie 2 pisać tak, żeby następna broń potrzebowała tylko własnej animacji i danych.
 
