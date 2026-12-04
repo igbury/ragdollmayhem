@@ -111,6 +111,10 @@ return {
 	-- thrusts up for `fuel` s, filled back `refill` times as fast on the ground; ragdolled while flying it blows
 	-- up (server/Jetpack, client/Jetpack). A gadget (client/Arsenal MISC) with its own game pass (shared/Shop)
 	{ id = "Jetpack", name = "JETPACK", tag = "gun", short = "JET", fuel = 4, refill = 2 },
+	-- rocket boots (assets/rocket_boots): on the feet while they are out, the fists free (no kind) but the click lights
+	-- the heel rockets: a run at full tilt that throws every dummy in the way sky high, dead; into a wall it breaks
+	-- through for a moment, then stops (server/RocketBoots, client/RocketBoots). A gadget (client/Arsenal MISC)
+	{ id = "RocketBoots", name = "ROCKET BOOTS", tag = "gun", short = "BOOT" },
 	-- EXPLOSIVES
 	{ id = "Grenade", name = "GRENADE", tag = "thrown", short = "GRND", kind = "thrown", cd = 1.5, speed = 70 },
 	{ id = "Molotov", name = "MOLOTOV", tag = "thrown", short = "MOLO", kind = "thrown", cd = 1.5, speed = 60 },

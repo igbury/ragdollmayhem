@@ -2391,8 +2391,26 @@ function EVENTS.Rip(_, position: Vector3)
 	Fx.shake(position, 0.6, 0.25)
 end
 
--- A knocked-out body is gone (server RESPAWN.poof): a fat puff of smoke where it lay.
-function EVENTS.Poof(_, position: Vector3)
+-- A knocked-out body is gone (server RESPAWN.poof): it bursts into toy bricks in its own colours
+-- (`pieces`: { position, size, colour } per body part) that tumble out and shrink away, and a fat puff
+-- of smoke where it lay.
+function EVENTS.Poof(_, position: Vector3, pieces: { { any } }?)
+	for _, piece in pieces or {} do
+		local at, size, color = piece[1], piece[2], piece[3]
+		for _ = 1, few(3) do
+			local brick = part(Enum.PartType.Block, color, Enum.Material.SmoothPlastic)
+			local s = math.clamp(size.Magnitude * 0.3, 0.3, 0.8)
+			brick.Size = Vector3.new(s, s * 0.6, s)
+			local from = at + rng:NextUnitVector() * size * 0.3
+			local v = ((from - position).Unit + rng:NextUnitVector() * 0.4) * rng:NextNumber(6, 12) + UP * rng:NextNumber(6, 12)
+			local spin = rng:NextUnitVector() * 12
+			run(0.75, { brick }, function(a)
+				local t = a * 0.75
+				brick.CFrame = CFrame.new(from + v * t - UP * (0.5 * 50 * t * t)) * CFrame.fromOrientation(spin.X * t, spin.Y * t, spin.Z * t)
+				brick.Size = Vector3.new(s, s * 0.6, s) * (1 - math.max(0, (a - 0.6) / 0.4) * 0.9)
+			end)
+		end
+	end
 	for _ = 1, 9 do
 		local puff = part(Enum.PartType.Ball, WHITE, Enum.Material.SmoothPlastic)
 		local drift = rng:NextUnitVector() * Vector3.new(2.2, 1.2, 2.2) + UP * 0.6
@@ -3189,6 +3207,64 @@ function Fx.scan(model: Model, dur: number)
 	end
 end
 
+-- Cartoon slapstick on top of the purple (still the maturity rating's "unrealistic": nothing bleeds
+-- or hurts for real). A blunt blow to the head swells a round bump on top of it, bigger each time,
+-- gone when the head is clean again (server paint clears "Skin": Bandage, revive). A hard one knocks
+-- a tooth or two out, white chiclets that bounce off and pop.
+local BUMP_PURPLE = Color3.fromRGB(104, 30, 168) -- server PURPLE
+local BUMP_POP = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function bump(head: BasePart)
+	local lump = head:FindFirstChild("Bump") :: Part?
+	if not lump then
+		local made = Instance.new("Part")
+		made.Name, made.Shape, made.Material = "Bump", Enum.PartType.Ball, Enum.Material.SmoothPlastic
+		made.CanCollide, made.CanQuery, made.CanTouch, made.Massless, made.CastShadow = false, false, false, true, false
+		made.Size = Vector3.one * 0.05
+		made.CFrame = head.CFrame * CFrame.new(head.Size.X * 0.12, head.Size.Y * 0.56, 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = head, made, made
+		made.Parent = head
+		lump = made
+		local gone
+		gone = head:GetAttributeChangedSignal("Skin"):Connect(function()
+			if head:GetAttribute("Skin") == nil then
+				gone:Disconnect()
+				made:Destroy()
+			end
+		end)
+	end
+	local grown = math.min((lump:GetAttribute("Hits") or 0) + 1, 5)
+	lump:SetAttribute("Hits", grown)
+	lump.Color = (head:GetAttribute("BaseColor") or head.Color):Lerp(BUMP_PURPLE, 0.12 + grown * 0.06) -- skin, a little sore: a lump, not a purple cap
+	TweenService:Create(lump, BUMP_POP, { Size = Vector3.one * head.Size.Y * (0.25 + grown * 0.09) }):Play()
+end
+
+local TOOTH = Vector3.new(0.16, 0.2, 0.12)
+local function teeth(head: BasePart, count: number)
+	aimBlood()
+	for _ = 1, count do
+		local from = head.Position + head.CFrame.LookVector * head.Size.Z * 0.5 - UP * head.Size.Y * 0.2
+		local v = (head.CFrame.LookVector + rng:NextUnitVector() * 0.5).Unit * rng:NextNumber(8, 14) + UP * rng:NextNumber(8, 13)
+		local under = workspace:Raycast(from, -UP * 40, bloodParams)
+		local floor = (under and under.Position.Y or from.Y - 6) + TOOTH.Y / 2
+		local tooth = part(Enum.PartType.Block, WHITE, Enum.Material.SmoothPlastic)
+		tooth.Size = TOOTH
+		local spin = rng:NextUnitVector() * 25
+		local dur = 1.1
+		run(dur, { tooth }, function(a)
+			local s = a * dur
+			local y = from.Y + v.Y * s - 0.5 * GRAVITY * s * s
+			local bounced = y < floor
+			if bounced then -- one hop off the floor, half as high
+				y = floor + math.abs(math.sin(s * 9)) * 0.6 * (1 - a)
+			end
+			local at = Vector3.new(from.X + v.X * s * (bounced and 0.6 or 1), y, from.Z + v.Z * s * (bounced and 0.6 or 1))
+			tooth.CFrame = CFrame.new(at) * CFrame.fromOrientation(spin.X * s, spin.Y * s, spin.Z * s)
+			tooth.Transparency = math.max(0, (a - 0.8) / 0.2)
+		end)
+	end
+end
+
 -- `kind`: "blunt", "bullet", "blade" or "blast".
 function EVENTS.Wound(_, target: BasePart?, position: Vector3, dir: Vector3, blood: number, bone: string?, kind: string?)
 	if blood > 0 then
@@ -3200,6 +3276,14 @@ function EVENTS.Wound(_, target: BasePart?, position: Vector3, dir: Vector3, blo
 		Fx.burst(position, 0.4, bone == "broken" and 3.2 or 1.8, 0.22, WHITE, 0.7)
 		if bone == "broken" then
 			Fx.blood(position, dir, 0.4)
+		end
+		if target and target.Name == "Head" and target.Parent then
+			bump(target)
+			if bone == "broken" then -- the skull goes: a mouthful; any other blow: now and then one
+				teeth(target, few(3))
+			elseif rng:NextNumber() < 0.25 then
+				teeth(target, 1)
+			end
 		end
 	end
 	if bone and target and target.Parent then

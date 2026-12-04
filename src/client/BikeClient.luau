@@ -137,7 +137,7 @@ local function ride(bike: Model, seat: VehicleSeat)
 		gui.Adornee, gui.Parent = chassis, player:WaitForChild("PlayerGui")
 		meter, bar = gui, needle
 	end
-	-- the front came over too far: off the back, ragdolled (the server's "fall", as C)
+	-- the front came over too far: off the back, ragdolled (the server's "fall")
 	local function wipeOut()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if not hum then

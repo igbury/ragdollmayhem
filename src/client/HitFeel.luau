@@ -1,13 +1,15 @@
 -- The attacker's side of a fight, on this client only and purely for show: a combo counter by the
 -- crosshair for blows that land in quick succession, and the KO moment (Fx.ko) when a dummy we just
 -- hit goes out cold or dies (its "State", server hit()), or when a kill pays us (the Fx remote's
--- "Cash", server kill()) with no KO seen. Fx.ourHit reports each of our blows here (Fx.onOurHit).
+-- "Cash", server kill()) with no KO seen, and the KILL COMBO banner for kills in a row (that event's
+-- streak, Progression.COMBO). Fx.ourHit reports each of our blows here (Fx.onOurHit).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local Sfx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sfx"))
+local Progression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Progression"))
 
 local player = Players.LocalPlayer
 
@@ -89,6 +91,38 @@ local function count()
 	task.delay(COMBO_WINDOW, fadeOut, comboToken)
 end
 
+-- KILL COMBO banner: top middle, a name for the streak and the bonus it pays -------------
+local KILL_NAMES = { "DOUBLE KILL!", "TRIPLE KILL!", "QUAD KILL!" } -- [streak - 1]; then KILL COMBO xN!
+local banner = label:Clone()
+banner.AnchorPoint, banner.Position, banner.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.22), UDim2.fromOffset(500, 70)
+banner.TextXAlignment, banner.RichText, banner.TextSize, banner.Rotation = Enum.TextXAlignment.Center, true, 56, -3
+banner.Parent = gui
+local bannerPop = banner:FindFirstChildOfClass("UIScale") :: UIScale
+local bannerStroke = banner:FindFirstChildOfClass("UIStroke") :: UIStroke
+local bannerToken = 0
+local function killCombo(streak: number)
+	bannerToken += 1
+	local token = bannerToken
+	local color = HEAT[1][2]
+	for _, h in HEAT do
+		if streak + 1 >= h[1] then
+			color = h[2]
+		end
+	end
+	local bonus = math.round(Progression.comboBonus(streak) * 100)
+	banner.Text = `{KILL_NAMES[streak - 1] or `KILL COMBO x{streak}!`}  <font size="34" color="#6EEB5A">+{bonus}% $</font>`
+	banner.TextColor3, banner.TextTransparency, bannerStroke.Transparency, banner.Visible = color, 0, 0, true
+	banner.Rotation = if streak % 2 == 0 then -3 else 3
+	bannerPop.Scale = 1.6 + math.min(streak, 8) * 0.05
+	TweenService:Create(bannerPop, POP, { Scale = 1 }):Play()
+	task.delay(1.6, function()
+		if token == bannerToken then
+			TweenService:Create(banner, FADE, { TextTransparency = 1 }):Play()
+			TweenService:Create(bannerStroke, FADE, { Transparency = 1 }):Play()
+		end
+	end)
+end
+
 -- KO --------------------------------------------------------------------------------
 local function ko(position: Vector3, victim: Model?, quiet: boolean?)
 	lastKo = os.clock()
@@ -153,9 +187,12 @@ local function paid(position: Vector3)
 	end
 	ko(position, nil, true)
 end
-ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx").OnClientEvent:Connect(function(id: string, _, position: Vector3)
+ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx").OnClientEvent:Connect(function(id: string, _, position: Vector3, _, streak: number?)
 	if id == "Cash" and typeof(position) == "Vector3" then
 		task.delay(0.3, paid, position)
+		if type(streak) == "number" and streak >= 2 then
+			killCombo(streak)
+		end
 	end
 end)
 

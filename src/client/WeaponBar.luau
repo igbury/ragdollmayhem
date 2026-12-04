@@ -95,6 +95,7 @@ local ABOUT = {
 	CosmicPower = "Hold: a cosmic beam from your hand zaps them",
 	LaserVisor = "Hold: short green lasers from your visor",
 	Jetpack = "Hold jump in the air: fly. Crash while flying and it blows up",
+	RocketBoots = "Click: rockets on, run through them. Into a wall: smash on through",
 	FlameOn = "Burn all over. Double jump: fly. Click: fireball (close: fire punch). Right: flame beam",
 	TNT = "Three second fuse, huge blast",
 	C4 = "Click: stick a charge. Right click: BOOM",
@@ -102,19 +103,20 @@ local ABOUT = {
 }
 local INK = Color3.fromRGB(16, 15, 20)
 -- hotbar only: these icons draw smaller in their slot (the camera backs off by this factor)
-local SLOT_ZOOM = { Fists = 1.35, BoxingGloves = 1.35, Handgun = 1.35, Grenade = 1.35, Revolver = 1.35 }
+local SLOT_ZOOM = { Fists = 1.35, BoxingGloves = 1.35, Handgun = 1.35, Grenade = 1.35, Revolver = 1.35, RocketBoots = 1.35 }
 
 -- A 3D picture of a weapon: its viewmodel parts (as init.client builds them) in a ViewportFrame,
 -- with the camera fitted to them and the long side laid across the frame diagonally.
 -- The blocks show at once; the weapon's Blender mesh (WeaponMeshes) replaces them once it is built.
 -- weapons whose icon is their ReplicatedStorage.ArmyKit piece (no WeaponMeshes data), and how it is turned
-local KIT_ICON = { LaserVisor = CFrame.Angles(math.rad(12), math.rad(-60), 0), Jetpack = CFrame.Angles(0, math.rad(55), 0) }
+local KIT_ICON = { LaserVisor = CFrame.Angles(math.rad(12), math.rad(-60), 0), Jetpack = CFrame.Angles(0, math.rad(55), 0),
+	RocketBoots = CFrame.Angles(0, math.rad(-40), 0) * CFrame.Angles(math.rad(-15), 0, 0) }
 -- icons looked at from the other side (the shield's painted face is its -Z, the camera starts on +Z; the glove's thumb)
 local ICON_TURN = { Shield = math.pi, BoxingGloves = math.pi }
 -- icons looked down on by that much, from a little further off: the star on the back of the glove
 local ICON_DOWN = { BoxingGloves = math.rad(38) }
 -- icons that stand straight instead of leaning like a held melee weapon (Super Nova's flame, Cosmic Power's bolt)
-local ICON_LEVEL = { FlameOn = true, CosmicPower = true, Jetpack = true }
+local ICON_LEVEL = { FlameOn = true, CosmicPower = true, Jetpack = true, RocketBoots = true }
 local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (ViewportFrame, (number?) -> ())
 	local vp = Instance.new("ViewportFrame")
 	vp.BackgroundTransparency = 1
@@ -181,7 +183,7 @@ local function icon(specs, parent: GuiObject, id: string?, zoom: number?): (View
 	end
 	place()
 	vp.Parent = parent
-	if kitTurn and not kitPiece then -- the jetpack's pieces: the server puts them in the kit once loaded (server/Jetpack)
+	if kitTurn and not kitPiece then -- the jetpack's (rocket boots') pieces: the server puts them in the kit once loaded (server/Jetpack, RocketBoots)
 		task.spawn(function()
 			local army = game:GetService("ReplicatedStorage"):WaitForChild("ArmyKit", 60)
 			local piece = army and army:WaitForChild(weaponId :: string, 60)

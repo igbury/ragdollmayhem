@@ -27,7 +27,7 @@ local SlowMo = { scale = 1, clock = SlowTime }
 -- a dummy's timers (os.clock() stamps), and its brain's: pushed on as long as time is slow
 local TIMERS = { "wakeAt", "risingUntil", "nextWander", "nextTalk", "nextTwitch", "nextImpact", "hurtUntil", "calmAt", "nextLook",
 	"nextSwing", "nextReact", "scaredUntil", "goalUntil", "steerAt", "sideUntil", "drawAt", "nextCope", "nextBeg", "nextMoan", "nextHelpLook",
-	"flatUntil" }
+	"flatUntil", "jetUntil", "iceUntil" }
 local BRAIN_TIMERS = { "swingAt", "busyUntil", "nextJump", "pathAt", "pathUntil", "nextTaunt", "nextDodge" }
 local JERK = 0.3 -- studs/s a script has to change a part's speed by to count (resting bodies are left asleep)
 local PUSH = 12 -- studs/s the world can add to a limp body at most: under what hurts it (Impact.SPEED), however deep they overlapped

@@ -875,10 +875,10 @@ local function kill(d)
 		if by then -- a kill for the weapon progression (zombies count)
 			Tutorial.event(by, "kill") -- killed before grabbing it by F: the grab hint is skipped
 			require(script.HeavensArmory).ko(by) -- the ult's bar
-			local paid = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
+			local paid, streak = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
 			local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud)
-				fxRemote:FireClient(by, "Cash", nil, torso.Position, paid)
+			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud), KILL COMBO (client/HitFeel)
+				fxRemote:FireClient(by, "Cash", nil, torso.Position, paid, streak)
 			end
 		end
 		local head = d.zombie and d.model:FindFirstChild("Head") :: BasePart?
@@ -1323,6 +1323,11 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 			end
 			Sfx.play(Sfx.BONE, point)
 			addInjury(d, info.broken)
+			if info.limb == "arm" and not d.zombie then
+				-- in plaster at once, cartoon style: the break shows for good, never a dangling arm (rating);
+				-- a zombie's arm hangs instead (hit below). Legs still wait for a Medic or the Cast item.
+				Body.cast(d, if info.side == "left" then "Left" else "Right", "Arm")
+			end
 			line = part.Name == "UpperTorso" and "Right in the ribs!" or nil
 			bone = "broken" -- the X-ray and the CRACK! only when it goes, not on every later hit to it
 		end
@@ -1660,7 +1665,15 @@ function RESPAWN.poof(d, diedAt: number)
 	end
 	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
 	if torso then
-		fxRemote:FireAllClients("Poof", nil, torso.Position)
+		-- the client breaks it into toy bricks before the smoke (Roblox's own example of an unrealistic
+		-- end: a body falling apart before it respawns); each part's place, size and colour, purple included
+		local pieces = {}
+		for _, part in d.model:GetChildren() do
+			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+				table.insert(pieces, { part.Position, part.Size, part:GetAttribute("Skin") or part.Color })
+			end
+		end
+		fxRemote:FireAllClients("Poof", nil, torso.Position, pieces)
 		Sfx.play({ Sfx.ROCKET_JUMP_POP, 1.2, 0.4 }, torso.Position)
 	end
 	d.model:Destroy()

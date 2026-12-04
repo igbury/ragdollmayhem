@@ -1,9 +1,10 @@
 --!strict
 -- The three garden pools in a row north of the launch ramp, between the ruins (assets/pool, put in the place by its
 -- install.luau): jump them off the ramp, or throw someone in.
---  * Acid eats a dummy where it lies, greener and greener, and dissolves the body;
---  * Lava sets it alight and throws it back out; a dead body stays in and burns away;
---  * Electric holds it down jerking for as long as it lies in there; nothing gets up out of it by itself.
+-- Each one throws a living dummy back out to a random side (2026-12-04, as the lava always did):
+--  * Acid turns it greener and slimy on the way; a dead body stays in and dissolves;
+--  * Lava sets it alight; a dead body stays in and burns away;
+--  * Electric shocks it (frizzled hair); a dead body stays in, jerking.
 -- Players are thrown out of all three (init.server's hazard, so PLAYER DAMAGE off leaves them be).
 -- They do not break: Map's blasts find nothing to knock out a folder deeper than a structure's bricks.
 local Players = game:GetService("Players")
@@ -23,7 +24,7 @@ local MIDDLE = 1.107 + INSIDE.Y / 2
 local STEP = 0.1 -- s between looks into the pools
 local OUT_AFTER = 0.6 -- s out of the liquid before getting back in counts as a new splash
 
-local ACID_DAMAGE, ACID_MELT, ACID_MELT_ZOMBIE = 9, 6, 10 -- a tick; ticks until a dead body / a zombie dissolves
+local ACID_DAMAGE, ACID_MELT = 9, 6 -- a tick; ticks until a dead body dissolves
 local LAVA_DAMAGE, LAVA_MELT = 12, 5
 local SHOCK_DAMAGE = 4
 local MELT_TIME = 2 -- s the body takes to go (client Fx "Dissolve")
@@ -50,7 +51,7 @@ end
 -- What is in a pool: one entry per body while it stays in.
 type Visit = { seen: number, nextTick: number, melt: number, going: boolean }
 
--- The body goes: it fades on the clients, then it is gone (a zombie is killed first: nothing else here does).
+-- The dead body goes: it fades on the clients, then it is gone.
 local function dissolve(d, kind: string, visit: Visit)
 	visit.going = true
 	if d.state ~= "Dead" then
@@ -75,15 +76,14 @@ function DUMMY.Acid(d, visit: Visit): number
 		part.Color = part.Color:Lerp(GREEN, 0.16)
 	end
 	if d.state ~= "Dead" then
-		K.harm(d, ACID_DAMAGE, "acid")
-	end
-	if d.state == "Dead" or d.zombie then
+		K.hazard(d.model, ACID_DAMAGE, liftOut(85, 32), "acid")
+	else
 		visit.melt += 1
-		if visit.melt >= (if d.state == "Dead" then ACID_MELT else ACID_MELT_ZOMBIE) then
+		if visit.melt >= ACID_MELT then
 			dissolve(d, "Acid", visit)
 		end
 	end
-	return 0.5
+	return 0.8
 end
 function DUMMY.Lava(d, visit: Visit): number
 	if d.state ~= "Dead" then
@@ -98,23 +98,21 @@ function DUMMY.Lava(d, visit: Visit): number
 	return 0.8
 end
 function DUMMY.Electric(d): number
-	if d.heldBy or d.looseOwner then -- the server jerks it about: it has to own it
-		K.release(d, Vector3.zero)
+	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
+	if torso then
+		K.fx:FireAllClients("Tase", nil, torso, 0.4)
 	end
 	if d.state ~= "Dead" then
 		K.addInjury(d, "frizzled hair")
-		K.harm(d, SHOCK_DAMAGE, "shock")
+		K.hazard(d.model, SHOCK_DAMAGE, liftOut(85, 32), "shock")
+		return 0.8
 	end
-	if d.state ~= "Dead" then
-		K.knockDown(d, 2.5, "Knocked down")
+	if d.heldBy or d.looseOwner then -- the server jerks the body about: it has to own it
+		K.release(d, Vector3.zero)
 	end
 	for _, part in bodyParts(d.model) do
 		part.AssemblyAngularVelocity = rng:NextUnitVector() * 12
 		part.AssemblyLinearVelocity += rng:NextUnitVector() * 4
-	end
-	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-	if torso then
-		K.fx:FireAllClients("Tase", nil, torso, 0.4)
 	end
 	return 0.45
 end

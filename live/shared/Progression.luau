@@ -20,6 +20,9 @@ Progression.KILL_CASH = { kills = 15, ranged = 10, thrown = 5, anime = 10 }
 -- times that for a dummy of this Kind (the hooligans fight back with a bat); paid rounded to whole cash
 Progression.KIND_CASH = { Hooligan = 1.1 }
 -- (a dummy put down with the Toolbox pays only a share of it, Shop.SANDBOX.spawnCash: Progression.cash)
+-- KILL COMBO: kills that pay within `window` s of the last one make a streak (server/Progress.credit); the
+-- 2nd kill on pays `bonus` more per kill before it, up to `max` of them: x2 +25% .. x5 and on +100%
+Progression.COMBO = { window = 4, bonus = 0.25, max = 4 }
 -- [weapon id] = cash. A pacing sim (cheapest first, 3 kills/min with fists up to 8 with the top weapons,
 -- ~11$ a kill) gave: a buy every 1-4 min for the first 20 min, everything in ~5 h, ~2.5 h with 2X CASH.
 -- The cheap melee weapons were then pushed up between the early guns and explosives, so the first buys
@@ -28,59 +31,61 @@ Progression.KIND_CASH = { Hooligan = 1.1 }
 -- (shared/Shop) have something to shorten. End game (Boilgun..Rocket) then went to 5000-6000: more than
 -- the 2500 pack, so short of cash they open the 6000 one. Everything ~12 h now, ~6 h with 2X CASH (2026-11-25, not rerun).
 -- 2026-12-01: the items with their own game pass (shared/Shop) went to 5000+ so the pass is the quick way in.
+-- 2026-12-04: weapons (not the rides) cheaper with the KILL COMBO: the first 18 hand-set so a new player buys
+-- 2 in the first minute and one every ~2 min at 10 min (~45-60$/min); the rest x0.6 (pass items 3000+).
 -- ponytail: kill rates are guesses; retune once Analytics shows real kills per minute
 Progression.PRICE = {
 	Handgun = 5,
 	Bat = 30,
 	Tomato = 60,
-	Crowbar = 100,
-	Bow = 180,
-	Axe = 190,
-	Grenade = 200,
-	Spear = 250,
-	Knife = 280,
-	Revolver = 320,
-	Sledgehammer = 330,
-	Molotov = 350,
-	BoxingGloves = 380,
-	Lightsaber = 5000,
-	TNT = 450,
-	Lasso = 700,
-	Taser = 750,
-	Pan = 800,
-	Chainsaw = 850,
-	C4 = 900,
-	Landmine = 1000,
-	Katana = 1050,
-	Rifle = 1150,
-	Harpoon = 1200,
-	Grapple = 1300,
-	Gravgun = 1500,
-	BalloonGun = 900,
-	NailGun = 1600,
-	ShrinkRay = 2200,
-	GrowRay = 2400,
-	Balloon = 400,
-	LeafBlower = 1100,
-	Shotgun = 1450,
-	Boilgun = 6500,
-	Sniper = 7000,
-	Flamethrower = 7000,
-	Extinguisher = 800,
-	Binoculars = 500,
-	Magnet = 1400,
-	GrenadeLauncher = 8000,
+	Crowbar = 25,
+	Bow = 50,
+	Axe = 60,
+	Grenade = 70,
+	Spear = 80,
+	Knife = 100,
+	Revolver = 110,
+	Sledgehammer = 120,
+	Molotov = 140,
+	BoxingGloves = 170,
+	Lightsaber = 3000,
+	TNT = 200,
+	Lasso = 420,
+	Taser = 450,
+	Pan = 480,
+	Chainsaw = 510,
+	C4 = 540,
+	Landmine = 600,
+	Katana = 630,
+	Rifle = 690,
+	Harpoon = 720,
+	Grapple = 780,
+	Gravgun = 900,
+	BalloonGun = 540,
+	NailGun = 960,
+	ShrinkRay = 1320,
+	GrowRay = 1440,
+	Balloon = 180,
+	LeafBlower = 660,
+	Shotgun = 870,
+	Boilgun = 3900,
+	Sniper = 4200,
+	Flamethrower = 4200,
+	Extinguisher = 480,
+	Binoculars = 240,
+	Magnet = 840,
+	GrenadeLauncher = 4800,
 	-- the serum syringes (server/Serums): utility toys, priced like the balloons; the zombie and the bomb
 	-- (a kill and a blast) at the top (2026-11-27)
-	SleepSyringe = 250,
-	SpeedSyringe = 350,
-	JellySyringe = 450,
-	HeliumSyringe = 600,
-	ShrinkSyringe = 700,
-	GiantSyringe = 800,
-	FireSyringe = 1100,
-	ExplosiveSyringe = 1400,
-	ZombieSyringe = 1600,
+	SleepSyringe = 90,
+	SpeedSyringe = 150,
+	JellySyringe = 220,
+	HeliumSyringe = 270,
+	ShrinkSyringe = 420,
+	GiantSyringe = 480,
+	FireSyringe = 660,
+	ExplosiveSyringe = 840,
+	ZombieSyringe = 960,
 	-- the rides (client/Arsenal RIDES, server/Bike): bought like a weapon, then spawned from their card
 	Scooter = 500,
 	Bike = 900,
@@ -135,6 +140,11 @@ function Progression.cash(weapon: string?, kind: string?, share: number?): numbe
 	local counters = Progression.counters(weapon)
 	local base = if weapon == "Ability" then Progression.KILL_CASH.anime else Progression.KILL_CASH[counters[2] or "kills"]
 	return base * (Progression.KIND_CASH[kind or ""] or 1) * (share or 1)
+end
+
+-- the extra share of a kill's cash the `streak`-th kill in a row pays (1: none)
+function Progression.comboBonus(streak: number): number
+	return math.clamp(streak - 1, 0, Progression.COMBO.max) * Progression.COMBO.bonus
 end
 
 -- nil when `player` may use weapon `id`, else what it still takes ("1000$", "25 KILLS" or GROUP_NEED).

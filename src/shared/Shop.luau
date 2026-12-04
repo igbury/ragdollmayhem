@@ -8,28 +8,28 @@ local Shop = {}
 
 -- in shop order: the menu's shop panels left to right, top to bottom, BACK in the bottom-left
 Shop.PASSES = {
-	{ key = "AllGuns", name = "ALL GUNS", price = 65, pass = 2093482820 },
-	{ key = "AllMelee", name = "ALL MELEE", price = 55, pass = 2092594925 },
+	{ key = "AllGuns", name = "ALL GUNS", price = 90, pass = 2093482820 },
+	{ key = "AllMelee", name = "ALL MELEE", price = 90, pass = 2092594925 },
 	{ key = "AllExplosives", name = "ALL EXPLOSIVES", price = 100, pass = 2092612886 },
-	{ key = "AllWeapons", name = "ALL WEAPONS", price = 200, pass = 2093656889 },
+	{ key = "AllWeapons", name = "ALL WEAPONS", price = 399, pass = 2093656889 },
 	{ key = "DoubleKO", name = "2X CASH", price = 150, pass = 2096772828 }, -- each kill pays double cash (shared/Progression)
-	{ key = "Anime", name = "ANIME ATTACKS", price = 150, pass = 2093668861 }, -- the abilities (shared/Attacks)
-	{ key = "SandboxPlus", name = "SANDBOX +", price = 100, pass = 2094442786 }, -- every Toolbox kind, teams, spawning more than 1, higher caps
-	{ key = "Doomsday", name = "DOOMSDAY PACK", price = 200, pass = 2099725192 }, -- these three: what Shop.PASS_ONLY lists under them
+	{ key = "Anime", name = "ANIME ATTACKS", price = 200, pass = 2093668861 }, -- the abilities (shared/Attacks)
+	{ key = "SandboxPlus", name = "SANDBOX +", price = 700, pass = 2094442786 }, -- every Toolbox kind, teams, spawning more than 1, higher caps
+	{ key = "Doomsday", name = "DOOMSDAY PACK", price = 380, pass = 2099725192 }, -- these three: what Shop.PASS_ONLY lists under them
 	{ key = "Alien", name = "ALIEN PACK", price = 300, pass = 2104432347 },
-	{ key = "Military", name = "MILITARY PACK", price = 300, pass = 2105524357 },
+	{ key = "Military", name = "MILITARY PACK", price = 500, pass = 2105524357 },
 	-- past here: not on the menu's shop page (its 10 panels are full), sold from the Arsenal cards (Shop.offer)
-	{ key = "Vehicles", name = "VEHICLE PACK", price = 400, pass = 2107216629 }, -- every ride sold for cash (Shop.VEHICLES)
+	{ key = "Vehicles", name = "VEHICLE PACK", price = 299, pass = 2107216629 }, -- every ride sold for cash (Shop.VEHICLES)
 	-- one item each: the key IS the weapon or ride id (Progression.missing, Shop.offer)
-	{ key = "Boilgun", name = "BOIL GUN", price = 99, pass = 2105806625 },
-	{ key = "Chopper", name = "HELICOPTER", price = 149, pass = 2104126631 },
-	{ key = "MegaDozer", name = "MEGA DOZER", price = 249, pass = 2107156593 },
-	{ key = "MonsterTruck", name = "MONSTER TRUCK", price = 149, pass = 2104870601 },
-	{ key = "Lightsaber", name = "ENERGY SWORD", price = 99, pass = 2104408623 },
-	{ key = "GrenadeLauncher", name = "GRENADE LAUNCHER", price = 149, pass = 2105902615 },
-	{ key = "Sniper", name = "HEAVY SNIPER", price = 149, pass = 2105764584 },
-	{ key = "Flamethrower", name = "FLAMETHROWER", price = 149, pass = 2104462630 },
-	{ key = "RiftGun", name = "RIFT GUN", price = 149, pass = 2105188630 },
+	{ key = "Boilgun", name = "BOIL GUN", price = 49, pass = 2105806625 },
+	{ key = "Chopper", name = "HELICOPTER", price = 129, pass = 2104126631 },
+	{ key = "MegaDozer", name = "MEGA DOZER", price = 199, pass = 2107156593 },
+	{ key = "MonsterTruck", name = "MONSTER TRUCK", price = 99, pass = 2104870601 },
+	{ key = "Lightsaber", name = "ENERGY SWORD", price = 49, pass = 2104408623 },
+	{ key = "GrenadeLauncher", name = "GRENADE LAUNCHER", price = 49, pass = 2105902615 },
+	{ key = "Sniper", name = "HEAVY SNIPER", price = 59, pass = 2105764584 },
+	{ key = "Flamethrower", name = "FLAMETHROWER", price = 59, pass = 2104462630 },
+	{ key = "RiftGun", name = "RIFT GUN", price = 99, pass = 2105188630 },
 	-- the ult (shared/HeavensArmory): the first use is free, every one after it needs this
 	{ key = "HeavensArmory", name = "HEAVEN'S ARMORY", price = 149, pass = 2108760108 },
 	-- pass-only (PASS_ONLY). pass 0 until it is made in Creator Hub: till then it is free for everyone (Shop.locked)
@@ -64,7 +64,8 @@ Shop.PASS_ONLY = {
 	Tank = "Military", AttackHeli = "Military", Jet = "Military", Rocket = "Military", Minigun = "Military",
 	Jetpack = "Jetpack",
 }
--- VEHICLE PACK: the rides sold for cash (shared/Progression.PRICE), not the pass-only ones
+-- VEHICLE PACK: the rides sold for cash (shared/Progression.PRICE), not the pass-only ones. ALL WEAPONS
+-- unlocks these too: it unlocks everything with a PRICE (shared/Progression.missing)
 Shop.VEHICLES = { Scooter = true, Bike = true, Moto = true, RedCoupe = true, MonsterTruck = true, Chopper = true, MegaDozer = true }
 -- 2X CASH (key DoubleKO): each kill pays this many times the cash
 Shop.KO_WORTH = 2

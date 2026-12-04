@@ -6,9 +6,13 @@
 -- of thrusting, it bursts: the core and both thrusters fly apart and the red tank blows up (Server.explode, set by
 -- init.server), and it is gone for BROKEN s. Its pieces also go to ReplicatedStorage.ArmyKit.Jetpack, each with its
 -- "Place" on the back, for the hotbar icon (client/WeaponBar KIT_ICON).
+-- A dummy can be given one too (client/Jetpack: from behind it, its back shows a ghost pack and a prompt; the
+-- "jetpackDummy" action, Server.strap): it goes limp and the pack carries it straight up for FLIGHT s, then the
+-- fuel is out, the engine dies, it drops and the pack blows up where it lands.
 local Debris = game:GetService("Debris")
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -40,8 +44,16 @@ local FLAME = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(230, 50, 20)),
 })
 
+-- a dummy's flight (calibration knobs): seconds of fuel, studs/s up, how hard it keeps the torso upright, how far
+-- behind it the player may stand
+local FLIGHT, CLIMB, UPRIGHT, STRAP_RANGE = 5, 26, 6, 12
+local LIFT_LINES = { "Hey, what's on my back?!", "WHEEEE!", "I can fly!", "Wait, wait, WAIT!" }
+local DRY_LINES = { "Uh oh...", "Out of gas?!", "Not again...", "Gravity, my old friend." }
+
 local Server = {}
 Server.explode = nil :: ((Vector3, string, number?) -> ())?
+-- init.server's helpers for the dummies: dummies, knockDown, release, say
+Server.dummies = nil :: any
 
 local kit: Folder? -- the pieces at SCALE, each with its "Place" in pack space
 local packs = {} -- [character] = { model, torso, back, fuel, want, on, lit, gauge, burners, sound, lastThrust }
@@ -66,19 +78,12 @@ local function light(p: BasePart, on: boolean)
 	p.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 end
 
-local function wear(char: Model)
-	if not kit or packs[char] or (brokenUntil[char] or 0) > os.clock() or char:GetAttribute("EquippedWeapon") ~= "Jetpack" then
-		return
-	end
-	local torso = char:FindFirstChild("UpperTorso") :: BasePart?
-	local att = torso and torso:FindFirstChild("BodyBackAttachment") :: Attachment?
-	if not (torso and att) then
-		return
-	end
+-- The pack on `torso`'s back, flames out: { model, torso, back, gauge, burners, sound, lit } (model not parented)
+local function build(torso: BasePart, att: Attachment)
 	local back = CFrame.new(att.Position)
 	local model = Instance.new("Model")
 	model.Name = "Jetpack"
-	for _, src in kit:GetChildren() do
+	for _, src in (kit :: Folder):GetChildren() do
 		local p = src:Clone() :: BasePart
 		p.CFrame = torso.CFrame * back * p:GetAttribute("Place")
 		p.Parent = model
@@ -114,23 +119,38 @@ local function wear(char: Model)
 		a.Parent = torso
 		table.insert(burners, a)
 	end
-	model.Parent = char
 	local sound = Sfx.loop(model:FindFirstChild("Core_Body") :: BasePart, Sfx.ROCKET_FLIGHT_LOOP, 0.5, 120)
 	sound:Stop()
-	packs[char] = { model = model, torso = torso, back = back, fuel = WEAPON.fuel, want = false, on = false,
-		lit = #STEPS, gauge = gauge, burners = burners, sound = sound, lastThrust = -math.huge }
-	char:SetAttribute("JetFuel", 1)
+	return { model = model, torso = torso, back = back, gauge = gauge, burners = burners, sound = sound, lit = #STEPS, on = false }
 end
 
-local function burst(char: Model)
-	local s = packs[char]
-	if not s then
+local function fire(s, on: boolean)
+	if on == s.on then
 		return
 	end
+	s.on = on
+	for _, a in s.burners do
+		(a:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter).Enabled = on;
+		(a:FindFirstChildOfClass("PointLight") :: PointLight).Enabled = on
+	end
+	if on then s.sound:Play() else s.sound:Stop() end
+end
+
+local function gaugeTo(s, full: number) -- 0..1: the steps go dark from the top
+	local lit = math.ceil(full * #STEPS - 1e-6)
+	if lit ~= s.lit then
+		s.lit = lit
+		for _, p in s.gauge do
+			light(p, tonumber(string.match(p.Name, "Gauge(%d)$")) <= lit)
+		end
+	end
+end
+
+-- The core and both thrusters fly apart and the red tank blows up (`scale` of a grenade's blast). s.model becomes a
+-- stand-in: the wreck goes in its own time.
+local function shatter(s, scale: number)
 	local tank = s.torso.CFrame * s.back * (TANK * SCALE)
 	local model = s.model
-	brokenUntil[char] = os.clock() + BROKEN
-	task.delay(BROKEN + 0.1, wear, char) -- a new one, if it is still the weapon out
 	s.sound:Destroy()
 	for _, p in model:GetChildren() do
 		local cut = p:FindFirstChild("ToTorso")
@@ -146,12 +166,114 @@ local function burst(char: Model)
 		end
 	end
 	model.Parent = workspace
-	s.model = Instance.new("Model") -- (remove destroys this stand-in; the wreck goes in its own time)
+	s.model = Instance.new("Model")
 	Debris:AddItem(model, 6)
-	remove(char)
-	if Server.explode then
-		Server.explode(tank, Sfx.GRENADE_BOOM, 0.6)
+	for _, a in s.burners do
+		a:Destroy()
 	end
+	if Server.explode then
+		Server.explode(tank, Sfx.GRENADE_BOOM, scale)
+	end
+end
+
+local function wear(char: Model)
+	if not kit or packs[char] or (brokenUntil[char] or 0) > os.clock() or char:GetAttribute("EquippedWeapon") ~= "Jetpack" then
+		return
+	end
+	local torso = char:FindFirstChild("UpperTorso") :: BasePart?
+	local att = torso and torso:FindFirstChild("BodyBackAttachment") :: Attachment?
+	if not (torso and att) then
+		return
+	end
+	local s = build(torso, att)
+	s.model.Parent = char
+	s.fuel, s.want, s.lastThrust = WEAPON.fuel, false, -math.huge
+	packs[char] = s
+	char:SetAttribute("JetFuel", 1)
+end
+
+local function burst(char: Model)
+	local s = packs[char]
+	if not s then
+		return
+	end
+	brokenUntil[char] = os.clock() + BROKEN
+	task.delay(BROKEN + 0.1, wear, char) -- a new one, if it is still the weapon out
+	shatter(s, 0.6)
+	remove(char)
+end
+
+-- The "jetpackDummy" action: `player` straps one on dummy `model`'s back from behind it. Up for FLIGHT s (a timer
+-- server/SlowMo stretches: d.jetUntil), then it falls and the pack blows up where it lands (or after FLIGHT more s).
+function Server.strap(player: Player, model: Model)
+	local K = Server.dummies
+	local d = K and K.dummies[model]
+	local torso = d and model:FindFirstChild("UpperTorso") :: BasePart?
+	local att = torso and torso:FindFirstChild("BodyBackAttachment") :: Attachment?
+	local mine = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (kit and torso and att and mine) or player.Character:GetAttribute("EquippedWeapon") ~= "Jetpack" or d.jetUntil or d.state ~= "Awake" or d.ring or d.riding or d.heldBy
+		or model:GetAttribute("Ragdolled") or model:GetAttribute("TutorialFor") then
+		return
+	end
+	local rel = (mine.Position - torso.Position) * Vector3.new(1, 0, 1)
+	if rel.Magnitude > STRAP_RANGE or rel:Dot(torso.CFrame.LookVector) > 0 then -- too far, or in front of it
+		return
+	end
+	if d.looseOwner then -- the server flies it: it has to own it
+		K.release(d, Vector3.zero)
+	end
+	local s = build(torso, att)
+	s.model.Parent = model
+	d.jetUntil = os.clock() + FLIGHT
+	d.blame, d.blameAt, d.blameWeapon = player, os.clock(), "Jetpack"
+	K.knockDown(d, FLIGHT * 2 + 3, "Knocked down") -- limp under it, up a while after the crash
+	K.say(d, LIFT_LINES[math.random(#LIFT_LINES)])
+	fire(s, true)
+	local falling, dropping = false, false
+	local conn: RBXScriptConnection
+	local function done(boom: boolean)
+		conn:Disconnect()
+		d.jetUntil = nil
+		if boom and model.Parent then
+			shatter(s, 0.8)
+		else
+			s.model:Destroy()
+			for _, a in s.burners do
+				a:Destroy()
+			end
+		end
+	end
+	conn = RunService.Heartbeat:Connect(function()
+		if not (model.Parent and torso.Parent and d.jetUntil) then
+			done(false)
+			return
+		end
+		local k = workspace:GetAttribute("SlowMo") or 1 -- (velocities written at k pass server/SlowMo unchanged)
+		local left = d.jetUntil - os.clock()
+		local v = torso.AssemblyLinearVelocity
+		if not falling then
+			if left > 0 and not d.heldBy then
+				torso.AssemblyLinearVelocity = Vector3.new(v.X * 0.97, CLIMB * k, v.Z * 0.97)
+				torso.AssemblyAngularVelocity = torso.CFrame.UpVector:Cross(Vector3.yAxis) * UPRIGHT * k
+				gaugeTo(s, left / FLIGHT)
+				return
+			end
+			falling = true -- out of fuel (or grabbed): the engine dies
+			fire(s, false)
+			gaugeTo(s, 0)
+			Sfx.play({ Sfx.DRY_FIRE_CLICK, 0.6, 0.7 }, torso.Position)
+			K.say(d, DRY_LINES[math.random(#DRY_LINES)])
+		end
+		if d.heldBy then -- someone caught it: no crash
+			if left < -FLIGHT then done(false) end
+			return
+		end
+		if v.Y < -15 * k then
+			dropping = true
+		elseif (dropping and v.Y > -3 * k) or left < -FLIGHT then -- hit the ground (or never came down)
+			done(true)
+		end
+	end)
 end
 
 -- The client's "jetpack" action: it holds jump in the air (true) or let go (false). Only stored here;
@@ -259,21 +381,8 @@ task.spawn(function()
 				s.fuel = math.min(WEAPON.fuel, s.fuel + TICK * WEAPON.refill)
 			end
 			char:SetAttribute("JetFuel", s.fuel / WEAPON.fuel) -- (unchanged: not sent again)
-			if on ~= s.on then
-				s.on = on
-				for _, a in s.burners do
-					(a:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter).Enabled = on;
-					(a:FindFirstChildOfClass("PointLight") :: PointLight).Enabled = on
-				end
-				if on then s.sound:Play() else s.sound:Stop() end
-			end
-			local lit = math.ceil(s.fuel / WEAPON.fuel * #STEPS - 1e-6)
-			if lit ~= s.lit then
-				s.lit = lit
-				for _, p in s.gauge do
-					light(p, tonumber(string.match(p.Name, "Gauge(%d)$")) <= lit)
-				end
-			end
+			fire(s, on)
+			gaugeTo(s, s.fuel / WEAPON.fuel)
 		end
 	end
 end)

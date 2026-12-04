@@ -35,6 +35,7 @@ require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
 require(script:WaitForChild("RideGuide")) -- a ride we spawn: lit through walls, an arrow to it; runs itself
 require(script:WaitForChild("Jetpack")) -- the jetpack's flight: jump held in the air; runs itself
+require(script:WaitForChild("RocketBoots")) -- the rocket boots' run (mv.began fires it); runs itself
 local WeaponBob = require(script:WaitForChild("WeaponBob"))
 local WeaponRecoil = require(script:WaitForChild("WeaponRecoil"))
 local BoxingGloves = require(ReplicatedStorage.Shared:WaitForChild("BoxingGloves"))
@@ -42,7 +43,6 @@ local Menu = require(script:WaitForChild("Menu"))
 require(script:WaitForChild("Music")) -- starts the background playlist
 require(script:WaitForChild("SlowMo")) -- Z: slow motion, its blue glow and ghosts
 require(script:WaitForChild("PerfMode")) -- cuts shadows, lights, particles and far map details to hold 60 FPS (runs itself)
-require(script:WaitForChild("PerfPrompt")) -- on joining: performance mode on? (runs itself)
 task.spawn(require, script:WaitForChild("KoStars")) -- stars over dummies out cold
 task.spawn(require, script:WaitForChild("AdminPanel")) -- owner and Studio only (server/Admin)
 require(script:WaitForChild("DummyGear")) -- the cops' guns and the hooligans' bats
@@ -1903,7 +1903,13 @@ local function toggleGrab()
 		loose, require(script.SlowMo).body = nil, nil -- caught: whatever we were still simulating, the hold reports from here on
 		local head = player.Character and player.Character:FindFirstChild("Head")
 		local dist = head and (result.Position - head.Position).Magnitude or 5
-		holding = { part = result.Instance, dist = math.clamp(dist, 3, 8), since = os.clock(), impact = Impact.new() }
+		local part = result.Instance
+		if part.Name == "IceBlock" and head then -- the chiller's block: held by its middle, clear of your face
+			dist = math.clamp((part.Position - head.Position).Magnitude, part.Size.Magnitude / 2 + 1, 16)
+		else
+			dist = math.clamp(dist, 3, 8)
+		end
+		holding = { part = part, dist = dist, since = os.clock(), impact = Impact.new() }
 	end
 end
 
@@ -2228,6 +2234,10 @@ mv.began = function(input, processed)
 			castAbility(heldAbility)
 			return
 		end
+		if Weapons[weaponIndex].id == "RocketBoots" then
+			require(script.RocketBoots).fire() -- the click lights the rockets, no punch
+			return
+		end
 		punching = true
 		local weapon = Weapons[weaponIndex]
 		if weapon.kind == "bow" then
@@ -2329,8 +2339,6 @@ mv.began = function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.E then
 		toggleGrab()
-	elseif input.KeyCode == Enum.KeyCode.C then
-		actionRemote:FireServer("fall")
 	elseif input.KeyCode == Enum.KeyCode.G then
 		toolbox.use()
 	elseif input.KeyCode == Enum.KeyCode.R then
@@ -3753,12 +3761,14 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	gui.Enabled = not Menu.active and not player:GetAttribute("UltActive") -- off for HEAVEN'S ARMORY's film
+		and not player:GetAttribute("CleanView") -- and for a clean frame to record (P in Studio: client/CleanView)
 
 	-- fists
 	-- holding one with F the arms still show: the left pumping as you run, the right reaching for
 	-- the dummy's collar (see the fists loop)
 	local dragView = (holding ~= nil and holding.drag == true) or os.clock() < puntUntil
 	local show = isFirstPerson() and not Menu.active and (not holding or dragView) and humanoid and humanoid.Health > 0 and not (char and char:GetAttribute("Ragdolled"))
+		and not player:GetAttribute("CleanView")
 	local moving = humanoid and humanoid.MoveDirection.Magnitude > 0 and 1 or 0
 	UserInputService.MouseIconEnabled = gui:GetAttribute("WeaponPickerOpen") == true or mv.ctrlCursor or (not isFirstPerson() and (not (thirdWeapon or mv.flying()) or mv.freeCursor == true))
 	crosshair.Visible = isFirstPerson() or thirdWeapon
@@ -3773,6 +3783,7 @@ RunService.RenderStepped:Connect(function(dt)
 		and humanoid.Health > 0 and not char:GetAttribute("Ragdolled")
 	if humanoid then
 		humanoid.WalkSpeed = ((holding and holding.punt and 4)
+			or (char:GetAttribute("RocketBoost") and require(script.RocketBoots).SPEED) -- the rocket boots' run
 			or mv.low and MOVE.CROUCH_SPEED or sprinting and SPRINT_SPEED or WALK_SPEED)
 			* (if player:GetAttribute("AdminFast") then 2 else 1) -- the admin panel's super speed
 	end
@@ -4540,3 +4551,4 @@ require(script:WaitForChild("HeavensArmory")).start() -- the ult: its bar, U, an
 require(script:WaitForChild("Signature")).start() -- a weapon's own finishing attack: T and its film (shared/Signature)
 require(script:WaitForChild("ReleaseCountdown")).start() -- the update's countdown, top centre (shared/Release)
 require(script:WaitForChild("HitFeel")) -- our blows' combo counter and KO moment (Fx.ourHit)
+require(script:WaitForChild("CleanView")).start() -- P in Studio: no HUD, no hands, for recording

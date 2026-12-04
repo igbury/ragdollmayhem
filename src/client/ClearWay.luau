@@ -2,6 +2,7 @@
 -- What moves on another machine is a post to the driver's: it would stop the vehicle dead. This lets the vehicle
 -- through it, on this machine only, while the server's ram (or the player's own client) throws it: dummies, other
 -- players and bikes; with `all` also every other vehicle and the bricks of whatever breaks (the server breaks them).
+-- `group` (default THROUGH): the one they go in, which must not meet what is let through (client/RocketBoots: "Held").
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -11,7 +12,8 @@ local THROUGH = "CarWheel" -- a group that meets neither "TruckBody" nor "CarDri
 local ClearWay = {}
 
 -- `clear(where, size)` opens the way in that box, `restore()` puts everything back.
-function ClearWay.new(car: Model, all: boolean?): ((CFrame, Vector3) -> (), () -> ())
+function ClearWay.new(car: Model, all: boolean?, group: string?): ((CFrame, Vector3) -> (), () -> ())
+	local into = group or THROUGH
 	local through: { [BasePart]: string } = {}
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -36,16 +38,16 @@ function ClearWay.new(car: Model, all: boolean?): ((CFrame, Vector3) -> (), () -
 			local parent = p.Parent :: Instance
 			-- a structure is a model straight in the map; what does not break lies deeper, the floor straight in it
 			local passable = not (map and p:IsDescendantOf(map)) or (parent:IsA("Model") and parent.Parent == map)
-			if passable and p.CollisionGroup ~= THROUGH then -- also what does not collide yet: a ragdoll's limbs do
+			if passable and p.CollisionGroup ~= into then -- also what does not collide yet: a ragdoll's limbs do
 				through[p] = p.CollisionGroup
-				p.CollisionGroup = THROUGH
+				p.CollisionGroup = into
 			end
 		end
 	end
 	return clear, function()
-		for p, group in through do
-			if p.CollisionGroup == THROUGH then
-				p.CollisionGroup = group
+		for p, was in through do
+			if p.CollisionGroup == into then
+				p.CollisionGroup = was
 			end
 		end
 	end

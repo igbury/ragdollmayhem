@@ -2,8 +2,8 @@
 -- "Cash" (shared/Progression, kept by server/Progress). Shown only in a map (the "Map" attribute),
 -- not in the menu. A kill (server: the Fx remote's "Cash", body position, cash paid) bursts a few
 -- bills out of the body on screen with a "+$N", then they fly into the counter, which counts the cash
--- in as they land and punches out: a "+$N" pops beside it with the till's ring, and kills that pay in
--- quick succession add a "KO xN!" streak (only for show: the pay is the server's, unchanged).
+-- in as they land and punches out: a "+$N" pops beside it with the till's ring, and a KILL COMBO (the
+-- server's streak, Progression.COMBO: its bonus is in the cash) adds "KO xN!".
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
@@ -22,7 +22,6 @@ local BILLS = 6 -- bills per kill
 local BILL = 30 -- their size in px
 local BURST_TIME = 0.28 -- out of the body
 local FLY_TIME = 0.45 -- into the counter (staggered a little per bill)
-local STREAK_TIME = 4 -- s between paid kills that still make a streak
 
 local function format(n: number): string -- 12345 -> "12,345"
 	local s = tostring(math.floor(n))
@@ -90,7 +89,6 @@ function CashHud.start()
 
 	-- "+$N" popping out left of the counter as the cash lands, "KO xN!" after it for a streak (one line:
 	-- the goal line sits under the counter, client/TutorialHud)
-	local streak, streakAt = 0, -math.huge
 	local function landed(paid: number, kills: number)
 		if paid <= 0 then
 			return
@@ -117,13 +115,9 @@ function CashHud.start()
 		end)
 		task.delay(1.2, l.Destroy, l)
 	end
-	local function burst(position: Vector3, paid: number)
+	local function burst(position: Vector3, paid: number, kills: number)
 		local camera = workspace.CurrentCamera
 		local at, onScreen = camera:WorldToScreenPoint(position) -- GUI space (the top bar left out)
-		local now = os.clock()
-		streak = if now - streakAt <= STREAK_TIME then streak + 1 else 1
-		streakAt = now
-		local kills = streak
 		if not row.Visible or not onScreen then
 			if row.Visible then -- the counter takes it at once
 				task.delay(0.15, landed, paid, kills)
@@ -168,9 +162,9 @@ function CashHud.start()
 			end)
 		end
 	end
-	ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx").OnClientEvent:Connect(function(id: string, _, position: Vector3, paid: number)
+	ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx").OnClientEvent:Connect(function(id: string, _, position: Vector3, paid: number, streak: number?)
 		if id == "Cash" and typeof(position) == "Vector3" and type(paid) == "number" then
-			burst(position, paid)
+			burst(position, paid, streak or 1)
 		end
 	end)
 	local function showRow()

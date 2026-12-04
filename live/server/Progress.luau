@@ -289,9 +289,15 @@ end
 -- `player` killed a dummy of `kind` (its Kind attribute; `share`: its Spawned attribute, the part of the
 -- cash a Toolbox one pays, Shop.SANDBOX.spawnCash) with `weapon` (a Weapons id; nil, "Body" or "Ability"
 -- count as a plain kill). Pays Progression.cash(weapon, kind, share), Shop.KO_WORTH times that with 2X KO,
--- rounded to whole cash; the counters take the real kill. Returns the cash paid.
-function Progress.credit(player: Player, weapon: string?, kind: string?, share: number?): number
-	local paid = math.round(Progression.cash(weapon, kind, share) * (Shop.owns(player, "DoubleKO") and Shop.KO_WORTH or 1))
+-- plus the KILL COMBO bonus (Progression.COMBO), rounded to whole cash; the counters take the real kill.
+-- Returns the cash paid and the kill's place in the streak (1: no combo).
+local streaks = {} -- [Player] = { n = kills in the streak, at = os.clock() of the last }
+function Progress.credit(player: Player, weapon: string?, kind: string?, share: number?): (number, number)
+	local now, last = os.clock(), streaks[player]
+	local streak = if last and now - last.at <= Progression.COMBO.window then last.n + 1 else 1
+	streaks[player] = { n = streak, at = now }
+	local paid = math.round(Progression.cash(weapon, kind, share) * (1 + Progression.comboBonus(streak))
+		* (Shop.owns(player, "DoubleKO") and Shop.KO_WORTH or 1))
 	player:SetAttribute(Progression.CASH, (player:GetAttribute(Progression.CASH) or 0) + paid)
 	for _, counter in Progression.counters(weapon) do
 		local attribute = Progression.ATTRIBUTE[counter]
@@ -309,7 +315,7 @@ function Progress.credit(player: Player, weapon: string?, kind: string?, share: 
 	if kills >= 100 then
 		Progress.sticker(player, "ko100")
 	end
-	return paid
+	return paid, streak
 end
 
 -- `player` did what sticker `id` (shared/Stickers) asks: the first time (and not in the tutorial) it is
@@ -427,7 +433,7 @@ function Progress.start()
 	Players.PlayerAdded:Connect(load)
 	Players.PlayerRemoving:Connect(function(player)
 		save(player)
-		loaded[player], dirty[player], lastAt[player], receipts[player] = nil, nil, nil, nil
+		loaded[player], dirty[player], lastAt[player], receipts[player], streaks[player] = nil, nil, nil, nil, nil
 		Funnels.forget(player)
 	end)
 	game:BindToClose(function()

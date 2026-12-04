@@ -879,10 +879,10 @@ local function kill(d)
 		if by then -- a kill for the weapon progression (zombies count)
 			Tutorial.event(by, "kill") -- killed before grabbing it by F: the grab hint is skipped
 			require(script.HeavensArmory).ko(by) -- the ult's bar
-			local paid = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
+			local paid, streak = Progress.credit(by, weapon, d.model:GetAttribute("Kind"), d.model:GetAttribute("Spawned"))
 			local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
-			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud)
-				fxRemote:FireClient(by, "Cash", nil, torso.Position, paid)
+			if torso then -- the cash flies out of the body to the killer's counter (client/CashHud), KILL COMBO (client/HitFeel)
+				fxRemote:FireClient(by, "Cash", nil, torso.Position, paid, streak)
 			end
 		end
 		local head = d.zombie and d.model:FindFirstChild("Head") :: BasePart?
@@ -1330,6 +1330,11 @@ local function hit(d, part: BasePart, dir: Vector3, scale: number?, push: number
 			end
 			Sfx.play(Sfx.BONE, point)
 			addInjury(d, info.broken)
+			if info.limb == "arm" and not d.zombie then
+				-- in plaster at once, cartoon style: the break shows for good, never a dangling arm (rating);
+				-- a zombie's arm hangs instead (hit below). Legs still wait for a Medic or the Cast item.
+				Body.cast(d, if info.side == "left" then "Left" else "Right", "Arm")
+			end
 			line = part.Name == "UpperTorso" and "Right in the ribs!" or nil
 			bone = "broken" -- the X-ray and the CRACK! only when it goes, not on every later hit to it
 		end
@@ -1687,7 +1692,15 @@ function RESPAWN.poof(d, diedAt: number)
 	end
 	local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
 	if torso then
-		fxRemote:FireAllClients("Poof", nil, torso.Position)
+		-- the client breaks it into toy bricks before the smoke (Roblox's own example of an unrealistic
+		-- end: a body falling apart before it respawns); each part's place, size and colour, purple included
+		local pieces = {}
+		for _, part in d.model:GetChildren() do
+			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+				table.insert(pieces, { part.Position, part.Size, part:GetAttribute("Skin") or part.Color })
+			end
+		end
+		fxRemote:FireAllClients("Poof", nil, torso.Position, pieces)
 		Sfx.play({ Sfx.ROCKET_JUMP_POP, 1.2, 0.4 }, torso.Position)
 	end
 	d.model:Destroy()
@@ -1903,6 +1916,10 @@ grabRemote.OnServerEvent:Connect(function(player, action, arg, ...)
 		end
 		-- F reaches a little further for the chest (by the collar), see DRAG_CHEST_REACH on the client
 		local reach = if grav then 70 else GRAB_RANGE + (((...) == "drag" and arg.Name == "UpperTorso") and 4 or 0)
+		local ice = arg.Name == "IceBlock" -- the chiller's block (server/Chiller), in its first body's model: far to its middle
+		if ice then
+			reach += arg.Size.Magnitude / 2
+		end
 		if not d or d.heldBy or not head or (arg.Position - head.Position).Magnitude > reach then
 			return
 		end
@@ -1927,6 +1944,9 @@ grabRemote.OnServerEvent:Connect(function(player, action, arg, ...)
 		if grav then -- hauled in hard from the far end of the beam, and clear of the holder (Held)
 			align.MaxForce, align.MaxVelocity, align.Responsiveness = 150000, 160, 60
 			setGroup(d.model, "Held")
+		end
+		if ice then -- a hundredweight of ice, the bodies in it weigh nothing
+			align.MaxForce = math.max(align.MaxForce, 150000)
 		end
 		align.Parent = attachment
 		if d.dragging then
@@ -2630,6 +2650,19 @@ do -- the tank (server/Tank): its shells and its wreck blow up like a big rocket
 		task.spawn(function()
 			Wanted.act(player, "MegaDozer")
 			smash(position, radius, speed, dir * speed * 1.5 + UP * 34, 18)
+		end)
+	end
+	-- the rocket boots' run (server/RocketBoots): a dummy in the way is dead, and all in reach fly sky high
+	require(script.RocketBoots).ram = function(player: Player, position: Vector3, radius: number, dir: Vector3, speed: number)
+		task.spawn(function()
+			Wanted.act(player, "RocketBoots")
+			for _, d in dummies do
+				local torso = d.model:FindFirstChild("UpperTorso") :: BasePart?
+				if torso and d.state ~= "Dead" and not d.ring and (torso.Position - position).Magnitude <= radius then
+					harm(d, MAX_HP * 100)
+				end
+			end
+			smash(position, radius, 0, dir * speed * 0.4 + UP * 95, 0)
 		end)
 	end
 	require(script.Chopper).explode = function(position: Vector3, player: Player?)
@@ -3445,6 +3478,21 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg)
 	end
 	if action == "jetpack" then -- jump held in the air with the jetpack on (client/Jetpack); only stored, no rate limit
 		require(script.Jetpack).thrust(player, arg == true)
+		return
+	end
+	if action == "rocketBoots" then -- the rocket boots' click, or "wall": the run met one (client/RocketBoots)
+		if arg == "wall" then
+			require(script.RocketBoots).wall(player)
+		elseif not rateLimited(player, 0.3, "rocketBoots") then
+			require(script.RocketBoots).fire(player)
+		end
+		return
+	end
+	if action == "jetpackDummy" then -- a jetpack strapped on a dummy from behind (client/Jetpack's prompt)
+		if rateLimited(player, 0.5, "jetpackDummy") then return end
+		if typeof(arg) == "Instance" and arg:IsA("Model") then
+			require(script.Jetpack).strap(player, arg)
+		end
 		return
 	end
 	if action == "lassoCut" then -- the right mouse with the lasso: the dummy caught last comes free
@@ -4523,7 +4571,11 @@ require(script.HydraulicPress).start({ -- the press where the parkour alley stoo
 	dummies = dummies, knockDown = knockDown, release = release, addInjury = addInjury, say = say, hazard = hazard,
 	fx = fxRemote, Sfx = Sfx, sign = Map.sign,
 })
+require(script.Chiller).start({ -- the cryo chiller north of the park: whom it freezes into a block of ice
+	dummies = dummies, knockDown = knockDown, release = release, hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,
+})
 require(script.UFO).start({ dummies = dummies, knockDown = knockDown, release = release }) -- whom its laser sucks up
+require(script.Jetpack).dummies = { dummies = dummies, knockDown = knockDown, release = release, say = say } -- jetpacks on dummies
 require(script.BoxingRing).start({ -- the two who fight in the boxing ring
 	dummies = dummies, spawn = spawnDummy, say = say, stop = stopFighting,
 	bell = function(at: Vector3)

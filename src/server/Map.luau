@@ -1671,6 +1671,20 @@ function Map.helipad(at: CFrame, scale: number, map: string)
 	Map.pads[map].helipad = { at * CFrame.new(0, scale * Map.HELIPAD_DECK, 0) }
 end
 
+-- A prop of plain parts that does not break, like the helipad: its parts a folder deeper than a structure's bricks.
+local BARRIER_HIGH = 60 -- studs of invisible wall over the arena's edge barrier (Map.build): aircraft go over it
+local function fixed(name: string, parts: { BasePart })
+	local model = Instance.new("Model")
+	model.Name = name
+	local solid = Instance.new("Folder")
+	solid.Name = "Solid"
+	solid.Parent = model
+	for _, p in parts do
+		p.Parent = solid
+	end
+	model.Parent = folder
+end
+
 -- The military hangar (assets/hangar, put in the place by its install.luau): like the helipad, it does not break.
 -- 86 wide, 93 deep, its gate 75 x 23 toward -Z of `at`. Off the ground by a hair: its floor would flicker in the grass.
 local function hangar(at: CFrame)
@@ -2646,18 +2660,19 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	at("Steps", 46, 14) -- x 24..68, clear of the pillar and the east arch; top 16, 9 short of the scaffold's 26 deck
 
 	-- the landmarks on the rim: structures too (landmark), they break like the rest ------------------
-	-- N: launch ramp, 30 up over 70, its top facing the pools further north. The plate is a structure of
-	-- its own laid along its slope (origin on its underside), so its bricks line up with it.
+	-- N: launch ramp, 30 up over 70, its top facing the pools further north. It does not break (fixed): the cars
+	-- drive up it. The plate's top runs from the ground at its foot (no lip for a wheel to crash into) to 30 up.
 	local rise, run = 30, 70
 	local tilt = math.atan2(rise, run)
-	landmark("LaunchRamp", function(add)
-		add(CFrame.new(0, 1, 0), Vector3.new(30, 2, math.sqrt(rise * rise + run * run)), Color3.fromRGB(240, 122, 58), Enum.Material.DiamondPlate)
-	end, CFrame.new(0, rise / 2, -110 - run / 2) * CFrame.Angles(tilt, 0, 0) * CFrame.new(0, -1, 0))
-	landmark("RampLegs", function(add)
-		for _, x in { -12, 12 } do
-			add(CFrame.new(x, (rise - 2) / 2, -110 - run + 2), Vector3.new(3, rise - 2, 3), Color3.fromRGB(110, 60, 30), Enum.Material.Metal)
-		end
-	end)
+	local plate = block(Vector3.new(30, 2, math.sqrt(rise * rise + run * run)), Vector3.zero, Color3.fromRGB(240, 122, 58),
+		Enum.Material.DiamondPlate, nil :: any)
+	plate.CFrame = CFrame.new(0, rise / 2, -110 - run / 2) * CFrame.Angles(tilt, 0, 0) * CFrame.new(0, -1, 0)
+	local legs = {}
+	for _, x in { -12, 12 } do
+		table.insert(legs, block(Vector3.new(3, rise - 2, 3), Vector3.new(x, (rise - 2) / 2, -110 - run + 2),
+			Color3.fromRGB(110, 60, 30), Enum.Material.Metal, nil :: any))
+	end
+	fixed("LaunchRamp", { plate, table.unpack(legs) })
 	sign("LAUNCH RAMP", Vector3.new(0, 40, -150), Color3.fromRGB(255, 160, 90))
 	-- E: a crashed meteor where the parkour canyon's north walls stood (the canyon is gone), nose down in the grass,
 	-- clear of the way between the arena and the causeway to Talos's island (z -20..20)
@@ -2691,6 +2706,19 @@ function Map.build(hurt: (Model, number, Vector3, string?) -> ())
 	districts(at)
 	require(script.Parent.MilitaryBase)({ landmark = landmark, at = at, car = car } :: any)
 	lavaLoop(hurt)
+	-- round the whole of it, on the edge of the ground (the rim and the base's strip out west): a low concrete barrier,
+	-- and over it an invisible wall BARRIER_HIGH up, so nobody (driving, flung, flying low) goes off into the void
+	local barrier = {}
+	for _, r in { { 254, 256, -256, 256 }, { -256, 256, -256, -254 }, { -256, 256, 254, 256 }, { -256, -254, -256, -142 },
+		{ -256, -254, 142, 256 }, { -432, -254, -144, -142 }, { -432, -254, 142, 144 }, { -432, -430, -144, 144 } } do
+		local size, mid = Vector3.new(r[2] - r[1], 0, r[4] - r[3]), Vector3.new((r[1] + r[2]) / 2, 0, (r[3] + r[4]) / 2)
+		table.insert(barrier, block(size + Vector3.yAxis * 4, mid + Vector3.yAxis * 2, Color3.fromRGB(196, 186, 168), Enum.Material.Concrete, nil :: any))
+		table.insert(barrier, block(size + Vector3.new(0.2, 1, 0.2), mid + Vector3.yAxis * 4.5, Color3.fromRGB(255, 196, 40), Enum.Material.SmoothPlastic, nil :: any))
+		local wall = block(size + Vector3.yAxis * BARRIER_HIGH, mid + Vector3.yAxis * (5 + BARRIER_HIGH / 2), Color3.new(), Enum.Material.SmoothPlastic, nil :: any)
+		wall.Transparency, wall.CanQuery, wall.CanTouch, wall.CastShadow = 1, false, false, false
+		table.insert(barrier, wall)
+	end
+	fixed("Barrier", barrier)
 	-- S: the helipad, stairs toward the arena and west; clear of the Minotaur's dungeon
 	Map.helipad(CFrame.new(8, 0, 137), 1, "ARENA")
 	sign("HELIPAD", Vector3.new(8, 30, 137), Color3.fromRGB(255, 200, 30))
