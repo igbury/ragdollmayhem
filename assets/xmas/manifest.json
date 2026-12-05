@@ -1,4 +1,280 @@
 {
+ "X_Arch": [
+  {
+   "name": "X_Arch__D8402F",
+   "color": "D8402F",
+   "tris": 476,
+   "at": [
+    -0.0623,
+    10.1149,
+    0.0
+   ],
+   "size": [
+    17.7246,
+    20.2297,
+    1.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__F6F0E2",
+   "color": "F6F0E2",
+   "tris": 1652,
+   "at": [
+    0.0623,
+    11.6433,
+    0.0
+   ],
+   "size": [
+    17.7246,
+    20.2866,
+    1.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__3A3E45",
+   "color": "3A3E45",
+   "tris": 56,
+   "at": [
+    -0.0,
+    0.4,
+    0.0
+   ],
+   "size": [
+    18.6,
+    0.8,
+    2.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__FF2A3A",
+   "color": "FF2A3A",
+   "tris": 144,
+   "at": [
+    -0.1993,
+    16.1229,
+    0.0
+   ],
+   "size": [
+    16.1936,
+    4.4604,
+    0.8
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__2AFF6A",
+   "color": "2AFF6A",
+   "tris": 144,
+   "at": [
+    0.1993,
+    16.1229,
+    0.0
+   ],
+   "size": [
+    16.1936,
+    4.4604,
+    0.8
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__3AA0FF",
+   "color": "3AA0FF",
+   "tris": 108,
+   "at": [
+    -0.5585,
+    17.1566,
+    0.0
+   ],
+   "size": [
+    13.1235,
+    2.8314,
+    0.8
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__FFD23A",
+   "color": "FFD23A",
+   "tris": 108,
+   "at": [
+    0.5585,
+    17.1566,
+    0.0
+   ],
+   "size": [
+    13.1235,
+    2.8314,
+    0.8
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__3E9A3A",
+   "color": "3E9A3A",
+   "tris": 12,
+   "at": [
+    -0.0,
+    21.2,
+    0.0
+   ],
+   "size": [
+    13.0,
+    3.2,
+    0.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__F7C52E",
+   "color": "F7C52E",
+   "tris": 24,
+   "at": [
+    -0.0,
+    21.2,
+    0.0
+   ],
+   "size": [
+    13.6,
+    3.9,
+    0.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__FFE29A",
+   "color": "FFE29A",
+   "tris": 36,
+   "at": [
+    -0.0,
+    25.7719,
+    0.0
+   ],
+   "size": [
+    3.4238,
+    3.2562,
+    0.6
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "X_Arch__000000",
+   "color": "000000",
+   "tris": 2760,
+   "at": [
+    -0.0,
+    13.7165,
+    0.0
+   ],
+   "size": [
+    18.8484,
+    27.6348,
+    2.8484
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "X_Baubles": [
+  {
+   "name": "X_Baubles__D8402F",
+   "color": "D8402F",
+   "tris": 212,
+   "at": [
+    -1.6595,
+    3.0,
+    0.5595
+   ],
+   "size": [
+    9.319,
+    6.0,
+    7.119
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Baubles__F7C52E",
+   "color": "F7C52E",
+   "tris": 256,
+   "at": [
+    0.6115,
+    1.9,
+    0.535
+   ],
+   "size": [
+    13.823,
+    3.8,
+    7.13
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Baubles__C8962A",
+   "color": "C8962A",
+   "tris": 168,
+   "at": [
+    0.46,
+    5.163,
+    0.935
+   ],
+   "size": [
+    10.86,
+    3.234,
+    3.67
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Baubles__3A7AD8",
+   "color": "3A7AD8",
+   "tris": 168,
+   "at": [
+    5.2,
+    2.3,
+    1.6
+   ],
+   "size": [
+    4.6,
+    4.6,
+    4.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Baubles__000000",
+   "color": "000000",
+   "tris": 804,
+   "at": [
+    0.6,
+    3.3743,
+    0.55
+   ],
+   "size": [
+    14.08,
+    7.0287,
+    7.38
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
  "X_CandyCane": [
   {
    "name": "X_CandyCane__D8402F",
@@ -151,6 +427,352 @@
     12.2817,
     5.0308,
     6.0817
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "X_Reindeer": [
+  {
+   "name": "X_Reindeer__8A5A36",
+   "color": "8A5A36",
+   "tris": 178,
+   "at": [
+    1.5395,
+    6.55,
+    0.0392
+   ],
+   "size": [
+    8.5938,
+    5.7,
+    2.5216
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__B98250",
+   "color": "B98250",
+   "tris": 64,
+   "at": [
+    0.2,
+    4.4,
+    0.0
+   ],
+   "size": [
+    3.4238,
+    1.6,
+    2.0923
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__6E4A2E",
+   "color": "6E4A2E",
+   "tris": 120,
+   "at": [
+    0.9838,
+    4.85,
+    0.0207
+   ],
+   "size": [
+    6.3737,
+    9.3,
+    2.5917
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__121214",
+   "color": "121214",
+   "tris": 120,
+   "at": [
+    1.4489,
+    4.6375,
+    0.0
+   ],
+   "size": [
+    7.3905,
+    9.275,
+    2.3
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__D8402F",
+   "color": "D8402F",
+   "tris": 78,
+   "at": [
+    3.745,
+    6.3367,
+    0.0
+   ],
+   "size": [
+    5.19,
+    5.1266,
+    3.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__D0A068",
+   "color": "D0A068",
+   "tris": 96,
+   "at": [
+    3.9061,
+    10.5449,
+    0.0115
+   ],
+   "size": [
+    1.9886,
+    2.85,
+    3.3825
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__F6F0E2",
+   "color": "F6F0E2",
+   "tris": 36,
+   "at": [
+    -2.9,
+    6.0,
+    0.0
+   ],
+   "size": [
+    0.7794,
+    0.9,
+    0.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__F7C52E",
+   "color": "F7C52E",
+   "tris": 36,
+   "at": [
+    1.4,
+    3.6,
+    0.0
+   ],
+   "size": [
+    0.6062,
+    0.7,
+    0.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Reindeer__000000",
+   "color": "000000",
+   "tris": 728,
+   "at": [
+    1.5317,
+    6.0046,
+    0.02
+   ],
+   "size": [
+    9.8506,
+    12.1556,
+    3.5977
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "X_Sleigh": [
+  {
+   "name": "X_Sleigh__D8402F",
+   "color": "D8402F",
+   "tris": 36,
+   "at": [
+    0.2,
+    4.9,
+    0.0
+   ],
+   "size": [
+    14.4,
+    5.8,
+    5.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__F7C52E",
+   "color": "F7C52E",
+   "tris": 224,
+   "at": [
+    0.7451,
+    3.6367,
+    0.0
+   ],
+   "size": [
+    15.4901,
+    7.2265,
+    5.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__5E3C24",
+   "color": "5E3C24",
+   "tris": 12,
+   "at": [
+    -4.2,
+    5.0,
+    0.0
+   ],
+   "size": [
+    3.4,
+    0.6,
+    5.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__C8962A",
+   "color": "C8962A",
+   "tris": 80,
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "size": [
+    7.3464,
+    1.6,
+    4.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__8A5A36",
+   "color": "8A5A36",
+   "tris": 64,
+   "at": [
+    -0.6,
+    6.0,
+    0.0
+   ],
+   "size": [
+    3.8042,
+    3.6,
+    3.2336
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__3E9A3A",
+   "color": "3E9A3A",
+   "tris": 12,
+   "at": [
+    0.9,
+    7.4,
+    -0.6
+   ],
+   "size": [
+    2.3921,
+    1.8,
+    2.3921
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__3A7AD8",
+   "color": "3A7AD8",
+   "tris": 12,
+   "at": [
+    -0.4,
+    8.0,
+    0.8
+   ],
+   "size": [
+    2.0697,
+    1.7962,
+    1.8371
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_Sleigh__000000",
+   "color": "000000",
+   "tris": 440,
+   "at": [
+    0.7571,
+    4.4478,
+    0.0
+   ],
+   "size": [
+    15.7539,
+    9.1218,
+    6.0848
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "X_SnowPile": [
+  {
+   "name": "X_SnowPile__EEF2F7",
+   "color": "EEF2F7",
+   "tris": 90,
+   "at": [
+    -0.0,
+    0.0,
+    0.0905
+   ],
+   "size": [
+    7.8785,
+    4.4,
+    5.8191
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_SnowPile__E2EAF2",
+   "color": "E2EAF2",
+   "tris": 180,
+   "at": [
+    0.2477,
+    0.0,
+    0.4543
+   ],
+   "size": [
+    11.6286,
+    3.2,
+    5.8914
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "X_SnowPile__000000",
+   "color": "000000",
+   "tris": 270,
+   "at": [
+    0.2477,
+    0.0,
+    0.2926
+   ],
+   "size": [
+    11.8247,
+    4.6,
+    6.4149
    ],
    "neon": false,
    "transparency": 0

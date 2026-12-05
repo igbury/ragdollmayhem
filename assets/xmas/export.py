@@ -12,4 +12,5 @@ _src = (_head + _inst).replace('KIT = "Arena2Kit"', 'KIT = "XmasKit"').replace('
 _src = _src.replace('"assets/arena2/export.py"', '"assets/xmas/export.py"').replace('"assets/arena2/"', '"assets/xmas/"')
 _src = _src.replace('workspace:FindFirstChild("Arena2") or', 'workspace:FindFirstChild("Xmas") or').replace("named Arena2Kit, Arena2 or Scene", "named XmasKit, Xmas or Scene")
 _src = _src.replace('"arena2.blend"', '"xmas.blend"')
+_src = _src.replace('NEON = {"FFE29A", "FF3B00", "FF9A1E"}', 'NEON = {"FFE29A", "FF3B00", "FF9A1E", "FF2A3A", "2AFF6A", "3AA0FF", "FFD23A"}')  # build.py's BULBS
 exec(compile(_src, "arena2/export.py", "exec"), {"__file__": __file__, "__name__": "__main__", "MESH_JSON": None})

@@ -1,5 +1,6 @@
--- CHRISTMAS: snow falls around the camera while Workspace attribute "Christmas" is true (server/Christmas).
--- Off from PerfMode level 2 up, and when the event is off. Runs itself.
+-- CHRISTMAS: snow falls around the camera while Workspace attribute "Christmas" is true (server/Christmas),
+-- and the fairy lights (tag "XmasBulb") twinkle through their four colours. Both off from PerfMode level 2 up. Runs itself.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -31,6 +32,20 @@ update()
 RunService.RenderStepped:Connect(function()
 	if box.Parent then
 		box.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 45, 0))
+	end
+end)
+
+local PALETTE = { Color3.fromHex("FF2A3A"), Color3.fromHex("2AFF6A"), Color3.fromHex("3AA0FF"), Color3.fromHex("FFD23A") }
+task.spawn(function()
+	local step = 0
+	while true do
+		task.wait(0.7)
+		if flakes.Enabled then
+			step += 1
+			for _, b in CollectionService:GetTagged("XmasBulb") do
+				b.Color = PALETTE[((b:GetAttribute("B") or 0) + step) % 4 + 1]
+			end
+		end
 	end
 end)
 

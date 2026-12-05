@@ -4,17 +4,30 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
 
 ## Co jest
 
-- `server/Christmas.luau`: trawa we wszystkich dzielnicach zamienia się w śnieg (biel i dwa odcienie, materiał Snow). Dotyczy to też tego, co odbuduje reset mapy. Modele z `ReplicatedStorage.XmasKit` stawia tylko tam, gdzie ziemia jest płaska i nic nie stoi:
-  - choinka na środku placu, z niewidzialnym pniem do zderzeń, i trzy prezenty pod nią,
-  - bałwany w 7 kandydackich miejscach,
-  - laski cukrowe w 8 miejscach przy pętli.
-- `client/Snow.luau`: pada śnieg wokół kamery. Wyłącza się od poziomu 2 trybu wydajności.
+- `server/Christmas.luau`: trawa we wszystkich dzielnicach zamienia się w śnieg (biel i dwa odcienie, materiał Snow), także po resecie mapy. Modele z `ReplicatedStorage.XmasKit` stawia tylko tam, gdzie ziemia jest płaska, nic nie stoi i nie jest wyżej niż 37 (wyżej są tylko dachy):
+  - choinka na środku placu (z niewidzialnym pniem do zderzeń) i 3 prezenty pod nią;
+  - sanie z czterema reniferami, w pierwszym wolnym z 6 miejsc;
+  - 4 łuki MERRY XMAS nad pętlą, po jednym na stronę, na osi drogi (±104);
+  - wielkie bombki i laski cukrowe wokół placu, za latarniami;
+  - bałwany i zaspy rozrzucone losowo po śniegu (stałe ziarno, więc zawsze te same miejsca).
+- Światełka: 512 neonowych żarówek:
+  - girlanda między 8 latarniami placu,
+  - linie od latarni do szczytu choinki,
+  - spirala na choince,
+  - spirale na 8 latarniach przy pętli,
+  - ciepłe światło w gwieździe choinki.
+- `client/Snow.luau`: pada śnieg wokół kamery, a żarówki (tag `XmasBulb`) migają w czterech kolorach. Oba efekty wyłączają się od poziomu 2 trybu wydajności.
 - Wyłączanie: atrybut Workspace `Christmas = false` w place albo `ON = false` w `server/Christmas.luau`.
 
 ## Modele (Blender przez MCP)
 
-- `assets/xmas/build.py`: X_Tree (choinka z bombkami i gwiazdą), X_Gifts, X_Snowman, X_CandyCane. Narzędzia z `assets/arena2/build.py`, ten sam styl z czarnymi konturami.
-- `assets/xmas/export.py`: `XmasKit.glb` (23 siatki, 6,3 tys. trójkątów), `manifest.json`, `install.luau`, `xmas.blend`.
+- `assets/xmas/build.py`, 9 modeli, narzędzia z `assets/arena2/build.py`, ten sam styl z czarnymi konturami:
+  - X_Tree (choinka z bombkami i gwiazdą), X_Gifts, X_Snowman, X_CandyCane,
+  - X_Sleigh, X_Reindeer,
+  - X_Arch (łuk z napisem i żarówkami),
+  - X_Baubles (wielkie bombki),
+  - X_SnowPile.
+- `assets/xmas/export.py`: `XmasKit.glb` (59 siatek, 16,3 tys. trójkątów), `manifest.json`, `install.luau`, `xmas.blend`.
 
 ## Wdrożenie do place (jeszcze niezrobione)
 
@@ -24,13 +37,20 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
 
 ## Sprawdzone (lokalny plik, Studio, klocki zastępcze zamiast siatek)
 
-- 499 części trawy zamienionych w śnieg, żadnej zielonej nie zostało.
-- Stanęły: choinka (0, 0), 3 prezenty, 5 z 7 bałwanów i 1 z 8 lasek. Reszta miejsc była zajęta albo pochyła.
-- Śnieg pada przy trybie wydajności wyłączonym; przy poziomie 3 się wyłącza.
+- Śnieg: 499 części trawy, żadnej zielonej nie zostało.
+- Stoi wszystko:
+  - choinka (0, 0) i 3 prezenty,
+  - sanie z 4 reniferami,
+  - 4 łuki,
+  - 3 zestawy bombek,
+  - 8 lasek,
+  - 11 bałwanów,
+  - 15 zasp,
+  - 512 żarówek.
+- Na zrzucie z placu widać śnieg, girlandy i linie do choinki.
 
 ## Niesprawdzone
 
 - Prawdziwe siatki w grze: kit nie jest jeszcze zaimportowany.
-- Telefon i FPS.
-- Laski cukrowe: tylko 1 z 8 miejsc było wolne, trzeba przesunąć punkty w `CANES`.
-- Lampki na latarniach i światło świąteczne: nie zrobione (zabrakło limitu).
+- Telefon i FPS. Na telefonie warto sprawdzić 512 żarówek i padający śnieg.
+- Girlanda placu wisi nisko, bo latarnie są niskie.

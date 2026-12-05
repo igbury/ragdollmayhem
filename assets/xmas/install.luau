@@ -8,6 +8,22 @@ local MODEL_ID = 0
 local MERGE = false
 
 local KIT = { -- [mesh name] = { piece, colour, its centre in the piece's space (studs), neon, transparency }
+	["X_Arch__D8402F"] = { "X_Arch", "D8402F", Vector3.new(-0.0623, 10.1149, 0.0), false, 0 },
+	["X_Arch__F6F0E2"] = { "X_Arch", "F6F0E2", Vector3.new(0.0623, 11.6433, 0.0), false, 0 },
+	["X_Arch__3A3E45"] = { "X_Arch", "3A3E45", Vector3.new(-0.0, 0.4, 0.0), false, 0 },
+	["X_Arch__FF2A3A"] = { "X_Arch", "FF2A3A", Vector3.new(-0.1993, 16.1229, 0.0), true, 0 },
+	["X_Arch__2AFF6A"] = { "X_Arch", "2AFF6A", Vector3.new(0.1993, 16.1229, 0.0), true, 0 },
+	["X_Arch__3AA0FF"] = { "X_Arch", "3AA0FF", Vector3.new(-0.5585, 17.1566, 0.0), true, 0 },
+	["X_Arch__FFD23A"] = { "X_Arch", "FFD23A", Vector3.new(0.5585, 17.1566, 0.0), true, 0 },
+	["X_Arch__3E9A3A"] = { "X_Arch", "3E9A3A", Vector3.new(-0.0, 21.2, 0.0), false, 0 },
+	["X_Arch__F7C52E"] = { "X_Arch", "F7C52E", Vector3.new(-0.0, 21.2, 0.0), false, 0 },
+	["X_Arch__FFE29A"] = { "X_Arch", "FFE29A", Vector3.new(-0.0, 25.7719, 0.0), true, 0 },
+	["X_Arch__000000"] = { "X_Arch", "000000", Vector3.new(-0.0, 13.7165, 0.0), false, 0 },
+	["X_Baubles__D8402F"] = { "X_Baubles", "D8402F", Vector3.new(-1.6595, 3.0, 0.5595), false, 0 },
+	["X_Baubles__F7C52E"] = { "X_Baubles", "F7C52E", Vector3.new(0.6115, 1.9, 0.535), false, 0 },
+	["X_Baubles__C8962A"] = { "X_Baubles", "C8962A", Vector3.new(0.46, 5.163, 0.935), false, 0 },
+	["X_Baubles__3A7AD8"] = { "X_Baubles", "3A7AD8", Vector3.new(5.2, 2.3, 1.6), false, 0 },
+	["X_Baubles__000000"] = { "X_Baubles", "000000", Vector3.new(0.6, 3.3743, 0.55), false, 0 },
 	["X_CandyCane__D8402F"] = { "X_CandyCane", "D8402F", Vector3.new(1.6232, 6.0732, 0.0), false, 0 },
 	["X_CandyCane__F6F0E2"] = { "X_CandyCane", "F6F0E2", Vector3.new(1.4204, 6.6232, 0.0), false, 0 },
 	["X_CandyCane__000000"] = { "X_CandyCane", "000000", Vector3.new(1.6, 6.0902, 0.0), false, 0 },
@@ -17,6 +33,26 @@ local KIT = { -- [mesh name] = { piece, colour, its centre in the piece's space 
 	["X_Gifts__F6F0E2"] = { "X_Gifts", "F6F0E2", Vector3.new(5.2, 1.645, 1.0), false, 0 },
 	["X_Gifts__3E9A3A"] = { "X_Gifts", "3E9A3A", Vector3.new(-4.0, 1.7, 2.5), false, 0 },
 	["X_Gifts__000000"] = { "X_Gifts", "000000", Vector3.new(0.7, 2.3746, 0.9), false, 0 },
+	["X_Reindeer__8A5A36"] = { "X_Reindeer", "8A5A36", Vector3.new(1.5395, 6.55, 0.0392), false, 0 },
+	["X_Reindeer__B98250"] = { "X_Reindeer", "B98250", Vector3.new(0.2, 4.4, 0.0), false, 0 },
+	["X_Reindeer__6E4A2E"] = { "X_Reindeer", "6E4A2E", Vector3.new(0.9838, 4.85, 0.0207), false, 0 },
+	["X_Reindeer__121214"] = { "X_Reindeer", "121214", Vector3.new(1.4489, 4.6375, 0.0), false, 0 },
+	["X_Reindeer__D8402F"] = { "X_Reindeer", "D8402F", Vector3.new(3.745, 6.3367, 0.0), false, 0 },
+	["X_Reindeer__D0A068"] = { "X_Reindeer", "D0A068", Vector3.new(3.9061, 10.5449, 0.0115), false, 0 },
+	["X_Reindeer__F6F0E2"] = { "X_Reindeer", "F6F0E2", Vector3.new(-2.9, 6.0, 0.0), false, 0 },
+	["X_Reindeer__F7C52E"] = { "X_Reindeer", "F7C52E", Vector3.new(1.4, 3.6, 0.0), false, 0 },
+	["X_Reindeer__000000"] = { "X_Reindeer", "000000", Vector3.new(1.5317, 6.0046, 0.02), false, 0 },
+	["X_Sleigh__D8402F"] = { "X_Sleigh", "D8402F", Vector3.new(0.2, 4.9, 0.0), false, 0 },
+	["X_Sleigh__F7C52E"] = { "X_Sleigh", "F7C52E", Vector3.new(0.7451, 3.6367, 0.0), false, 0 },
+	["X_Sleigh__5E3C24"] = { "X_Sleigh", "5E3C24", Vector3.new(-4.2, 5.0, 0.0), false, 0 },
+	["X_Sleigh__C8962A"] = { "X_Sleigh", "C8962A", Vector3.new(-0.5, 1.2, 0.0), false, 0 },
+	["X_Sleigh__8A5A36"] = { "X_Sleigh", "8A5A36", Vector3.new(-0.6, 6.0, 0.0), false, 0 },
+	["X_Sleigh__3E9A3A"] = { "X_Sleigh", "3E9A3A", Vector3.new(0.9, 7.4, -0.6), false, 0 },
+	["X_Sleigh__3A7AD8"] = { "X_Sleigh", "3A7AD8", Vector3.new(-0.4, 8.0, 0.8), false, 0 },
+	["X_Sleigh__000000"] = { "X_Sleigh", "000000", Vector3.new(0.7571, 4.4478, 0.0), false, 0 },
+	["X_SnowPile__EEF2F7"] = { "X_SnowPile", "EEF2F7", Vector3.new(-0.0, 0.0, 0.0905), false, 0 },
+	["X_SnowPile__E2EAF2"] = { "X_SnowPile", "E2EAF2", Vector3.new(0.2477, 0.0, 0.4543), false, 0 },
+	["X_SnowPile__000000"] = { "X_SnowPile", "000000", Vector3.new(0.2477, 0.0, 0.2926), false, 0 },
 	["X_Snowman__EEF2F7"] = { "X_Snowman", "EEF2F7", Vector3.new(-0.0, 6.1, 0.0905), false, 0 },
 	["X_Snowman__121214"] = { "X_Snowman", "121214", Vector3.new(-0.0, 10.1875, -0.5038), false, 0 },
 	["X_Snowman__F08A24"] = { "X_Snowman", "F08A24", Vector3.new(-0.0, 10.6, -2.3), false, 0 },
@@ -81,4 +117,4 @@ for name in KIT do
 end
 loaded:Destroy()
 kit.Parent = ReplicatedStorage
-return ("XmasKit: %d of %d meshes in; missing: %s"):format(found, 23, table.concat(missing, ", "))
+return ("XmasKit: %d of %d meshes in; missing: %s"):format(found, 59, table.concat(missing, ", "))
