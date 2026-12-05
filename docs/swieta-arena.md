@@ -42,7 +42,7 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
   - X_SnowPile.
 - `assets/xmas/export.py`: `XmasKit.glb` (59 siatek, 16,3 tys. trójkątów), `manifest.json`, `install.luau`, `xmas.blend`.
 
-## Wdrożenie do place (jeszcze niezrobione)
+## Wdrożenie do place (kit zrobiony 5.12.2026: zaimportowany jako grupa, 59 z 59 siatek w `ReplicatedStorage.XmasKit` w Ragdoll Clash; kod wszedł przez Rojo z gałęzi xmas-arena)
 
 1. File > Import 3D `assets/xmas/XmasKit.glb`, z ustawieniami jak przy Arena2Kit: twórca **grupa** 1109456163, No Rig, Studs, Merge Meshes wyłączone, Anchored i Insert Using Scene Position włączone.
 2. `assets/xmas/install.luau` w trybie Edit (znajdzie model o nazwie `XmasKit`, `Xmas` albo `Scene`). Zapisać.
@@ -66,8 +66,9 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
 
 `assets/xmas/zrzuty/`: cała mapa, park, domy, downtown (Studio, lokalny plik, 5.12.2026; bez siatek XmasKit).
 
+- Ragdoll Clash, Play w Studio, prawdziwe siatki: stanęło wszystko jak wyżej. Zrzut `assets/xmas/zrzuty/5-plac-z-modelami.jpg`.
+
 ## Niesprawdzone
 
-- Prawdziwe siatki w grze: kit nie jest jeszcze zaimportowany.
 - Telefon i FPS. Na telefonie warto sprawdzić 512 żarówek i padający śnieg.
 - Girlanda placu wisi nisko, bo latarnie są niskie.
