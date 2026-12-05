@@ -10,6 +10,7 @@ local Rig = require(ReplicatedStorage.Shared.MythRig)
 local Ragdoll = require(ReplicatedStorage.Shared.Ragdoll)
 local Sfx = require(ReplicatedStorage.Shared.Sfx)
 local SlowTime = require(ReplicatedStorage.Shared.SlowTime)
+local ArenaGround = require(script.Parent.ArenaGround)
 local Map = require(script.Parent.Map)
 local Funnels = require(script.Parent.Funnels)
 local Monsters = {}
@@ -35,7 +36,7 @@ local LINK_PITCH = 1.9 * LINK_SCALE -- a link 3.7 studs long; the next one hangs
 -- Dungeons: each boss sits in a pit cut through the rim's ground down to the bedrock (DEEP), walled
 -- RAMPART above it and crenellated, paved in the arena plaza's stone rings, with a short ramp out and a
 -- gate over its top. Every one is in its own lair (Map.LAIRS, design "Mayhem Park 2.0"): the Cyclops at a
--- forge under the volcano, the Minotaur in the hedge labyrinth, Talos on the lake's island. A lair's frame
+-- forge under the volcano and Talos, both down in the crater (the boss arena), the Minotaur behind the hedge labyrinth. A lair's frame
 -- is the pit's centre on the ground; in lair space the ramp leads out toward +z.
 -- Clip lengths (shared/MythClips, keyed in Blender): it tears its chains off (the links snap SNAP into it),
 -- staggers when its weak point is hit, slumps when recalled and rises again in its pit.
@@ -54,7 +55,6 @@ local LAIR_LOOK = {
 	-- the board out at the labyrinth's way in, the bull in its dead-end corner by the pit; the pylons just
 	-- clear the labyrinth's side hedges
 	Minotaur = { pylon = { 21.5, 26 }, sign = { 17, 57 }, props = { { "BullStatue", -19, 33, 3 } } },
-	-- all of it on the island (lair x and z within 32 and 40)
 	Talos = { pylon = { 21.5, 25.5 }, sign = { 20, 34 }, props = {
 		{ "Brazier", -29, 16 }, { "Brazier", 29, 16 }, { "TalosHead", -26.5, 34, 2 },
 	} },
@@ -81,7 +81,7 @@ end
 local function span(parent, name, x0, x1, y0, y1, z0, z1, color, material)
 	return slab(parent, name, Vector3.new(x1 - x0, y1 - y0, z1 - z0), Vector3.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color, material)
 end
--- Cuts holes ({ x0, x1, z0, z1 }) out of axis-aligned blocks (the arena's grass rim), keeping the rest.
+-- Cuts holes ({ x0, x1, z0, z1 }) out of axis-aligned blocks (the arena's ground tiles), keeping the rest.
 local function carve(parts, holes)
 	for _, part in parts do
 		local lo, hi = part.Position - part.Size / 2, part.Position + part.Size / 2
@@ -208,19 +208,26 @@ local function dungeon(ground, kind, frame, floors)
 		if part:IsA("BasePart") then part.CFrame = frame * part.CFrame end
 	end
 end
+local XZ = Vector3.new(1, 0, 1)
 -- In or out of a dungeon, a boss walks by the ramp: the pit's walls are too tall to climb.
-local function inDungeon(p, frame)
+local function inDungeon(p, frame, lane: number?)
 	local q = frame:PointToObjectSpace(p)
 	local dx, dz = math.abs(q.X), q.Z
 	-- the ramp, and the lane on out past the pylons
-	return dx < PIT and dz > -PIT and dz < PIT or dx < RAMP_HALF + 1 and dz >= PIT and dz < PIT + RAMP_LONG + 6
+	return dx < PIT and dz > -PIT and dz < PIT or dx < RAMP_HALF + 1 and dz >= PIT and dz < PIT + RAMP_LONG + (lane or 6)
 end
 local function route(d, goal)
 	local frame = d.cage:GetAttribute("Lair")
 	if not frame then return goal end
 	local at = d.root.Position
-	local here, there = inDungeon(at, frame), inDungeon(goal, frame)
-	if here == there then return goal end
+	-- on its way to a ramp of the arena's it may cut the corner of the lane it came out by
+	local here, there = inDungeon(at, frame, if d.via then 0 else nil), inDungeon(goal, frame)
+	if here and there then return goal end
+	if not here then -- between the arena's levels by their ramps, one end of it after the other
+		if not d.via or ((d.via - at) * XZ).Magnitude < 4 then d.via = ArenaGround.way(at, goal) end
+		if d.via then return Vector3.new(d.via.X, at.Y, d.via.Z) end
+		if not there then return goal end
+	end
 	local q = frame:PointToObjectSpace(at) -- the boss in lair space
 	local function out(z) -- on the ramp's line at its own height
 		local w = frame:PointToWorldSpace(Vector3.new(0, 0, z))
@@ -320,7 +327,6 @@ local function unchain(d)
 	Sfx.play({ Sfx.FACTORY_PRESS_SLAM, 0.8, 0.8 }, center)
 	Debris:AddItem(chains, 4)
 end
-local XZ = Vector3.new(1, 0, 1)
 local function flat(v)
 	v *= XZ
 	return v.Magnitude > 0.01 and v.Unit or Vector3.zAxis
@@ -366,7 +372,7 @@ end
 local function recall(d)
 	if d.state == "Caged" or d.state == "Defeat" or d.state == "Spawn" then return end
 	drop(d)
-	d.moving, d.goal, d.skip = 0, nil, {}
+	d.moving, d.goal, d.via, d.skip = 0, nil, nil, {}
 	d.prompt.ActionText = "Release"
 	d.prompt.Enabled = false
 	state(d, "Defeat", DEFEAT)
@@ -491,7 +497,8 @@ end
 local function wanderGoal(d)
 	for _ = 1, 6 do
 		local spot = Vector3.new(math.random(-400, 240), 0, math.random(-240, 240))
-		local y = groundAt(spot + Vector3.yAxis * 30, 0)
+		local hit = workspace:Raycast(Vector3.new(spot.X, 24, spot.Z), Vector3.yAxis * -44, groundParams) -- from over the plateau down to the crater
+		local y = hit and hit.Normal.Y > 0.8 and hit.Position.Y
 		local pit = false
 		for kind, frame in LAIRS do
 			if kind ~= d.kind and inDungeon(spot, frame) then pit = true end
@@ -603,7 +610,7 @@ local function think(d, now)
 		d.stuck = (d.stuck or 0) + 1
 		if d.stuck >= 30 then -- 3 s
 			if d.chasing then d.skip[d.chasing] = SlowTime.now() + 12 end
-			d.goal, d.stuck = nil, 0
+			d.goal, d.via, d.stuck = nil, nil, 0
 		end
 	else d.stuck = 0 end
 	local target, r = findTarget(d)
@@ -667,12 +674,12 @@ function Monsters.start(remotes, api)
 		hole(frame, -PIT, PIT, -PIT, PIT)
 		hole(frame, -RAMP_HALF - 1, RAMP_HALF + 1, PIT, PIT + RAMP_LONG)
 	end
-	-- the lairs are out on the rim round the arena (Map.build): cut the pits through it, walk on it
+	-- cut the pits through the arena's ground (ArenaGround: breakable floor tiles); the bosses walk on it
 	local map = workspace:FindFirstChild("Map")
-	local rim = map and map:FindFirstChild("Rim") -- breakable floor tiles (Map.build)
-	if rim then
-		carve(rim:GetChildren(), holes)
-		table.insert(floors, rim)
+	local terrain = map and map:FindFirstChild("Terrain")
+	local tiles = terrain and terrain:FindFirstChild("Ground")
+	if tiles then
+		carve(tiles:GetChildren(), holes)
 	end
 	local kitRoot = ReplicatedStorage:FindFirstChild("MythKit")
 	local chainKit = kitRoot and kitRoot:FindFirstChild("Chain") and kitRoot.Chain:FindFirstChild("Parts")
@@ -689,6 +696,7 @@ function Monsters.start(remotes, api)
 		local cage = Instance.new("Model"); cage.Name = kind .. "Cage"; cage.Parent = ground
 		cage:SetAttribute("Lair", frame)
 		if themed then
+			Map.into(if kind == "Minotaur" then "Farm" else "BossArena")
 			for _, prop in lair.props do
 				Map.structure(prop[1], frame * CFrame.new(prop[2], 0, prop[3]) * CFrame.Angles(0, (prop[4] or 0) * math.pi / 2, 0))
 			end
@@ -743,6 +751,7 @@ function Monsters.start(remotes, api)
 		plaque(board, def.name .. "\n" .. def.hint, def.accent)
 		Monsters.spawn(kind, home, cage, plates, chainKit)
 	end
+	Map.into(nil)
 	if map then table.insert(floors, map) end -- out of the yard it walks the whole arena map
 	groundParams.FilterDescendantsInstances = floors
 	local accumulator, poseClock = 0, 0

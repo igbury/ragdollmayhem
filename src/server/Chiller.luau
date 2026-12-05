@@ -1,5 +1,5 @@
 --!strict
--- The cryo chiller on the rim north of the park, west of the launch ramp (assets/chiller, put in the place by its install.luau): a big
+-- The cryo chiller in its garden north-west of the plaza (assets/chiller, put in the place by its install.luau): a big
 -- frosted fridge, two dummies fit inside with room to spare. E at its door opens it; E again shuts it and starts the
 -- freeze: the screen counts FREEZING 3, 2, 1, the temperature drops to absolute zero and holds there HOLD s, then the
 -- door swings open by itself and one block of ice slides out with every dummy that was inside frozen in it. The
@@ -18,9 +18,8 @@ local Chiller = {}
 -- 6.6 x 11.7 x 6.6 (a dummy is 3.5 x 5.3 arms out)
 local SCALE = 3.2
 local S = SCALE / 0.28
--- on the rim north of the park (past its gate's z -72), its front facing east toward the ramp (x -15..15), the block's
--- 15-stud slide clear
-local AT = CFrame.new(-49, 0, -115) * CFrame.Angles(0, -math.pi / 2, 0)
+-- at the end of the garden's path (ArenaGround look), its front facing east down it, the block's 15-stud slide clear
+local AT = CFrame.new(-64, 0, -58) * CFrame.Angles(0, -math.pi / 2, 0)
 local INSIDE = CFrame.new(0, 0.63 * S, 0) -- the hollow's middle and size, in the chiller's own space
 local INSIDE_SIZE = Vector3.new(0.58, 1.02, 0.58) * S
 local OPEN_ANGLE = math.rad(-108) -- about the hinge (chiller.py checks it clears the ice up to 110)
@@ -210,7 +209,7 @@ function Chiller.start(helpers)
 	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
 	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 0, 14, false
 	prompt.Parent = spot
-	chiller.Parent = map
+	chiller.Parent = map:FindFirstChild("CentralHub") or map
 	K.sign("CRYO CHILLER", AT * Vector3.new(0, 1.65 * S + 6, 0), Color3.fromRGB(150, 225, 255))
 
 	local angle = 0

@@ -61,7 +61,7 @@ RunService:BindToRenderStep("RocketBootsRun", Enum.RenderPriority.Input.Value + 
 	if char:GetAttribute("RocketSmash") or (r.wallAt and os.clock() - r.wallAt < 0.5) then
 		r.map(box, size)
 	elseif not r.wallAt then
-		-- a structure's wall square ahead (a model straight in the map: what breaks; not a kerb or the floor), or (a
+		-- a structure's wall square ahead (a model straight in the map or in one of its zones; not a kerb or the floor), or (a
 		-- post caught on a shoulder) stopped short after being up to speed
 		local speed = (root.AssemblyLinearVelocity * XZ).Magnitude
 		local wall = r.fast and speed < Boots.SPEED * 0.4
@@ -73,10 +73,10 @@ RunService:BindToRenderStep("RocketBootsRun", Enum.RenderPriority.Input.Value + 
 		for _, y in { -1.5, 0, 1.5 } do -- the shins, the hips, the chest
 			local hit = if wall then nil else workspace:Raycast(root.Position + Vector3.new(0, y, 0), r.dir * WALL, params)
 			local top: Instance? = hit and hit.Instance
-			while top and top.Parent ~= map do
-				top = top.Parent
+			while top and not (top:IsA("Model") and (top.Parent == map or (top.Parent :: Instance).Parent == map)) do
+				top = if top == map then nil else top.Parent
 			end
-			wall = wall or (hit ~= nil and hit.Normal.Y < 0.6 and top ~= nil and top:IsA("Model"))
+			wall = wall or (hit ~= nil and hit.Normal.Y < 0.6 and top ~= nil)
 		end
 		if wall then
 			r.wallAt = os.clock()

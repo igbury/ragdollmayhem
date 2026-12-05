@@ -1,13 +1,18 @@
 --!strict
--- What stands round the military hangar on the arena's west extension (server/Map calls this from Map.build): the
--- fence and its gate, watchtowers, barracks, depot, fuel, radar. Every piece is a Map landmark, so it breaks and
--- mends like the rest of the map. Boxes of one piece touch (what nothing holds up falls) and never share a face
--- plane (it would flicker). The apron, the road and the hangar's gate stay clear: the tank drives out there.
+-- The industrial compound in the Arena's north-east (server/ArenaWorld calls this): the military hangar with its back to
+-- the mountains, the storage yard in front of it (a gantry crane, stacked containers, pallets, parked trucks, fuel), the
+-- barracks at its south end, a fence round it all with the gate on the loop road. Every piece but the hangar is a Map
+-- landmark, so it breaks and mends like the rest of the map. Boxes of one piece touch (what nothing holds up falls) and
+-- never share a face plane (it would flicker). The apron and the way from it to the gate stay clear: the tank drives out
+-- there.
 type Add = (CFrame, Vector3, Color3, Enum.Material) -> BasePart
 type Place = {
 	landmark: (string, (Add) -> (), CFrame?) -> (),
 	at: (string, number, number, number?) -> (),
 	car: (string, number, number, number, Color3) -> (),
+	hangar: (CFrame) -> (),
+	sign: (string, Vector3, Color3) -> (),
+	pads: { [string]: { [string]: { CFrame } } },
 }
 
 local OLIVE, OLIVE_DARK = Color3.fromRGB(104, 112, 62), Color3.fromRGB(72, 78, 46)
@@ -18,8 +23,8 @@ local RED, WHITE, YELLOW = Color3.fromRGB(200, 44, 38), Color3.fromRGB(236, 232,
 local GLASS, LAMP = Color3.fromRGB(70, 92, 96), Color3.fromRGB(255, 236, 190)
 local WOOD = Color3.fromRGB(128, 92, 56)
 local M = Enum.Material
-local X0, X1, Z = -416, -260, 128 -- the fence
-local GATE = 16 -- half the gate's width
+local X0, X1, Z0, Z1 = 116, 252, -250, 10 -- the fence
+local GATE, GATE_Z = 16, -61.5 -- half the gate's width, its middle on the fence's west side (three spans of 13 left out)
 
 local function maker(add: Add)
 	return function(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material?)
@@ -149,6 +154,18 @@ local function container(color: Color3)
 	end
 end
 
+-- Containers stacked two wide and two or three high: what a hit leaves hanging falls.
+local function stack(colors: { Color3 })
+	return function(add: Add)
+		for i, color in colors do
+			local x, z = if i == 5 then 2 else (i % 2) * 1.2, if i == 5 then 0 else (if i % 2 == 0 then 4.4 else -4.4)
+			container(color)(function(cf: CFrame, size: Vector3, c: Color3, material: Enum.Material)
+				return add(CFrame.new(x, (i - 1) // 2 * 8, z) * cf, size, c, material)
+			end)
+		end
+	end
+end
+
 local function crates(add: Add)
 	local b = maker(add)
 	for i, c in { { -2.6, 1.5, -1.8 }, { 2.6, 1.5, -1.8 }, { 0, 1.5, 1.8 }, { 0.4, 4.5, -1.4 } } do
@@ -251,80 +268,92 @@ return function(place: Place)
 		place.landmark("Base" .. name, make, CFrame.new(x, y or 0, z) * CFrame.Angles(0, math.rad(degrees or 0), 0))
 	end
 
-	-- the fence: long sides in spans of 13, the short ones in 16, a gap at the gate
-	local long, short = fence(13), fence(16)
-	for x = X0 + 6.5, X1 - 6.5, 13 do
-		put("FenceLong", long, x, -Z)
-		put("FenceLong", long, x, Z)
+	-- the hangar, parallel to the mountains behind it, its gate toward the yard; the fighter jet (server/Jet) hovers over the
+	-- yard's west side, nose toward the gate and the road
+	place.hangar(CFrame.new(184, 0, -203) * CFrame.Angles(0, math.pi, 0))
+	place.pads.ARENA.jet = { CFrame.lookAt(Vector3.new(170, 17, -108), Vector3.new(0, 17, -108)) }
+	place.sign("MILITARY HANGAR", Vector3.new(184, 46, -150), Color3.fromRGB(170, 200, 110))
+	place.sign("INDUSTRIAL", Vector3.new(130, 34, GATE_Z), Color3.fromRGB(255, 190, 60))
+
+	-- the fence: spans of 17 along the short sides, of 13 along the long ones, the gate on the west
+	local short, long = fence(17), fence(13)
+	for x = X0 + 8.5, X1 - 8.5, 17 do
+		put("FenceShort", short, x, Z0)
+		put("FenceShort", short, x, Z1)
 	end
-	for z = -Z + 8, Z - 8, 16 do
-		put("Fence", short, X0, z, 90)
-		if math.abs(z) > GATE then
-			put("Fence", short, X1, z, 90)
+	for z = Z0 + 6.5, Z1 - 6.5, 13 do
+		put("Fence", long, X1, z, 90)
+		if math.abs(z - GATE_Z) > 15 then
+			put("Fence", long, X0, z, 90)
 		end
+	end
+	for _, x in { X0, X1 } do
+		put("Corner", corner, x, Z0)
+		put("Corner", corner, x, Z1)
 	end
 	for _, s in { -1, 1 } do
-		put("Corner", corner, X0, s * Z)
-		put("Corner", corner, X1, s * Z)
-		-- the gate
-		put("GatePost", gatePost, X1, s * (GATE + 1.9))
-		put("Booth", booth, X1 - 8, s * (GATE + 8))
-		put("Barrier", barrier, X1 + 5, s * (GATE + 1.5))
-		put("Sandbags", sandbags, X1 + 14, s * 30)
-		for k = 0, 2 do
-			put("Tooth", tooth, X1 + 8, s * (46 + k * 9))
-		end
+		put("GatePost", gatePost, X0, GATE_Z + s * (GATE + 1.3), 180)
+		put("Booth", booth, X0 + 9, GATE_Z + s * (GATE + 8))
+		put("Barrier", barrier, X0 + 5, GATE_Z + s * (GATE + 1.5))
+		put("Sandbags", sandbags, X0 + 24, GATE_Z + s * 31, 180)
+	end
+	for k = 0, 5 do -- along the crater's edge, west of the fence
+		put("Tooth", tooth, 101, -126 - k * 22)
 	end
 
 	-- watchtowers inside the corners, the ledges toward the yard; floodlights
-	for _, s in { -1, 1 } do
-		local turn = if s < 0 then 0 else 180
-		put("Watchtower", watchtower, X1 - 12, s * (Z - 12), turn)
-		put("Watchtower", watchtower, X0 + 12, s * (Z - 12), turn)
-		put("Flood", flood, -272, s * 56)
-		put("Flood", flood, -402, s * 62, 180)
+	for _, x in { X0 + 12, X1 - 12 } do
+		put("Watchtower", watchtower, x, Z0 + 12)
+		put("Watchtower", watchtower, x, Z1 - 12, 180)
 	end
+	put("Flood", flood, 122, -148, 180)
+	put("Flood", flood, 246, -148)
+	put("Flood", flood, 122, -24, 180)
+	put("Flood", flood, 246, -66)
 
-	-- north yard: barracks, the flag, tents
-	put("Barracks", barracks, -306, -98)
-	put("Barracks", barracks, -352, -98)
-	put("Tent", tent, -388, -82)
-	put("Tent", tent, -388, -99)
-	put("Flag", flag, -329, -76)
-	put("Crates", crates, -304, -76)
-	put("Crates", crates, -362, -76, 90)
-	place.car("BaseJeep1", -284, -70, 0.3, OLIVE)
-	place.car("BaseJeep2", -342, -70, 1.4, TAN)
+	-- the storage yard: the gantry between two stacks of containers, pallets and barrels, trucks parked by the hangar
+	local RUST, BLUE, TEAL = Color3.fromRGB(176, 84, 48), Color3.fromRGB(58, 122, 216), Color3.fromRGB(44, 140, 130)
+	place.at("Gantry", 222, -94)
+	put("StackEast", stack({ RUST, BLUE, OLIVE, TAN, RUST }), 224, -120)
+	put("StackMiddle", stack({ TEAL, RUST, BLUE, YELLOW }), 224, -70)
+	put("StackSouth", stack({ OLIVE, TAN, RUST }), 200, -38, 90)
+	put("ContainerRust", container(RUST), 127, -176)
+	place.at("Pallets", 144, -142)
+	place.at("Pallets", 200, -104, 1)
+	place.at("Pallets", 180, -50)
+	place.at("Barrels", 124, -136, 1)
+	place.at("Barrels", 204, -84)
+	put("Crates", crates, 204, -122)
+	put("Crates", crates, 150, -34, 90)
+	put("Truck", truck, 239, -148, 180)
+	put("Truck", truck, 241, -178, 180)
+	put("Fuel", fuel, 136, -116)
+	place.car("BaseJeep1", 150, -84, 1.4, OLIVE)
+	place.car("BaseJeep2", 208, -54, 0.4, TAN)
+	place.car("BaseJeep3", 168, -34, 2.6, OLIVE_DARK)
 
-	-- south yard: trucks, containers, fuel, radar
-	put("Truck", truck, -288, 96, 180)
-	put("Truck", truck, -300, 96, 180)
-	put("ContainerOlive", container(OLIVE), -324, 110)
-	put("ContainerTan", container(TAN), -324, 100)
-	put("ContainerRust", container(Color3.fromRGB(156, 84, 52)), -326, 76, 90)
-	put("Fuel", fuel, -358, 100)
-	put("Radar", radar, -390, 88)
-	put("Crates", crates, -342, 74, 90)
-	put("Crates", crates, -302, 70)
-	place.car("BaseJeep3", -284, 66, 2.6, OLIVE_DARK)
+	-- the south end: barracks, their doors to the yard, the flag, tents; the radar west of the hangar
+	put("Barracks", barracks, 161, -5, 180)
+	put("Barracks", barracks, 206, -5, 180)
+	put("Flag", flag, 184, -24)
+	put("Tent", tent, 238, -32, 180)
+	put("Tent", tent, 238, -50, 180)
+	put("Radar", radar, 126, -206, 180)
 
-	-- paint: lines on the apron, dashes along the road
+	-- paint: hazard teeth across the hangar's gate, lines along the apron and the way out
 	place.landmark("BasePaint", function(add)
 		local b = maker(add)
-		for _, z in { -12, 12 } do
-			b(-281, 0.05, z, 34, 0.1, 0.8, YELLOW)
+		for i = 0, 18 do
+			b(147 + i * 4, 0.06, -154, 4, 0.12, 2.4, if i % 2 == 0 then YELLOW else DARK)
 		end
-		for x = -248, -96, 16 do
-			b(x, 0.05, 0, 7, 0.1, 0.8, WHITE)
+		for _, x in { 158, 192 } do
+			b(x, 0.05, -112, 0.8, 0.1, 78, YELLOW)
+		end
+		for _, z in { -73, -50 } do
+			b(137, 0.05, z, 38, 0.1, 0.8, YELLOW)
+		end
+		for x = 122, 152, 10 do
+			b(x, 0.05, GATE_Z, 5, 0.1, 0.8, WHITE)
 		end
 	end)
-
-	-- a belt of pines outside the fence, along the map's new edge
-	for z = -120, 120, 24 do
-		place.at("Pine", -424, z)
-	end
-	for x = -404, -276, 32 do
-		place.at("Pine", x, -137)
-		place.at("Pine", x, 137)
-	end
 end

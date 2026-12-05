@@ -36,8 +36,8 @@ function ClearWay.new(car: Model, all: boolean?, group: string?): ((CFrame, Vect
 		params.FilterDescendantsInstances = list
 		for _, p in workspace:GetPartBoundsInBox(where, size, params) do
 			local parent = p.Parent :: Instance
-			-- a structure is a model straight in the map; what does not break lies deeper, the floor straight in it
-			local passable = not (map and p:IsDescendantOf(map)) or (parent:IsA("Model") and parent.Parent == map)
+			-- a structure (what breaks) is a model with an "Origin" (server/Map); what does not break, and the floor, has none
+			local passable = not (map and p:IsDescendantOf(map)) or (parent:IsA("Model") and parent:GetAttribute("Origin") ~= nil)
 			if passable and p.CollisionGroup ~= into then -- also what does not collide yet: a ragdoll's limbs do
 				through[p] = p.CollisionGroup
 				p.CollisionGroup = into

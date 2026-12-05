@@ -317,14 +317,14 @@ function RUN.Earthquake(map: string, centre: Vector3, t0: number)
 	waitFor(t0, duration)
 end
 
--- The volcano erupts: on the arena its own one in the lava fields (Map.CRATER), elsewhere a comic one
+-- The volcano erupts: on the arena its own one in the boss arena (Map.CRATER), elsewhere a comic one
 -- bursts out of the ground near the players (the client's model: it rises, erupts, sinks back). Either
 -- way it lobs lava bombs, half at the players and half round itself; some leave burning pools.
 function RUN.Volcano(map: string, centre: Vector3, t0: number)
 	local rng = Random.new()
 	local duration = Shared.BY_ID.Volcano.duration
 	local own = map == "ARENA"
-	local at = if own then Vector3.new(Map.CRATER.X, centre.Y, Map.CRATER.Z) else ring(rng, centre, 25, 40) -- the cone's foot
+	local at = if own then Map.VOLCANO else ring(rng, centre, 25, 40) -- the cone's foot
 	local crater = if own then Map.CRATER else at + UP * 15
 	local start = if own then 1.5 else Shared.VOLCANO_RISE + 0.5 -- the arena's needs no time to grow
 	local bombs = {}
@@ -333,7 +333,10 @@ function RUN.Volcano(map: string, centre: Vector3, t0: number)
 		if t > duration - 5 then
 			break
 		end
-		local to = if i % 2 == 0 then ring(rng, centre, 0, 60) else ring(rng, at, if own then 45 else 15, 90) -- not on the arena's cone: it would chew it up
+		local to = if i % 2 == 0 then ring(rng, centre, 0, 60) else ring(rng, at, if own then 64 else 15, if own then 120 else 90) -- (not on the arena's cone)
+		if own then -- it stands in the map's corner: none outside
+			to = floorAt(Vector3.new(math.max(to.X, -250), to.Y, math.max(to.Z, -250)))
+		end
 		local reach = ((to - crater) * FLAT).Magnitude
 		table.insert(bombs, { to = to, t = t, flight = math.min(1.3 + reach / 80, 4.5), size = rng:NextNumber(0.6, 1.2) })
 	end
