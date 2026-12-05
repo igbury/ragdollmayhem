@@ -73,3 +73,9 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
 
 - Telefon i FPS. Na telefonie warto sprawdzić 512 żarówek i padający śnieg.
 - Girlanda placu wisi nisko, bo latarnie są niskie.
+
+## Śnieg: materiał i sople (5.12.2026)
+
+- Czapki śniegu mają materiał Snow (wcześniej gładki plastik), więc mają fakturę jak ośnieżona ziemia.
+- Własna tekstura śniegu: `assets/xmas/snow_texture.py` robi `assets/xmas/snow/{color,normal,roughness}.png` (1024 px, kafelkowe: miękkie wypukłości, chłodne zagłębienia, drobne iskry). Po wysłaniu do grupy wpisz ich `rbxassetid://` w `SNOW_MAPS` w `server/Christmas.luau`: wtedy MaterialVariant „XmasSnow” zastępuje Snow w całej grze (czapki, ośnieżona trawa, góry). Puste `SNOW_MAPS` = zwykły Snow Robloxa. Wysyłka przez Studio MCP wymaga, by folder `assets/xmas/snow` był dopuszczony w Assistant Settings → MCP Permissions.
+- Sople pod okapami: na górnych krawędziach płaskich dachów budynków (wyżej niż 9, szerokość od 4), tylko tam, gdzie obok nie ma ściany, a pod spodem jest spadek. Lodowe patyczki 0,32 × 0,6–3,4, przyspawane do dachu. Najwyżej 1600 na mapie i 60 na budynek.

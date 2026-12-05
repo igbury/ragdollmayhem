@@ -37,6 +37,7 @@ end
 
 -- snow on top of things -------------------------------------------------------------
 local CAP = Color3.fromHex("F4F8FC")
+local SNOW_MAPS = { color = "", normal = "", roughness = "" } -- rbxassetid:// of assets/xmas/snow/*.png; "" = Roblox's own Snow
 local INK = { ["000000"] = true } -- the kit's black outline shells: their copy stays black, so the snow has an outline too
 local NO_SNOW = { "Peak", "Volcano", "Cliff", "Basalt", "Meteor", "Lava", "Pool", "Acid", "Road", "Paint", "Christmas", "Ring", "Helipad", "Fountain" }
 local NO_MAT = { [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Snow] = true }
@@ -53,6 +54,8 @@ local function skipModel(name: string): boolean
 	return false
 end
 
+local icicles: (BasePart, Model) -> ()
+
 -- road signs (Map.Roads.Sign*): a raised copy of each board doubles its letters, so only the post gets snow, a
 -- little heap on its top (the post is the kit's tall thin mesh)
 local function tuft(p: BasePart)
@@ -64,13 +67,70 @@ local function tuft(p: BasePart)
 	c.Name, c.Shape = "Snowcap", Enum.PartType.Ball
 	c:SetAttribute("Snowcap", true)
 	c.Size = Vector3.new(s.X * 1.4, s.X * 0.7, s.Z * 1.4)
-	c.Color, c.Material = CAP, Enum.Material.SmoothPlastic
+	c.Color, c.Material = CAP, Enum.Material.Snow
 	c.CFrame = CFrame.new(p.Position + Vector3.new(0, s.Y / 2 + 0.05, 0))
 	c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.Massless, c.CastShadow = false, false, false, false, true, false
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = p, c
 	weld.Parent = c
 	c.Parent = p
+end
+
+-- icicles along a roof's eaves: the top edges of a flat, level, building's top part (high up, wide, nothing over it)
+-- that are open to the air beside and below. Thin ice sticks, longer and shorter, welded to the part.
+local ICE = Color3.fromHex("CFE8FF")
+local NO_ICE = { "Pine", "Tree", "Rock", "Steps", "Wall", "Hay", "Hedge", "Fence", "Sign", "Crate", "Bench", "Lamp", "Truck", "Tank" }
+local MAX_ICICLES = 1600
+local PER_BUILDING = 60 -- so the first big ones do not take them all
+local iced = 0
+local icedIn = {} -- [model] = icicles on it
+local iceRng = Random.new(1224)
+icicles = function(p: BasePart, model: Model)
+	local s = p.Size
+	local top = p.Position.Y + s.Y / 2
+	if iced >= MAX_ICICLES or top < 9 or math.min(s.X, s.Z) < 4 or math.abs(p.CFrame.UpVector.Y) < 0.99
+		or math.abs(p.Position.X) > 300 or math.abs(p.Position.Z) > 300 then
+		return
+	end
+	for _, w in NO_ICE do
+		if model.Name:find(w) then
+			return
+		end
+	end
+	local cf = p.CFrame * CFrame.new(0, s.Y / 2, 0) -- the top face's centre, the part's own axes (yaw only)
+	for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		local out = cf:VectorToWorldSpace(Vector3.new(side[1], 0, side[2]))
+		local half = if side[1] ~= 0 then s.X / 2 else s.Z / 2 -- how far out the edge is
+		local length = if side[1] ~= 0 then s.Z else s.X -- how long it runs
+		local along = cf:VectorToWorldSpace(Vector3.new(side[2], 0, side[1]))
+		local mid = cf.Position + out * half
+		-- open beside (no wall going on up) and below (not a ledge: the drop is at least 4)
+		local beside = workspace:Raycast(mid - Vector3.new(0, 0.6, 0) - out * 0.2, out * 2.5, capParams)
+		local below = workspace:Raycast(mid + out * 0.6 - Vector3.new(0, 0.2, 0), Vector3.new(0, -4, 0), capParams)
+		if not beside and not below then
+			local n = math.floor(length / 1.4)
+			for i = 1, n do
+				if iced >= MAX_ICICLES or (icedIn[model] or 0) >= PER_BUILDING then
+					return
+				end
+				local long = iceRng:NextNumber(0.6, 2.4) * (if i % 3 == 0 then 1.4 else 1)
+				local at = mid + out * 0.12 + along * ((i - 0.5) / n - 0.5) * length * 0.96 - Vector3.new(0, long / 2, 0)
+				local ice = Instance.new("Part")
+				ice.Name = "Icicle"
+				ice:SetAttribute("Snowcap", true)
+				ice.Size = Vector3.new(0.32, long, 0.32)
+				ice.CFrame = CFrame.lookAlong(at, out) * CFrame.Angles(0, math.rad(45), 0)
+				ice.Color, ice.Material, ice.Transparency, ice.Reflectance = ICE, Enum.Material.Ice, 0.15, 0.1
+				ice.Anchored, ice.CanCollide, ice.CanQuery, ice.CanTouch, ice.Massless, ice.CastShadow = false, false, false, false, true, false
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = p, ice
+				weld.Parent = ice
+				ice.Parent = p
+				iced += 1
+				icedIn[model] = (icedIn[model] or 0) + 1
+			end
+		end
+	end
 end
 
 local function cap(p: BasePart)
@@ -127,7 +187,7 @@ local function cap(p: BasePart)
 		up = (if s.Y > 1.6 * wide then 0.035 else 0.12) * s.Y
 	end
 	if not INK[p.Color:ToHex():upper()] then
-		c.Color, c.Material = CAP, Enum.Material.SmoothPlastic
+		c.Color, c.Material = CAP, Enum.Material.Snow -- XmasSnow when its maps are uploaded (below)
 		if c:IsA("MeshPart") then
 			(c :: MeshPart).TextureID = ""
 		end
@@ -138,6 +198,9 @@ local function cap(p: BasePart)
 	weld.Part0, weld.Part1 = p, c
 	weld.Parent = c
 	c.Parent = p
+	if block then
+		icicles(p, model)
+	end
 end
 
 local queue = {}
@@ -436,6 +499,15 @@ function Christmas.start()
 			task.wait(if #queue > 0 then 0 else 1)
 		end
 	end)
+	-- our snow (assets/xmas/snow_texture.py, uploaded to the group): every Snow surface, the caps and the snowy grass
+	if SNOW_MAPS.color ~= "" then
+		local MaterialService = game:GetService("MaterialService")
+		local v = Instance.new("MaterialVariant")
+		v.Name, v.BaseMaterial, v.StudsPerTile = "XmasSnow", Enum.Material.Snow, 12
+		v.ColorMap, v.NormalMap, v.RoughnessMap = SNOW_MAPS.color, SNOW_MAPS.normal, SNOW_MAPS.roughness
+		v.Parent = MaterialService
+		MaterialService:SetBaseMaterialOverride(Enum.Material.Snow, "XmasSnow")
+	end
 	local grade = Instance.new("ColorCorrectionEffect") -- winter light: a touch colder and brighter
 	grade.Name, grade.TintColor, grade.Brightness, grade.Saturation = "XmasGrade", Color3.fromRGB(234, 241, 255), 0, 0.08
 	grade.Parent = game:GetService("Lighting")
