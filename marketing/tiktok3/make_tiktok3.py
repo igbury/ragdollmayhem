@@ -24,8 +24,8 @@ Y, W, G, P = "&H28E6FF&", "&HFFFFFF&", "&H50FF78&", "&HB469FF&"  # yellow, white
 # speed: how much the capture is sped up (camera moves 4x, replays 5x like tiktok2)
 # start: seconds into the shot (final time, after the black lead-in); hit: SFX at that time in the beat
 BEATS = [
-    dict(src=RAW2 / "c4.mp4", speed=5, start=0.12, min=2.3, voice=[("M", "Ragdoll Mayhem is OUT on Roblox!")],
-         titles=[("RAGDOLL", 600, 160, Y, 0.0), ("MAYHEM", 750, 160, Y, 0.1), ("OUT NOW!", 1250, 130, G, 0.35)],
+    dict(src=RAW2 / "c4.mp4", speed=5, start=0.12, min=2.3, voice=[("M", "Ragdoll Clash is OUT on Roblox!")],
+         titles=[("RAGDOLL", 600, 160, Y, 0.0), ("CLASH", 750, 160, Y, 0.1), ("OUT NOW!", 1250, 130, G, 0.35)],
          sfx=[("riser", 0.0, 0.7), ("boom", 0.32, 0.9), ("boom", 0.68, 0.8), ("boom", 1.04, 0.8)]),
     dict(src=RAW3 / "arena.mp4", speed=4, start=0.2, min=1.6, voice=[("F", "And it's not just another ragdoll game.")],
          titles=[("NOT JUST ANOTHER", 230, 92, W, 0.0), ("RAGDOLL GAME", 340, 110, Y, 0.1)], sfx=[]),
@@ -46,9 +46,9 @@ BEATS = [
     dict(src=RAW2 / "tnt.mp4", speed=5, start=0.1, min=1.8, voice=[("F", "And you can blow up everything!")],
          titles=[("TOTAL", 600, 150, Y, 0.0), ("MAYHEM", 750, 150, Y, 0.1)], sfx=[("boom", 0.38, 1.0)]),
     dict(src=RAW2 / "intro.mp4", speed=4, start=0.2, min=2.9,
-         voice=[("M", "Play Ragdoll Mayhem now!"), ("F", "Search it on Roblox!")],
+         voice=[("M", "Play Ragdoll Clash now!"), ("F", "Search it on Roblox!")],
          titles=[("PLAY NOW", 230, 150, G, 0.0), ("ON ROBLOX", 380, 110, W, 0.15), ("SEARCH:", 1150, 80, W, 1.2),
-                 ("RAGDOLL MAYHEM", 1260, 105, Y, 1.3)], sfx=[("cheer", 0.0, 0.5)]),
+                 ("RAGDOLL CLASH", 1260, 105, Y, 1.3)], sfx=[("cheer", 0.0, 0.5)]),
 ]
 MUSIC = ("Epic hype video game launch trailer beat, 140 BPM, huge punchy drums, distorted 808 bass, "
          "bright chiptune lead, big drop right at the start, nonstop energy, instrumental, no vocals")

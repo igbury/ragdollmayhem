@@ -1,4 +1,4 @@
-"""Anime "battlegrounds" VFX for Blender previews of Ragdoll Mayhem cinematics (EEVEE, Blender 5.x), from code.
+"""Anime "battlegrounds" VFX for Blender previews of Ragdoll Clash cinematics (EEVEE, Blender 5.x), from code.
 
 The look Agor asked for "exactly" (vault: Anime/VFX w stylu battlegrounds - refka Haymaker (2026-12-02)):
 three tones on every shape (a white-hot core, the colour, a thin black edge) under a bloom; black shards,

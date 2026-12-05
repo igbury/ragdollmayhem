@@ -5,7 +5,7 @@ aliases:
   - Dempsey Roll
   - Kończący atak broni
 type: animation-reference
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-03
 status: w buildzie dev i na mainie (PR 17, 2026-12-04); siatki efektów są we wspólnym miejscu, skryptów tam jeszcze nie ma; czeka też test na telefonie
 tags:

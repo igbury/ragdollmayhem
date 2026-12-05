@@ -1,4 +1,4 @@
-"""TikTok #4: Ragdoll Mayhem is out in beta - what sets it apart. ~40 s, 1080x1920 @ 60 fps.
+"""TikTok #4: Ragdoll Clash is out in beta - what sets it apart. ~40 s, 1080x1920 @ 60 fps.
 
     python make_tiktok4.py          (ELEVENLABS_API_KEY from the env or the repo-root .env)
 
@@ -27,8 +27,8 @@ Y, W, G = t3.Y, t3.W, t3.G
 # old captures: start (after the black lead-in), speed
 BEATS = [
     dict(src=RAW / "fly.mp4", ss=0.0, speed=1.0, min=2.6,
-         voice="[excited] Ragdoll Mayhem by Cadabula Studios is out now in beta on Roblox!",
-         titles=[("RAGDOLL", 560, 160, Y, 0.0), ("MAYHEM", 710, 160, Y, 0.1), ("BETA OUT NOW!", 1250, 115, G, 0.6)],
+         voice="[excited] Ragdoll Clash by Cadabula Studios is out now in beta on Roblox!",
+         titles=[("RAGDOLL", 560, 160, Y, 0.0), ("CLASH", 710, 160, Y, 0.1), ("BETA OUT NOW!", 1250, 115, G, 0.6)],
          sfx=[("riser", 0.0, 0.35), ("boom", 0.6, 0.45)]),
     dict(src=RAW / "orbit.mp4", ss=0.0, speed=1.0, min=1.4, voice="[curious] So what makes it different?",
          titles=[("WHAT'S", 260, 110, W, 0.0), ("DIFFERENT?", 380, 120, Y, 0.1)], sfx=[]),
@@ -51,9 +51,9 @@ BEATS = [
          voice="[ominous] And myth bosses hunt the dummies down... and eat them.",
          titles=[("MYTH BOSSES", 260, 125, Y, 0.0)], sfx=[]),
     dict(src=RAW / "orbit.mp4", ss=2.0, speed=1.0, min=3.0,
-         voice="[warmly] It's a beta, so tell us what to add next! [excited] Search Ragdoll Mayhem on Roblox!",
+         voice="[warmly] It's a beta, so tell us what to add next! [excited] Search Ragdoll Clash on Roblox!",
          titles=[("PLAY THE BETA", 260, 120, G, 0.0), ("COMMENT YOUR IDEAS", 380, 80, W, 0.2), ("SEARCH:", 980, 80, W, 1.6),
-                 ("RAGDOLL MAYHEM", 1090, 105, Y, 1.7)], sfx=[("cheer", 0.0, 0.3)]),
+                 ("RAGDOLL CLASH", 1090, 105, Y, 1.7)], sfx=[("cheer", 0.0, 0.3)]),
 ]
 MUSIC = ("Upbeat hype video game beta launch beat, 140 BPM, punchy drums, bouncy 808 bass, bright playful "
          "chiptune lead, energetic from the first second, instrumental, no vocals")

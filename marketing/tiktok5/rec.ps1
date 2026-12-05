@@ -8,7 +8,7 @@ public class RecWin { [DllImport("user32.dll")] public static extern bool ShowWi
 $term = [IntPtr]67720
 [RecWin]::ShowWindow($term, 6) | Out-Null # minimise
 $ws = New-Object -ComObject WScript.Shell
-$null = $ws.AppActivate("Ragdoll Mayhem - Roblox Studio")
+$null = $ws.AppActivate("Ragdoll Clash - Roblox Studio")
 Start-Sleep -Milliseconds 600
 $src = "ddagrab=output_idx=0:framerate=60:draw_mouse=0"
 if ($w -gt 0) { $src += ":offset_x=${x}:offset_y=${y}:video_size=${w}x${h}" }

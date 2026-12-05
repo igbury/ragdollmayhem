@@ -1,4 +1,4 @@
-# Raport wydajności (FPS): Ragdoll Mayhem, build dev (`src/`, gałąź cosmic-bike)
+# Raport wydajności (FPS): Ragdoll Clash, build dev (`src/`, gałąź cosmic-bike)
 
 Data: 2026-12-01. Środowisko: Roblox Studio, Play Solo (klient i serwer w jednym procesie), jakość grafiki 21 (maks.), okno 1340x860, streaming włączony, 1 gracz (admin, tryb boga, samouczek pominięty).
 

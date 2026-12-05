@@ -194,7 +194,7 @@ local KIT = { -- [mesh name] = { piece, colour, its centre in the piece's space 
 	["Arena_Statue__D2CBBE"] = { "Arena_Statue", "D2CBBE", Vector3.new(0.5143, 14.35, 0.0), false, 0 },
 	["Arena_Statue__F2B53A"] = { "Arena_Statue", "F2B53A", Vector3.new(0.425, 14.3029, -0.075), false, 0 },
 	["Arena_Statue__DCD5C6"] = { "Arena_Statue", "DCD5C6", Vector3.new(-0.0, 5.1, -0.425), false, 0 },
-	["Arena_Statue__121214"] = { "Arena_Statue", "121214", Vector3.new(-0.0013, 4.366, -4.26), false, 0 },
+	["Arena_Statue__121214"] = { "Arena_Statue", "121214", Vector3.new(0.0159, 4.3545, -4.26), false, 0 },
 	["Arena_Statue__7ACC5A"] = { "Arena_Statue", "7ACC5A", Vector3.new(-0.0, 3.3, -4.6), false, 0 },
 	["Arena_Statue__F1EDE4"] = { "Arena_Statue", "F1EDE4", Vector3.new(0.0977, 16.8593, -0.0), false, 0 },
 	["Arena_Statue__C88A1E"] = { "Arena_Statue", "C88A1E", Vector3.new(-0.0, 15.75, -1.32), false, 0 },

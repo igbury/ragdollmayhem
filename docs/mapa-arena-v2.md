@@ -1,4 +1,4 @@
-# Mapa Arena 2.0 — Mayhem Park
+# Mapa Arena 2.0 — Clash Park
 
 Stan na 26.11.2026. Układ i legowiska zastąpiła `docs/mapa-arena-v3.md` (dev build, 5.12.2026); publiczna wersja gry nadal ma ten.
 
@@ -26,7 +26,7 @@ Fioletowy kolor na domach i dębach to kolor zastępczy (`FE01FE`). W grze każd
 | Strefa | Gdzie (x, z) | Co stoi |
 | --- | --- | --- |
 | Plac | środek | 8 latarni w kręgu, pomnik bohatera na (0, −40) przodem do spawnu, 4 słupy ogłoszeniowe na (±24, ±24) jako osłona |
-| Bramy parku | (0, ±72), (±72, 0) | ceglane bramy „MAYHEM PARK” na czterech ścieżkach |
+| Bramy parku | (0, ±72), (±72, 0) | ceglane bramy „CLASH PARK” na czterech ścieżkach |
 | Miasteczko (NE) | x 29..75, z −73..−27 | trzy domy i kawiarnia przy uliczce x = 52; blok mieszkalny (ruch po dachach) przesunięty na (18, −64), poza bramę |
 | Park (NW) | wokół (−48, −48) | fontanna, 3 ławki, 5 dębów i sosna, budka z lodami |
 | Kręgielnia (SW) | jak wcześniej | tor, ściana, skała, dąb |

@@ -1,6 +1,6 @@
-# Ragdoll Mayhem project instructions
+# Ragdoll Clash project instructions
 
-This is the Roblox Ragdoll Mayhem project, maintained as Luau files with Rojo.
+This is the Roblox Ragdoll Clash project, maintained as Luau files with Rojo.
 
 ## Required project skills
 

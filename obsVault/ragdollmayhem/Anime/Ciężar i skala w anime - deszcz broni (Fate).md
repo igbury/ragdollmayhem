@@ -4,7 +4,7 @@ aliases:
   - Deszcz broni w anime
   - Ciężar i skala w anime
 type: analiza
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-01
 status: 3 ujęcia ufotable obejrzane klatka po klatce (3631 klatek), wnioski spisane pod finisher v5
 tags:

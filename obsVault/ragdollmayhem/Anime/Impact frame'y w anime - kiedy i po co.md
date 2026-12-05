@@ -4,7 +4,7 @@ aliases:
   - Impact frame'y w anime
   - Kiedy dawać impact frame
 type: analiza
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-01
 status: analiza 7 ujęć zrobiona (5155 klatek, każda), zasady spisane, finisher oceniony; plan v4 czeka na Agora
 tags:

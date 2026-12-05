@@ -1,4 +1,4 @@
-"""Comic-style VFX for Blender previews of Ragdoll Mayhem cinematics (EEVEE, Blender 5.x).
+"""Comic-style VFX for Blender previews of Ragdoll Clash cinematics (EEVEE, Blender 5.x).
 
 Effects are built from code, like the scenes that use them (assets/finisher/sword_rain.py):
 

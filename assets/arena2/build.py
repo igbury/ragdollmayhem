@@ -113,8 +113,9 @@ def place(x=0, y=0, z=0, yaw=0, pitch=0, roll=0):
 def lettering(p, s, width, height, depth, m, h, back=False):
     """Heavy raised letters on the XY plane of m, reading from -Z (back: from +Z), at most width x height."""
     font = None
-    for f in ("Arial Black.ttf", "Impact.ttf", "Arial Bold.ttf"):
-        path = os.path.join("/System/Library/Fonts/Supplemental", f)
+    win = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    for path in [os.path.join("/System/Library/Fonts/Supplemental", f) for f in ("Arial Black.ttf", "Impact.ttf", "Arial Bold.ttf")] \
+            + [os.path.join(win, f) for f in ("ariblk.ttf", "impact.ttf", "arialbd.ttf")]:  # the same fonts on Windows
         if os.path.exists(path):
             font = bpy.data.fonts.load(path, check_existing=True)
             break
@@ -631,7 +632,7 @@ def gantry():
             p.box((0.7, 2.2, 0.4), (-22 + i * 4, H + 1.2, z + (1.0 if z > 0 else -1.0)), STEEL_D, bevel=0)
     for sx in (-1, 1):
         stripes(p, 7.6, 3.2, 1.0, place(sx * 25.2, H + 1.2, 0, yaw=90), pitch=2.4)
-    lettering(p, "MAYHEM CARGO", 24, 1.9, 0.4, place(-2, H + 1.2, -3.95), INK)
+    lettering(p, "CLASH CARGO", 24, 1.9, 0.4, place(-2, H + 1.2, -3.95), INK)
     # trolley, cables, hook, the container under it
     p.box((7, 2.0, 8), (7, H + 3.8, 0), STEEL, bevel=0.2)
     p.cyl(2.4, 5, (7, H + 5.4, 0), STEEL_D, axis="x", segs=10)

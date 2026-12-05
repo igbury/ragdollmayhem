@@ -1,5 +1,5 @@
 #Requires AutoHotkey v2.0
-; One-off: publishes Ragdoll Mayhem from the open Roblox Studio (File > Publish = Alt+P).
+; One-off: publishes Ragdoll Clash from the open Roblox Studio (File > Publish = Alt+P).
 ; Run by Windows Task Scheduler task "RagdollMayhemPublish" at 17:30 on 2026-11-28; the update's
 ; content itself opens at 18:00 Polish time in code (src/shared/Release.luau).
 ; Logs what it did to publish_at_18.log next to this script.
@@ -8,9 +8,9 @@ log(msg) {
     FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " " msg "`n", A_ScriptDir "\publish_at_18.log", "UTF-8")
 }
 
-target := "Ragdoll Mayhem - Roblox Studio ahk_exe RobloxStudioBeta.exe"
+target := "Ragdoll Clash - Roblox Studio ahk_exe RobloxStudioBeta.exe"
 if !WinExist(target) {
-    log("ABORT: no Roblox Studio window titled 'Ragdoll Mayhem - Roblox Studio'")
+    log("ABORT: no Roblox Studio window titled 'Ragdoll Clash - Roblox Studio'")
     ExitApp(1)
 }
 WinActivate(target)

@@ -4,7 +4,7 @@ aliases:
   - Domena ognia
   - Czerwona kula i czarna dziura
 type: analiza
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-02
 status: obejrzane klatka po klatce (A 301 klatek efektu, B 261), wnioski spisane; wszystkie 9 propozycji wdrożone w v7 finishera (2026-12-02), funkcje w `assets/vfx/anime_fx.py`
 tags:

@@ -30,7 +30,7 @@ Animacje nie wymagają uploadu, bo gra odtwarza je z danych w `MythClips`. Uploa
 
 ## Wariant B: ręcznie przez Import 3D (bez API)
 
-1. Studio z miejscem Ragdoll Mayhem w trybie **Edit** (nie Play).
+1. Studio z miejscem Ragdoll Clash w trybie **Edit** (nie Play).
 2. **Home → Import 3D**, wybierz `C:\Users\Kuba\Documents\ragdoll\assets\myth\MythKit.glb`.
 3. W oknie importu ustaw:
    - Rig General → Rig Type: **No Rig**,

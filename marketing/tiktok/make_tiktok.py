@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 GEN = HERE / "gen"
-TEXT = ("Yo! This is Ragdoll Mayhem! Here's the deal: "
+TEXT = ("Yo! This is Ragdoll Clash! Here's the deal: "
         "comment what we should add to the game. "
         "The most liked idea? We're actually adding it! "
         "Seriously, no matter what it is! The more creative, the better. Go!")

@@ -4,7 +4,7 @@ Stan na 19.11.2026.
 
 ## Założenia
 
-Port to czwarta dzielnica Ragdoll Mayhem: zniszczalny teren z kontenerami, suwnicą, statkiem i wodą, do którego wpada się ragdollem. Budujemy go tak samo jak Factory i City: osobny moduł `src/server/Port.luau` w osobnym miejscu świata, pozycja w menu map.
+Port to czwarta dzielnica Ragdoll Clash: zniszczalny teren z kontenerami, suwnicą, statkiem i wodą, do którego wpada się ragdollem. Budujemy go tak samo jak Factory i City: osobny moduł `src/server/Port.luau` w osobnym miejscu świata, pozycja w menu map.
 
 **Zasada podziału (najważniejsza decyzja projektu):**
 

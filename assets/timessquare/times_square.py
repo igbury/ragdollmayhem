@@ -1,4 +1,4 @@
-"""Blox Square: a comic Times Square map for Ragdoll Mayhem, built only from grid-snapped boxes so every piece
+"""Blox Square: a comic Times Square map for Ragdoll Clash, built only from grid-snapped boxes so every piece
 can be cut into cubes by the game's destruction (Map.shatter splits a block by its "Piece" size).
 
 Run in the live Blender (MCP: exec this file, then call stage1() ... stage8(), or build()), or headless:
@@ -464,7 +464,7 @@ def ads():
     c.rect(86, 130, 95, 162, "#1E6BFF")
     c.rect(98, 130, 107, 158, "#1E6BFF")
     c.text("RAGDOLL", 96, 26, 176, "#F4F1E8", 21)
-    c.text("MAYHEM", 96, 178, 176, "#FFD21F", 21)
+    c.text("CLASH", 96, 178, 176, "#FFD21F", 21)
     out["11"] = c
     c = Canvas(192, 192, "#13203F")  # 12 thank you heroes
     for sx, sy, sr in ((24, 24, 10), (170, 30, 8), (30, 150, 7), (164, 160, 11), (96, 18, 6)):

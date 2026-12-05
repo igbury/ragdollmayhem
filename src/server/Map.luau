@@ -1,9 +1,11 @@
 -- Destructible arena: a floor of anchored tiles over dark bedrock, plus structures built from cubes or of Blender models
--- that turn into cubes; a hit knocks out only the bricks it reaches. Broken floor is hidden (not destroyed) and comes back
--- after REGEN seconds. This is the engine of it, the props and the buildings they are made with; the Arena itself is laid
--- out in ArenaGround (heights, roads, mountains), ArenaWorld (what stands where), ArenaFarm and MilitaryBase.
+-- that a hit cuts blocky holes into; a hit knocks out only the bricks it reaches. Broken floor is hidden (not destroyed) and
+-- comes back after REGEN seconds. This is the engine of it, the props and the buildings they are made with; the Arena itself
+-- is laid out in ArenaGround (heights, roads, mountains), ArenaWorld (what stands where), ArenaFarm and MilitaryBase.
 local CollectionService = game:GetService("CollectionService")
+local AssetService = game:GetService("AssetService")
 local Debris = game:GetService("Debris")
+local GeometryService = game:GetService("GeometryService")
 local PhysicsService = game:GetService("PhysicsService")
 local TweenService = game:GetService("TweenService")
 local Sfx = require(game:GetService("ReplicatedStorage").Shared.Sfx)
@@ -537,6 +539,533 @@ local function retexture(p: BasePart, cf: CFrame, size: Vector3)
 	end
 end
 
+-- Cutting a skinned model (unskin): each of its unseen cubes that breaks off is cut out of the model's meshes ("Look") with
+-- GeometryService, so the model keeps its look round a blocky hole. A model's cuts go one batch at a time (a batch is
+-- ~0.3-1 s, off the main thread); what breaks off meanwhile goes in the next. A mesh CSG cannot cut (overlapping boxes:
+-- re-made whole in KitFix, see buildSkin) or cuts badly (thin plates) keeps its shape.
+local CUTS_AT_ONCE = 16 -- CSG calls running at once, the whole server (they run off the main thread)
+local CUT = { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise, SplitApart = false }
+local cutsRunning = 0
+local carving: { [Instance]: { { any } } } = {} -- [model] = cuts waiting: { cframe, size }
+
+local function bounds(cf: CFrame, size: Vector3): (Vector3, Vector3)
+	local h = size / 2
+	local x, y, z = cf.RightVector * h.X, cf.UpVector * h.Y, cf.LookVector * h.Z
+	local e = Vector3.new(math.abs(x.X) + math.abs(y.X) + math.abs(z.X), math.abs(x.Y) + math.abs(y.Y) + math.abs(z.Y),
+		math.abs(x.Z) + math.abs(y.Z) + math.abs(z.Z))
+	return cf.Position - e, cf.Position + e
+end
+
+local function snap(v: Vector3): Vector3
+	return Vector3.new(math.round(v.X * 100) / 100, math.round(v.Y * 100) / 100, math.round(v.Z * 100) / 100)
+end
+
+-- Boxes ({ lo, hi } in the model's space) joined along x, then z, then y wherever they touch or overlap with the same
+-- cross-section: a blast's hundreds of bricks make a few dozen tools.
+local function join(boxes: { { Vector3 } }): { { Vector3 } }
+	for _, axis in { Vector3.xAxis, Vector3.zAxis, Vector3.yAxis } do
+		local rest = Vector3.one - axis
+		local rows = {}
+		for _, b in boxes do
+			local key = tostring(b[1] * rest) .. tostring(b[2] * rest)
+			rows[key] = rows[key] or {}
+			table.insert(rows[key], b)
+		end
+		boxes = {}
+		for _, row in rows do
+			table.sort(row, function(a, b)
+				return a[1]:Dot(axis) < b[1]:Dot(axis)
+			end)
+			local open = row[1]
+			for i = 2, #row do
+				local b = row[i]
+				if b[1]:Dot(axis) <= open[2]:Dot(axis) + 0.01 then
+					open = { open[1], open[2] * rest + axis * math.max(open[2]:Dot(axis), b[2]:Dot(axis)) }
+				else
+					table.insert(boxes, open)
+					open = b
+				end
+			end
+			table.insert(boxes, open)
+		end
+	end
+	return boxes
+end
+
+-- A copy of a kit mesh CSG takes (it refuses some as "non-manifold": the export leaves vertices split, parts that touch
+-- sharing an edge, faces the wrong way round, slivers, and one colour's faces of a many-coloured part as open bits). The
+-- copy is welded, split into shells where more than two faces meet at an edge, each shell turned one way and outwards, an
+-- open bit thickened into a thin closed slab (THIN, inwards). It lives only for the first cut: what CSG makes, CSG cuts.
+-- `only`: just these shells (by number). Returns the part and the EditableMesh behind it (destroy both after) and how many
+-- shells the mesh has; nil if the mesh cannot be read.
+local THIN = 0.03
+local function mended(mesh: MeshPart, only: { number }?): (MeshPart?, EditableMesh?, number)
+	local read, src = pcall(AssetService.CreateEditableMeshAsync, AssetService, mesh.MeshContent)
+	if not read then
+		return nil, nil, 0
+	end
+	local at, ids, pos, n = {}, {}, {}, 0
+	for _, v in src:GetVertices() do
+		local p = src:GetPosition(v)
+		local key = `{math.round(p.X * 1000)},{math.round(p.Y * 1000)},{math.round(p.Z * 1000)}`
+		if not ids[key] then
+			n += 1
+			ids[key], pos[n] = n, p
+		end
+		at[v] = ids[key]
+	end
+	local tris = {}
+	for _, f in src:GetFaces() do
+		local t = src:GetFaceVertices(f)
+		local a, b, c = at[t[1]], at[t[2]], at[t[3]]
+		if a ~= b and b ~= c and a ~= c then
+			table.insert(tris, { a, b, c })
+		end
+	end
+	src:Destroy()
+	local function edge(a: number, b: number): number
+		return if a < b then a * 1e7 + b else b * 1e7 + a
+	end
+	local faces = {} -- [edge] = the triangles on it
+	for i, t in tris do
+		for k = 1, 3 do
+			local e = edge(t[k], t[k % 3 + 1])
+			faces[e] = faces[e] or {}
+			table.insert(faces[e], i)
+		end
+	end
+	-- shells: triangles joined across edges exactly two share, each turned to run the shared edge the other way
+	local shellOf, shells = {}, {}
+	for start in tris do
+		if shellOf[start] then
+			continue
+		end
+		local shell = { start }
+		table.insert(shells, shell)
+		shellOf[start] = shell
+		local stack = { start }
+		while #stack > 0 do
+			local t = tris[table.remove(stack)]
+			for k = 1, 3 do
+				local a, b = t[k], t[k % 3 + 1]
+				local on = faces[edge(a, b)]
+				local j = if #on ~= 2 then nil elseif tris[on[1]] == t then on[2] else on[1]
+				if j and not shellOf[j] then
+					local u = tris[j]
+					for m = 1, 3 do
+						if u[m] == a and u[m % 3 + 1] == b then
+							u[1], u[2] = u[2], u[1]
+							break
+						end
+					end
+					shellOf[j] = shell
+					table.insert(shell, j)
+					table.insert(stack, j)
+				end
+			end
+		end
+	end
+	local em = AssetService:CreateEditableMesh()
+	local picked: { [number]: boolean }? = if only then {} else nil
+	for _, s in only or {} do
+		(picked :: any)[s] = true
+	end
+	for si, shell in shells do
+		if picked and not picked[si] then
+			continue
+		end
+		local used, normals = {}, {}
+		for _, i in shell do
+			local t = tris[i]
+			local normal = (pos[t[2]] - pos[t[1]]):Cross(pos[t[3]] - pos[t[1]])
+			for k = 1, 3 do
+				local e = edge(t[k], t[k % 3 + 1])
+				used[e] = (used[e] or 0) + 1
+				normals[t[k]] = (normals[t[k]] or Vector3.zero) + normal
+			end
+		end
+		-- its triangles as corners { vertex, back? }: the shell's own, and for an open bit its back and rim
+		local out = {}
+		for _, i in shell do
+			local t = tris[i]
+			table.insert(out, { { t[1] }, { t[2] }, { t[3] } })
+		end
+		local open = 0
+		for _, i in shell do
+			local t = tris[i]
+			for k = 1, 3 do
+				local a, b = t[k], t[k % 3 + 1]
+				if used[edge(a, b)] == 1 then
+					open += 1
+					table.insert(out, { { b }, { a }, { a, true } })
+					table.insert(out, { { b }, { a, true }, { b, true } })
+				end
+			end
+		end
+		if open > 0 then
+			for _, i in shell do
+				local t = tris[i]
+				table.insert(out, { { t[1], true }, { t[3], true }, { t[2], true } })
+			end
+		end
+		-- an open bit also draws in a hair towards its middle: CSG welds points that coincide, and two bits that met at an
+		-- edge would meet there again as slabs (more than two faces on an edge)
+		local middle = Vector3.zero
+		if open > 0 then
+			local count = 0
+			for v in normals do
+				middle += pos[v]
+				count += 1
+			end
+			middle /= count
+		end
+		local function at(c): Vector3
+			local p, n = pos[c[1]], normals[c[1]]
+			local d = middle - p
+			if open > 0 and d.Magnitude > 0 then
+				p += d.Unit * math.min(THIN, d.Magnitude / 2)
+			end
+			return if c[2] and n.Magnitude > 0 then p - n.Unit * THIN else p
+		end
+		local volume = 0
+		for _, t in out do
+			volume += at(t[1]):Dot(at(t[2]):Cross(at(t[3])))
+		end
+		local made = {}
+		local function vertex(c): number
+			local key = if c[2] then -c[1] else c[1]
+			made[key] = made[key] or em:AddVertex(at(c))
+			return made[key]
+		end
+		for _, t in out do
+			if volume < 0 then -- inside out: turned
+				em:AddTriangle(vertex(t[1]), vertex(t[3]), vertex(t[2]))
+			else
+				em:AddTriangle(vertex(t[1]), vertex(t[2]), vertex(t[3]))
+			end
+		end
+	end
+	local made, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(em))
+	if not made then
+		em:Destroy()
+		return nil, nil, #shells
+	end
+	-- (a part made from an EditableMesh keeps the mesh's own origin, not its middle: a few shells sit where they were)
+	part.Size, part.CFrame, part.Anchored = part.MeshSize * mesh.Size / mesh.MeshSize, mesh.CFrame, true
+	part.Color, part.Material, part.Transparency, part.CastShadow = mesh.Color, mesh.Material, mesh.Transparency, mesh.CastShadow
+	return part, em, #shells
+end
+
+-- Kit meshes CSG refused as they are, by MeshId: the shell groups (mended `only`) it took them in, cut as parts of their
+-- own; false where even MAX_GROUPS did not do (the kit's shop trim, overlapping boxes: 75), so the mesh stays whole and
+-- nothing cuts it.
+local MAX_GROUPS = 8
+local groupsOf: { [string]: { { number } | false } | false } = {} -- (a group false: all of the mesh)
+local OUTLINE = "000000" -- the black inverted-hull outline: inside out on purpose, so CSG never takes it; it goes instead
+
+-- `mesh` (a kit mesh), mended and cut in shell groups: the groups found, or nil. ponytail: the first search for a mesh
+-- costs up to ~2 x MAX_GROUPS CSG calls; it is remembered for the server's life.
+local function cutInGroups(mesh: MeshPart, tools: { BasePart }, result: { BasePart }): { { number } | false }?
+	local known = groupsOf[mesh.MeshId]
+	local found: { { number } | false } = {}
+	local function cut(only: { number }?): boolean
+		local copy, em, count = mended(mesh, only)
+		if not (copy and em) then
+			return false
+		end
+		local ok, parts = pcall(GeometryService.SubtractAsync, GeometryService, copy, tools, CUT)
+		copy:Destroy()
+		em:Destroy()
+		if ok then
+			table.move(parts, 1, #parts, #result + 1, result)
+			table.insert(found, only or false)
+			return true
+		end
+		local all = only or {}
+		if not only then
+			for s = 1, count do
+				all[s] = s
+			end
+		end
+		if known or #all < 2 or #found + 2 > MAX_GROUPS then
+			return false
+		end
+		local half = #all // 2
+		return cut(table.move(all, 1, half, 1, {})) and cut(table.move(all, half + 1, #all, 1, {}))
+	end
+	if known then
+		for _, only in known do
+			if not cut(only or nil) then
+				return nil
+			end
+		end
+		return known
+	end
+	return if cut(nil) then found else nil
+end
+
+-- A kit mesh still whole in a cut model: the engine culls a mesh made in game (CSG) inside an uploaded mesh, seen from
+-- close by (the shop's trim and brick lines hid its cut walls). A hair of transparency makes it no occluder; "Was" keeps
+-- its own for the cut parts made of it later.
+local function keepWhole(mesh: BasePart)
+	if mesh:GetAttribute("Was") == nil then
+		mesh:SetAttribute("Was", mesh.Transparency)
+		mesh.Transparency = math.max(mesh.Transparency, 0.02)
+	end
+end
+
+-- Thinner than this a mesh stays whole: CSG shades a thin plate (shutters, posters) near black.
+local THIN_PLATE = 0.25
+-- How much wider a mesh's cut is per smaller mesh in its model ("Layer", buildSkin). ponytail: linear in the rank, so a
+-- 20-mesh model's biggest mesh is cut ~0.2 studs wider each side; rank only overlapping meshes if that ever shows.
+local LAYER_GAP = 0.02
+
+-- A thin kit mesh's plates (shutters, brick lines) as boxes { centre, size } in mesh space, by MeshId; false where one is
+-- not an upright box (every corner on its box's edges), e.g. a tilted awning strip: that mesh stays whole.
+local platesOf: { [string]: { { Vector3 } } | false } = {}
+local function plates(mesh: MeshPart): { { Vector3 } } | false
+	local known = platesOf[mesh.MeshId]
+	if known ~= nil then
+		return known
+	end
+	platesOf[mesh.MeshId] = false
+	local read, em = pcall(AssetService.CreateEditableMeshAsync, AssetService, mesh.MeshContent)
+	if not read then
+		return false
+	end
+	-- welded points joined by triangles (union-find), one shell a plate
+	local key, root, pos = {}, {}, {}
+	local function find(a: number): number
+		while root[a] ~= a do
+			root[a] = root[root[a]]
+			a = root[a]
+		end
+		return a
+	end
+	local at = {}
+	for _, v in em:GetVertices() do
+		local p = em:GetPosition(v)
+		local k = `{math.round(p.X * 1000)},{math.round(p.Y * 1000)},{math.round(p.Z * 1000)}`
+		if not key[k] then
+			local n = #pos + 1
+			key[k], pos[n], root[n] = n, p, n
+		end
+		at[v] = key[k]
+	end
+	for _, f in em:GetFaces() do
+		local t = em:GetFaceVertices(f)
+		local a = find(at[t[1]])
+		for i = 2, 3 do
+			local b = find(at[t[i]])
+			if a ~= b then
+				root[b] = a
+			end
+		end
+	end
+	em:Destroy()
+	local box = {}
+	for i, p in pos do
+		local r = find(i)
+		local b = box[r] or { p, p }
+		box[r] = { b[1]:Min(p), b[2]:Max(p) }
+	end
+	local TOL = 0.12 -- the kit's bevels are under this
+	for i, p in pos do
+		local b = box[find(i)]
+		local lo, hi = p - b[1], b[2] - p
+		if math.min(lo.X, hi.X) > TOL or math.min(lo.Y, hi.Y) > TOL or math.min(lo.Z, hi.Z) > TOL then
+			return false
+		end
+	end
+	local list = {}
+	for _, b in box do
+		table.insert(list, { (b[1] + b[2]) / 2, b[2] - b[1] })
+	end
+	platesOf[mesh.MeshId] = list
+	return list
+end
+
+-- Cut `tools` out of `mesh`, in its place in `look`. A kit mesh CSG refuses goes through cutInGroups.
+local function cutMesh(mesh: BasePart, tools: { BasePart }, look: Instance)
+	if mesh.Name == OUTLINE then
+		mesh:Destroy() -- left whole it would stand round the hole as a black ghost of what went
+		return
+	end
+	local id = if mesh:IsA("MeshPart") and not mesh:GetAttribute("Cut") then mesh.MeshId else nil -- a kit mesh, uncut
+	if id and math.min(mesh.Size.X, mesh.Size.Y, mesh.Size.Z) < THIN_PLATE then
+		-- CSG shades a thin mesh black, but not a plain block: the plates become blocks, and those the tools reach are cut
+		local list = plates(mesh :: MeshPart)
+		if not list or mesh.Parent ~= look then
+			return -- stays whole
+		end
+		local scale = mesh.Size / (mesh :: MeshPart).MeshSize
+		local left = 0
+		for _, b in list do
+			local part = Instance.new("Part")
+			part.Size, part.CFrame = b[2] * scale, mesh.CFrame * CFrame.new(b[1] * scale)
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.Color, part.Material, part.CastShadow = mesh.Color, mesh.Material, mesh.CastShadow
+			part.Transparency = mesh:GetAttribute("Was") or mesh.Transparency
+			part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+			part.Name = mesh.Name
+			part:SetAttribute("Layer", mesh:GetAttribute("Layer"))
+			part.Parent = look
+			local lo, hi = bounds(part.CFrame, part.Size)
+			local mine = {}
+			for _, t in tools do
+				local tlo, thi = bounds(t.CFrame, t.Size)
+				if tlo.X <= hi.X and thi.X >= lo.X and tlo.Y <= hi.Y and thi.Y >= lo.Y and tlo.Z <= hi.Z and thi.Z >= lo.Z then
+					table.insert(mine, t)
+				end
+			end
+			if #mine > 0 then
+				left += 1
+				task.spawn(function()
+					cutMesh(part, mine, look)
+					left -= 1
+				end)
+			end
+		end
+		mesh:Destroy()
+		while left > 0 do
+			task.wait()
+		end
+		return
+	end
+	if id and groupsOf[id] == false then
+		return -- stays whole
+	end
+	while cutsRunning >= CUTS_AT_ONCE do
+		task.wait()
+	end
+	cutsRunning += 1
+	local ok, result = false, {}
+	if not (id and groupsOf[id]) then
+		ok, result = pcall(GeometryService.SubtractAsync, GeometryService, mesh, tools, CUT)
+	end
+	if not ok and id then
+		result = {}
+		local groups = cutInGroups(mesh :: MeshPart, tools, result)
+		ok = groups ~= nil
+		if groupsOf[id] == nil then
+			groupsOf[id] = groups or false
+		end
+	end
+	cutsRunning -= 1
+	if not ok or mesh.Parent ~= look or not look.Parent then -- (mended or fallen meanwhile)
+		for _, p in result do
+			p:Destroy()
+		end
+		return
+	end
+	for _, p in result do
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.Color, p.Material, p.CastShadow = mesh.Color, mesh.Material, mesh.CastShadow
+		p.Transparency = mesh:GetAttribute("Was") or mesh.Transparency
+		p.Name = mesh.Name
+		p:SetAttribute("Cut", true)
+		p:SetAttribute("Layer", mesh:GetAttribute("Layer"))
+		p.Parent = look
+	end
+	mesh:Destroy()
+end
+
+-- CSG's first cut of a mesh asset takes ~0.3 s (it loads the asset), later ones ~10-60 ms: each kit mesh is cut once in
+-- the background when its first model is built, so the first hit's hole is not late (and refused ones are mended then).
+local warmed: { [string]: boolean } = {}
+local function warm(mesh: BasePart)
+	local id = mesh:IsA("MeshPart") and (mesh :: MeshPart).MeshId
+	if not id or warmed[id] then
+		return
+	end
+	warmed[id] = true
+	local copy, aside, tool = mesh:Clone(), Instance.new("Folder"), Instance.new("Part")
+	copy.Parent = aside -- (aside is in no place: cutMesh drops what it makes)
+	tool.Size, tool.CFrame = Vector3.one, mesh.CFrame * CFrame.new(mesh.Size / 2)
+	task.spawn(function()
+		while cutsRunning >= CUTS_AT_ONCE / 2 do -- the other half stays free for hits
+			task.wait()
+		end
+		cutMesh(copy, { tool }, aside)
+		aside:Destroy()
+		tool:Destroy()
+	end)
+end
+
+-- Cut the box `cf`, `size` out of the look of `model` (a no-op for anything else).
+local function carve(model: Instance?, cf: CFrame, size: Vector3)
+	local look = model and model:IsA("Model") and model:FindFirstChild("Look")
+	if not look then
+		return
+	end
+	local m = model :: Model
+	local queue = carving[m]
+	if queue then
+		table.insert(queue, { cf, size })
+		return
+	end
+	queue = { { cf, size } }
+	carving[m] = queue
+	task.defer(function()
+		local origin = m:GetAttribute("Origin") :: CFrame
+		while #queue > 0 and m.Parent and look.Parent == m do
+			local boxes = {}
+			for _, c in queue do
+				local at = origin:ToObjectSpace(c[1])
+				local lo, hi = bounds(at, c[2])
+				table.insert(boxes, { snap(lo), snap(hi) })
+			end
+			table.clear(queue)
+			local cubes = {}
+			for _, b in join(boxes) do
+				local cf, size = origin * CFrame.new((b[1] + b[2]) / 2), b[2] - b[1] + Vector3.one * 0.02 -- a hair over: no faces left flush with the mesh's
+				local lo, hi = bounds(cf, size)
+				table.insert(cubes, { cf, size, lo, hi })
+			end
+			local left = 0
+			local meshes = look:GetChildren()
+			table.sort(meshes, function(a: any, b: any) -- the biggest first: its hole shows first
+				return (a:GetAttribute("Layer") or 0) > (b:GetAttribute("Layer") or 0)
+			end)
+			for _, mesh in meshes do
+				if not mesh:IsA("BasePart") then
+					continue
+				end
+				local lo, hi = bounds(mesh.CFrame, mesh.Size)
+				local grow = Vector3.one * LAYER_GAP * (mesh:GetAttribute("Layer") or 0)
+				local mine = {}
+				for _, c in cubes do
+					if c[3].X <= hi.X and c[4].X >= lo.X and c[3].Y <= hi.Y and c[4].Y >= lo.Y and c[3].Z <= hi.Z and c[4].Z >= lo.Z then
+						local tool = Instance.new("Part")
+						tool.Size, tool.CFrame = c[2] + grow, c[1]
+						tool.Color, tool.Material = mesh.Color, mesh.Material -- the faces a cut makes take the tool's
+						table.insert(mine, tool)
+					end
+				end
+				if #mine > 0 then
+					left += 1
+					task.spawn(function()
+						cutMesh(mesh, mine, look)
+						for _, tool in mine do
+							tool:Destroy()
+						end
+						left -= 1
+					end)
+				end
+			end
+			while left > 0 do
+				task.wait()
+			end
+			for _, mesh in look:GetChildren() do
+				if mesh:IsA("BasePart") and not mesh:GetAttribute("Cut") then
+					keepWhole(mesh)
+				end
+			end
+		end
+		carving[m] = nil
+	end)
+end
+
 -- Split every whole block/tile among `hits` into its pieces and return what the hit breaks: the
 -- untouched parts of `hits` plus the pieces in reach. Only the pieces that stay or fly are made:
 --  * `reach(cf, size, floor)`: a piece there is broken by the hit.
@@ -626,12 +1155,16 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 	for _, plan in plans do
 		local whole, parent, floor, cells = table.unpack(plan)
 		local piece = whole:GetAttribute("Piece")
+		local ghost = whole:GetAttribute("Ghost") ~= nil -- a skinned model's unseen cube: what goes is cut out of its look
 		local stay = {}
 		local list = {}
 		for _, c in cells do
 			if not c[5] then
 				table.insert(list, c)
 				continue
+			end
+			if ghost then
+				carve(parent, c[1], c[3])
 			end
 			-- swallowed whole: as many of its bricks as `keep` lets fly, from random spots in it
 			local count = c[4]
@@ -656,6 +1189,9 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 					continue
 				end
 			elseif c[2] and not c[6] and math.random() >= keep then
+				if ghost then
+					carve(parent, c[1], c[3]) -- (one that flies is cut when it is knocked out)
+				end
 				continue
 			end
 			local p = whole:Clone() -- keeps colour, material, surfaces, shadow
@@ -715,10 +1251,11 @@ local function shatter(hits: { BasePart }, standing: boolean?, inside: (BasePart
 end
 
 -- Skins: a kind can stand as a Blender model instead of its bricks: the model plus invisible boxes to
--- bump into and stand on, until a hit reaches it. Then it turns in place into the model's own cubes and
--- from there breaks, settles and mends like any structure; built again, it is the model again. A place
+-- bump into and stand on, until a hit reaches it. Then the boxes give way to the model's own cubes, unseen behind
+-- the model, and from there it breaks, settles and mends like any structure: a cube that breaks off shows and flies,
+-- and is cut out of the model (carve), which keeps its look round the hole. Built again, it is whole again. A place
 -- without the kit gets the kind's old bricks (KINDS) instead. Three kits: ReplicatedStorage.ArmyKit
--- (assets/army: the vehicles, cubes in CarVoxels), ReplicatedStorage.ArenaKit (assets/arena: Mayhem
+-- (assets/army: the vehicles, cubes in CarVoxels), ReplicatedStorage.ArenaKit (assets/arena: Clash
 -- Park's props and the boss lairs, cubes and boxes in ArenaVoxels) and ReplicatedStorage.Arena2Kit (assets/arena2: the
 -- rebuilt Arena's signs, gantry, huts..., Arena2Voxels; its terrain pieces do not break, see ArenaGround).
 -- Map.SKINS[kind] = { kit = "ArenaKit"? (default ArmyKit), pieces = { kit piece, ... }, paint = Color3?
@@ -800,20 +1337,36 @@ end
 local function buildSkin(kind: string, origin: CFrame, skin, kit: Instance, Voxels, zone: Instance)
 	local model = Instance.new("Model")
 	model.Name = kind
-	local total = 0
+	-- the meshes in a folder of their own: bricks (bulk, settle, knock) are the model's own parts, and only they are hit
+	local look = Instance.new("Folder")
+	look.Name = "Look"
+	-- ReplicatedStorage.KitFix[piece][colour]: a kit mesh re-made so CSG cuts it (assets/arena/union_colour.py: the
+	-- shop's trim), beside the old one, which live/ still uses (the place file is shared)
+	local fixes = game:GetService("ReplicatedStorage"):FindFirstChild("KitFix")
 	for _, piece in skin.pieces do
+		local fix = fixes and fixes:FindFirstChild(piece)
 		for _, mesh in kit[piece]:GetChildren() do
-			local p = mesh:Clone() :: BasePart
-			p.Anchored = true
+			local p = (fix and fix:FindFirstChild(mesh.Name) or mesh):Clone() :: BasePart
+			p.Anchored, p.CanQuery, p.CanTouch = true, false, false
 			p.CFrame = origin * (p:GetAttribute("Place") or CFrame.identity)
 			if p.Name == PAINT and skin.paint then
 				p.Color = skin.paint
 			end
-			p.Parent = model
+			warm(p)
+			p.Parent = look
 		end
-		local data = Voxels[piece]
-		total += #data.cells // 4 * (data.size or Voxels.size) ^ 3
 	end
+	-- meshes that overlap (a wall and its bricks, a frame and its door) are cut by the same cubes, and their cut faces
+	-- would fall in one plane and flicker: "Layer" (how many meshes are smaller) makes carve cut a bigger one deeper
+	local meshes = look:GetChildren()
+	table.sort(meshes, function(a: any, b: any)
+		return a.Size.X * a.Size.Y * a.Size.Z < b.Size.X * b.Size.Y * b.Size.Z
+	end)
+	for i, p in meshes do
+		p:SetAttribute("Layer", i - 1)
+	end
+	look.Parent = model
+	local boxes = {}
 	for _, b in skin.boxes do
 		local box = Instance.new("Part")
 		box.Name = "SkinBox"
@@ -822,21 +1375,18 @@ local function buildSkin(kind: string, origin: CFrame, skin, kit: Instance, Voxe
 		box:SetAttribute("SkinBox", true)
 		soften(kind, origin, box)
 		box.Parent = model
+		table.insert(boxes, box)
 	end
 	model:SetAttribute("Origin", origin)
-	model:SetAttribute("Total", total)
+	model:SetAttribute("Total", bulk(boxes))
 	model:SetAttribute("Skinned", true)
-	local boxes = {}
-	for _, p in model:GetChildren() do
-		if p.Name == "SkinBox" then
-			table.insert(boxes, p)
-		end
-	end
 	roomOf(model, origin, boxes)
 	model.Parent = zone
 end
 
--- A skinned structure a hit reached: the model and its boxes give way to its cubes, joined up like bricks.
+-- A skinned structure a hit reached: its boxes give way to its cubes, joined up like bricks. The cubes stay unseen
+-- ("Ghost": the transparency they show with) behind the meshes, which keep the model's look; a cube shows once it is
+-- knocked out, and what goes is cut out of the meshes (carve).
 local function unskin(model: Model)
 	local skin, kit, Voxels = skinned(model.Name)
 	if not (skin and kit and model:GetAttribute("Skinned")) then
@@ -844,9 +1394,10 @@ local function unskin(model: Model)
 	end
 	model:SetAttribute("Skinned", nil)
 	local origin = model:GetAttribute("Origin")
+	local look = model:FindFirstChild("Look")
 	local bricks, taken = {}, {}
 	for _, piece in skin.pieces do
-		local data, looks = Voxels[piece], kit[piece]
+		local data, swatches = Voxels[piece], kit[piece]
 		local size, oy, cells = data.size or Voxels.size, data.oy or 0, data.cells
 		for i = 1, #cells, 4 do
 			local at = Vector3.new(cells[i] * size, cells[i + 1] * size + oy, cells[i + 2] * size)
@@ -856,12 +1407,13 @@ local function unskin(model: Model)
 			end
 			taken[key] = true
 			local hex = data.colours[cells[i + 3]]
-			local look = looks:FindFirstChild(hex) :: BasePart?
-			local neon = look and look.Material == Enum.Material.Neon
+			local swatch = swatches:FindFirstChild(hex) :: BasePart?
+			local neon = swatch and swatch.Material == Enum.Material.Neon
 			local cube = block(Vector3.one * size, Vector3.zero, if hex == PAINT and skin.paint then skin.paint else Color3.fromHex(hex),
 				if neon then Enum.Material.Neon else skin.material or Enum.Material.SmoothPlastic, nil)
 			cube.CFrame = origin * CFrame.new(at)
-			cube.Transparency = if look then look.Transparency else 0
+			cube.Transparency = if look then 1 else (if swatch then swatch.Transparency else 0)
+			cube:SetAttribute("Ghost", if look then (if swatch then swatch.Transparency else 0) else nil)
 			soften(model.Name, origin, cube)
 			if size > BRICK then
 				cube:SetAttribute("Piece", Vector3.one * BRICK)
@@ -871,7 +1423,9 @@ local function unskin(model: Model)
 	end
 	link(bricks, origin)
 	for _, child in model:GetChildren() do
-		child:Destroy()
+		if child ~= look then
+			child:Destroy()
+		end
 	end
 	for _, cube in bricks do
 		cube.Parent = model
@@ -1001,6 +1555,12 @@ local flyLeft: number? = nil -- set by Map.sweep: how many more knocked bricks m
 local function knock(cube: BasePart, from: Vector3, power: number)
 	Map.broken += 1
 	local offset = cube.Position - from
+	local ghost = cube:GetAttribute("Ghost")
+	if ghost then -- out of a skinned model (unskin): it shows, and leaves its hole in the model
+		cube:SetAttribute("Ghost", nil)
+		cube.Transparency = ghost
+		carve(cube.Parent, cube.CFrame, cube.Size)
+	end
 	unlink(cube)
 	if flyLeft then
 		if flyLeft <= 0 then
@@ -1505,7 +2065,7 @@ function KINDS.Steps(add)
 	end
 end
 
--- Mayhem Park 2.0: the arena's props as Blender models (assets/arena/build.py, ReplicatedStorage.ArenaKit),
+-- Clash Park 2.0: the arena's props as Blender models (assets/arena/build.py, ReplicatedStorage.ArenaKit),
 -- each breaking into its own cubes; without the kit the old bricks of the kind named last stand in.
 -- One house or oak model makes a street or a park: each kind paints the stand-in colour its own way.
 arenaSkin("Statue", "Arena_Statue", "Statue", nil, Enum.Material.Marble)

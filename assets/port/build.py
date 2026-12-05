@@ -313,9 +313,9 @@ def hull():
         if n.dot(want) < 0:
             f.normal_flip()
     # name on both sides near the bow and on the transom (made up, no real line)
-    p.text("MAYHEM STAR", 3, (36, 2.5, -20), (-1, 0, 0), (0, 1, 0), WHITE)
-    p.text("MAYHEM STAR", 3, (36, 2.5, 20), (1, 0, 0), (0, 1, 0), WHITE)
-    p.text("MAYHEM STAR", 2.2, (STERN, 3.5, 0), (0, 0, 1), (0, 1, 0), WHITE)
+    p.text("CLASH STAR", 3, (36, 2.5, -20), (-1, 0, 0), (0, 1, 0), WHITE)
+    p.text("CLASH STAR", 3, (36, 2.5, 20), (1, 0, 0), (0, 1, 0), WHITE)
+    p.text("CLASH STAR", 2.2, (STERN, 3.5, 0), (0, 0, 1), (0, 1, 0), WHITE)
     p.text("DOCK 7", 1.6, (STERN, 0.6, 0), (0, 0, 1), (0, 1, 0), WHITE)
     # rudder and propeller under the stern
     p.box((6, 10, 0.8), (STERN - 5, -13, 0), HULL_RED, bevel=0.2)
