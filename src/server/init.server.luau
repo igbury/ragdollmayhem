@@ -4563,7 +4563,11 @@ if MAP_ON.FACTORY then
 	end
 end
 Map.build(hazard)
-require(script.Christmas).start() -- snow on the grass, the tree and the other holiday props
+local Christmas = require(script.Christmas)
+Christmas.start() -- snow on the grass, the tree and the other holiday props
+if Christmas.spawn and SPAWNS.ARENA.Position.Magnitude < 12 then
+	SPAWNS.ARENA = Christmas.spawn -- the Arena spawn (0, 5, 0) is where the tree stands
+end
 require(script.Pools).start({ -- the acid, lava and electric pools between the launch ramp and the ruins
 	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
 	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,

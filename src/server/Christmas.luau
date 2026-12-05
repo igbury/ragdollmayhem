@@ -15,6 +15,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Christmas = {}
+Christmas.spawn = nil :: CFrame? -- where Arena players appear while the tree stands on their old spot
 local ON = true
 
 local GRASS = { ["5DAE34"] = "EEF2F7", ["57A630"] = "E2EAF2", ["4B9230"] = "D6E0EA" } -- ArenaGround's greens -> snow, light to shade
@@ -166,6 +167,9 @@ local function put(piece: string, cf: CFrame)
 		local p = mesh:Clone() :: BasePart
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 		p.CFrame = cf * (p:GetAttribute("Place") :: CFrame? or CFrame.identity)
+		if piece == "X_Tree" then
+			p.CastShadow = false -- its boughs threw a dark blot over the plaza
+		end
 		p.Parent = model
 	end
 	model.Parent = folder
@@ -248,6 +252,14 @@ local function decorate()
 			local h = (7 + 37 * t) / 46
 			return 13 * (1 - (h - 0.14) / 0.86 * 0.84) + 0.6
 		end, 4.5, 80)
+		Christmas.spawn = CFrame.lookAt(tree.Position + Vector3.new(0, 5, 24), tree.Position + Vector3.new(0, 5, 0)) -- in front of it, not in it
+		local glow = Instance.new("Part") -- warm light round the foot of the tree
+		glow.Name, glow.Anchored, glow.Transparency, glow.CanCollide, glow.CanQuery, glow.CanTouch = "TreeGlow", true, 1, false, false, false
+		glow.Size, glow.Position = Vector3.new(1, 1, 1), tree.Position + Vector3.new(0, 9, 0)
+		local warm = Instance.new("PointLight")
+		warm.Color, warm.Range, warm.Brightness, warm.Shadows = Color3.fromHex("FFD9A0"), 30, 1.4, false
+		warm.Parent = glow
+		glow.Parent = folder
 		local star = Instance.new("Part")
 		star.Name, star.Anchored, star.Transparency, star.CanCollide, star.CanQuery = "StarLight", true, 1, false, false
 		star.Size, star.Position = Vector3.new(1, 1, 1), tree.Position + Vector3.new(0, 49, 0)
