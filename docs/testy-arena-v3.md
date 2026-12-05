@@ -6,7 +6,7 @@ Stan na 5.12.2026. Opis mapy: `docs/mapa-arena-v3.md`. Metoda pomiarów FPS jak 
 
 Zrobione 5.12.2026: gałąź wmergowana do `main` (PR #19), kod przez Rojo we wspólnym place (Ragdoll Clash), kit `Arena2Kit.glb` zaimportowany jako grupa i zainstalowany (`ReplicatedStorage.Arena2Kit`, 181 siatek). Żeby testować poza Studio, place trzeba jeszcze opublikować.
 
-4. Poza Studio nowy kod (`src/`) dostaje **tylko konto nxmv3** (`TESTER` w `src/WhichBuild.luau`). Testy na telefonie robi więc nxmv3, chyba że zmienimy `TESTER`.
+Poza Studio nowy kod (`src/`) dostaje **tylko konto nxmv3** (`TESTER` w `src/WhichBuild.luau`). Testy na telefonie robi więc nxmv3, chyba że zmienimy `TESTER`.
 
 ## Co już sprawdzone (Studio, lokalny plik)
 
