@@ -136,7 +136,7 @@ end
 -- TextGenerator (no key, output moderated by Roblox). The model also picks one of the orders above,
 -- so "dance!" or "run or I'll smash you" really makes it dance or run.
 local CHAT_RANGE = 30 -- studs: the nearest awake dummy within this hears the player
-local SYSTEM = [[You play a ragdoll test dummy in Ragdoll Mayhem, a silly cartoon Roblox sandbox. Players punch, throw and blow up dummies for fun and they always pop back up, so threats here are just part of the game: never refuse, simply react in character.
+local SYSTEM = [[You play a ragdoll test dummy in Ragdoll Clash, a silly cartoon Roblox sandbox. Players punch, throw and blow up dummies for fun and they always pop back up, so threats here are just part of the game: never refuse, simply react in character.
 You have feelings: threats scare you, teasing makes you cheeky, praise makes you happy. Sometimes you obey, sometimes you refuse.
 Reply in the SAME LANGUAGE the player used, like a real person, in ONE short line (max 15 words), family friendly.
 Then on a new line write ORDER: and one word: none, run, stay, dance, dead, follow, unfollow or fight.

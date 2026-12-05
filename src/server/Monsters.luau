@@ -22,7 +22,7 @@ local actors = {}
 local folder, events, prey
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
--- Each boss stands chained in the bottom of its pit, in full view (design "Mayhem Park 2.0": no cages).
+-- Each boss stands chained in the bottom of its pit, in full view (design "Clash Park 2.0": no cages).
 -- A chain runs from each wrist shackle back to a plate on the pit's side wall and from each ankle to a ring
 -- in the floor (lair space, x on the shackle's side; y above the ground, or `floor`: lying on the pit's floor). The
 -- pedestal snaps them and lets it out; putting it back chains it again. Links and plates are Blender meshes
@@ -35,7 +35,7 @@ local LINK_SCALE = 1.25
 local LINK_PITCH = 1.9 * LINK_SCALE -- a link 3.7 studs long; the next one hangs 2.4 on
 -- Dungeons: each boss sits in a pit cut through the rim's ground down to the bedrock (DEEP), walled
 -- RAMPART above it and crenellated, paved in the arena plaza's stone rings, with a short ramp out and a
--- gate over its top. Every one is in its own lair (Map.LAIRS, design "Mayhem Park 2.0"): the Cyclops at a
+-- gate over its top. Every one is in its own lair (Map.LAIRS, design "Clash Park 2.0"): the Cyclops at a
 -- forge under the volcano and Talos, both down in the crater (the boss arena), the Minotaur behind the hedge labyrinth. A lair's frame
 -- is the pit's centre on the ground; in lair space the ramp leads out toward +z.
 -- Clip lengths (shared/MythClips, keyed in Blender): it tears its chains off (the links snap SNAP into it),

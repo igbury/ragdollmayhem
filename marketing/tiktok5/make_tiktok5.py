@@ -46,8 +46,8 @@ BEATS = [
          voice="[shouts] And the volcano ERUPTS!",
          titles=[("VOLCANO!", 580, 160, R, 0.0)], sfx=[("eruption", 0.0, 0.45), ("impact", 0.0, 0.35)]),
     dict(src=RAW / "volcano.mp4", ss=10.5, speed=1.0, min=2.4,
-         voice="[excited] Play Ragdoll Mayhem on Roblox!",
-         titles=[("RAGDOLL", 420, 150, Y, 0.0), ("MAYHEM", 570, 150, Y, 0.1), ("PLAY NOW!", 730, 120, G, 0.4)],
+         voice="[excited] Play Ragdoll Clash on Roblox!",
+         titles=[("RAGDOLL", 420, 150, Y, 0.0), ("CLASH", 570, 150, Y, 0.1), ("PLAY NOW!", 730, 120, G, 0.4)],
          sfx=[("boom", 0.0, 0.4)]),
 ]
 MUSIC = ("Epic high energy disaster trailer hype beat, 150 BPM, huge punchy trap drums, distorted 808 bass, "

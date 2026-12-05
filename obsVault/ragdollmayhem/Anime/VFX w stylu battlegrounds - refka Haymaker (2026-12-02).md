@@ -4,7 +4,7 @@ aliases:
   - Refka Haymaker
   - Styl efektów battlegrounds
 type: analiza
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-02
 status: obejrzana klatka po klatce (511 klatek), przepis wdrożony w finisherze v6 (assets/vfx/anime_fx.py), czeka na ocenę Agora
 tags:

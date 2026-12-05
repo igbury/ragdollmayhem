@@ -15,7 +15,7 @@ tags:
 # Anime: wszystko w jednym miejscu
 
 > [!info] Przeniesione z Throw a Lasso (2026-12-01)
-> Ten folder przyszedł z vaulta Throw a Lasso (gałąź `claude/rozbudowa-referencja` w repo `throwalasso`, oryginał tam został). Ścieżki do kodu (`AnimeFx.luau`, `AnimeDemoV2.luau`, `tools/textures/build_anime_textures.py`, `assets/textures`) dotyczą **tamtego repo**, nie Ragdoll Mayhem. Zasady specyficzne dla Throw a Lasso (bez Neonu, styl Grow an Egg, motyw lassa, Lucky Throw) nie obowiązują tu automatycznie: Ragdoll Mayhem ma własny, komiksowy styl. Notatki o samym Throw a Lasso są w folderze `Throw Lasso`. Pierwsze użycie tej wiedzy w Ragdoll Mayhem: [[Finisher - deszcz mieczy - analiza referencji]].
+> Ten folder przyszedł z vaulta Throw a Lasso (gałąź `claude/rozbudowa-referencja` w repo `throwalasso`, oryginał tam został). Ścieżki do kodu (`AnimeFx.luau`, `AnimeDemoV2.luau`, `tools/textures/build_anime_textures.py`, `assets/textures`) dotyczą **tamtego repo**, nie Ragdoll Clash. Zasady specyficzne dla Throw a Lasso (bez Neonu, styl Grow an Egg, motyw lassa, Lucky Throw) nie obowiązują tu automatycznie: Ragdoll Clash ma własny, komiksowy styl. Notatki o samym Throw a Lasso są w folderze `Throw Lasso`. Pierwsze użycie tej wiedzy w Ragdoll Clash: [[Finisher - deszcz mieczy - analiza referencji]].
 
 > [!summary] Od czego zacząć
 > Rzut lassem idzie w stronę anime. Zwykłe rzuty dostają efekty rosnące z siłą rzutu. Pełne animacje są tylko przy **Lucky Throw** (ok. 1%, szczegóły do ustalenia). Zacznij od instrukcji [[Animacja rzutu - kierunek anime]], a resztę doczytaj według tabeli niżej.

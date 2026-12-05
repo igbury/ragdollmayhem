@@ -4,7 +4,7 @@ aliases:
   - Deszcz mieczy
   - Finisher z kopułą portali
 type: animation-reference
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-01
 status: w grze (build dev) jako ult HEAVEN'S ARMORY, wszystkie 5 etapów zrobione (v8, dźwięk i aura przyjęte przez Agora); zostaje test na prawdziwym telefonie, ID passa i wydanie do live
 tags:
@@ -131,7 +131,7 @@ Zasady z [[VFX - jak robic efekty zeby pasowaly]] i [[Animacja rzutu - kierunek 
 | Pierwsza klatka bez zacięć | Wszystko zbudowane i wczytane przed startem (`PreloadAsync`), kosmiczne/dalekie części wstawione do świata wcześniej. | Jowisz: „przejście nierówne” |
 | Błyski | Ostrzeżenie o szybkich błyskach w opisie gry; unikać serii czerwonych błysków na cały ekran. | [[Animacja rzutu - kierunek anime]] |
 
-## Co już jest w Ragdoll Mayhem
+## Co już jest w Ragdoll Clash
 
 - Potok Blender → wypieczony ruch: `assets/menu/play_intro.py` → `src/client/PlayIntro.luau` (root, 14 stawów, kamera, FOV, 30 kl./s), odtwarzanie na awatarze gracza (`MenuPuppet.luau`).
 - Manekiny R15 z ragdollem (`src/shared/Ragdoll.luau`), gwiazdki KO (`KoStars.luau`), odczucie trafień (`HitFeel.luau`).

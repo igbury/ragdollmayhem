@@ -1,4 +1,4 @@
-"""Comic jetpack for Ragdoll Mayhem: built only from closed boxes (12 tris each) so the game's destruction can cut
+"""Comic jetpack for Ragdoll Clash: built only from closed boxes (12 tris each) so the game's destruction can cut
 every detail into cubes.
 
 Run in the live Blender (MCP: exec this file, then build()) or headless:

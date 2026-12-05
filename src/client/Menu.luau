@@ -874,6 +874,18 @@ local viewport = new("ViewportFrame", sceneP.content, {
 local caption = new("Frame", sceneP.overlay, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(0.5, 0, 0, 40), BackgroundColor3 = YELLOW, Rotation = -2 })
 stroke(caption, 3)
 letters(caption, player.DisplayName, { Position = UDim2.fromScale(0.05, 0.12), Size = UDim2.fromScale(0.9, 0.76), TextColor3 = BLACK })
+-- a standing "like the game" sticker, bottom-right of the scene: no popup, seen on every visit
+-- (client/LikePrompt asks in the game; nothing is given for a like, Roblox forbids that)
+local likeSticker = new("Frame", sceneP.overlay, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -6), Size = UDim2.new(0.55, 0, 0, 58), Rotation = 4, BackgroundTransparency = 1, ZIndex = 5 })
+new("Frame", likeSticker, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(4, 5), BackgroundColor3 = BLACK, ZIndex = 5 })
+local likeFace = new("Frame", likeSticker, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = YELLOW, ZIndex = 5 })
+stroke(likeFace, 3)
+letters(likeFace, "👍 LIKE = MORE WEAPONS!", { Position = UDim2.fromScale(0.05, 0.06), Size = UDim2.fromScale(0.9, 0.56), TextColor3 = BLACK, ZIndex = 5 })
+letters(likeFace, "NEW ONES IN EVERY UPDATE", { Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.3), TextColor3 = BLACK, ZIndex = 5 })
+local likeScale = new("UIScale", likeSticker, {})
+table.insert(tickers, function(t: number)
+	likeScale.Scale = 1 + 0.04 * math.sin(t * 3) -- a slow pulse, so the eye finds it
+end)
 local puppet = nil
 task.spawn(function()
 	local char = player.Character or player.CharacterAdded:Wait()

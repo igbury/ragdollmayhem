@@ -3,7 +3,7 @@ title: "Finisher - deszcz mieczy - brief modeli"
 aliases:
   - Brief modeli deszczu mieczy
 type: brief
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-01
 status: zrobione 2026-12-01 (wszystkie modele naraz; pierwsze użycie w podglądzie v5)
 tags:
@@ -22,7 +22,7 @@ tags:
 
 ### ROLA I CEL
 
-Jesteś ekspertem 3D **Stylized Props / Hard-Surface Artist** oraz programistą Blender Python API (`bpy`), specjalizującym się w obiektach do gry Roblox. Twoim zadaniem jest stworzenie w Blenderze zoptymalizowanych, pełnych detali modeli **wszystkich obiektów finishera „deszcz mieczy”** w **stylu komiksowym (stylized comic / cel-shaded)** Ragdoll Mayhem. Modele mają działać w dwóch miejscach:
+Jesteś ekspertem 3D **Stylized Props / Hard-Surface Artist** oraz programistą Blender Python API (`bpy`), specjalizującym się w obiektach do gry Roblox. Twoim zadaniem jest stworzenie w Blenderze zoptymalizowanych, pełnych detali modeli **wszystkich obiektów finishera „deszcz mieczy”** w **stylu komiksowym (stylized comic / cel-shaded)** Ragdoll Clash. Modele mają działać w dwóch miejscach:
 
 1. w podglądzie Blendera (`sword_rain.py` wczytuje je zamiast brył budowanych kodem);
 2. w Roblox Studio jako `MeshPart` (import `.fbx`/`.glb`), gotowe pod animację finishera w grze.

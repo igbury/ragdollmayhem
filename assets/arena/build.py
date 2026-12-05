@@ -1,4 +1,4 @@
-# Mayhem Park 2.0: the arena's props and the three boss lairs' set pieces, modelled in code in the
+# Clash Park 2.0: the arena's props and the three boss lairs' set pieces, modelled in code in the
 # kit's comic style (assets/army/build.py: chunky bevelled shapes, flat saturated colours, a black
 # inverted-hull outline). Run headless:
 #   blender -b --factory-startup -P assets/arena/build.py
@@ -128,7 +128,7 @@ def done(p):
 # ---------------------------------------------------------------- the plaza ------------------
 def statue():
     """The plaza's hero: a marble ragdoll dummy on a stepped plinth, one fist punched at the sky, the
-    other on its hip, a red cape flying behind and a gold laurel; a gold MAYHEM plaque in front."""
+    other on its hip, a red cape flying behind and a gold laurel; a gold CLASH plaque in front."""
     p = Piece("Arena_Statue", exact=True, outline=BIG)
     p.box((13, 1.2, 13), (0, 0.6, 0), STONE_D, bevel=0.25)
     p.box((10.6, 1.0, 10.6), (0, 1.7, 0), STONE, bevel=0.2)
@@ -136,7 +136,7 @@ def statue():
     p.box((8.1, 0.45, 8.1), (0, 6.55, 0), GOLD, bevel=0.08)
     p.box((9.0, 0.8, 9.0), (0, 7.6, 0), STONE_L, bevel=0.2)
     p.box((5.2, 1.8, 0.24), (0, 4.4, -4.08), GOLD, bevel=0.08)
-    text_z(p, "MAYHEM", 4.4, 0.12, (0, 4.4, -4.26), INK, -1)
+    text_z(p, "CLASH", 4.4, 0.12, (0, 4.4, -4.26), INK, -1)
     for s in (-1, 1):  # corner urns on the lower step
         p.cyl(1.0, 0.9, (s * 4.6, 2.65, -4.6), STONE_L, d2=1.5, segs=12)
         p.ball((1.1, 0.9, 1.1), (s * 4.6, 3.3, -4.6), LEAF_L, segs=10, rings=6)
@@ -262,7 +262,7 @@ def ad_column():
 
 def gate():
     """The park gate on each path out: brick pillars at x +-8 with stone caps and lanterns, an iron
-    arch between them and a hanging MAYHEM PARK sign, readable from both sides."""
+    arch between them and a hanging CLASH PARK sign, readable from both sides."""
     p = Piece("Arena_Gate", exact=True, outline=BIG)
     for s in (-1, 1):
         x = s * 8
@@ -289,7 +289,7 @@ def gate():
     p.box((9.8, 0.24, 0.42), (0, 11.05, 0), RED, bevel=0.04)
     p.box((9.8, 0.24, 0.42), (0, 8.95, 0), RED, bevel=0.04)
     for side in (-1, 1):
-        text_z(p, "MAYHEM PARK", 8.4, 0.1, (0, 10.0, side * 0.23), RED, side)
+        text_z(p, "CLASH PARK", 8.4, 0.1, (0, 10.0, side * 0.23), RED, side)
     return done(p)
 
 

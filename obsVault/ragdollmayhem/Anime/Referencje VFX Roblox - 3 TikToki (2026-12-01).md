@@ -1,7 +1,7 @@
 ---
 title: "Referencje VFX Roblox - 3 TikToki (2026-12-01)"
 type: analiza
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-01
 tags:
   - vfx

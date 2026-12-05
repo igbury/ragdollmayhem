@@ -1,7 +1,7 @@
 ---
 title: "VFX w Blenderze - styl komiksowy (do opracowania)"
 type: plan
-project: Ragdoll Mayhem
+project: Ragdoll Clash
 created: 2026-12-01
 status: biblioteka v1 zrobiona i sprawdzona renderami (2026-12-01), dalsze punkty do zrobienia
 tags:
@@ -14,7 +14,7 @@ tags:
 # VFX w Blenderze w stylu komiksowym: do opracowania
 
 > [!todo] Zadanie od Agora (2026-12-01)
-> Trzeba poświęcić dużo czasu, żeby opracować, jak tworzyć VFX w Blenderze w pasującym stylu (tym razem **komiksowym**, styl Ragdoll Mayhem), i ogólnie jak sprawić, żeby Claude był w stanie takie rzeczy w Blenderze tworzyć. Agor zlecił to po obejrzeniu podglądu v2 finishera [[Finisher - deszcz mieczy - analiza referencji]].
+> Trzeba poświęcić dużo czasu, żeby opracować, jak tworzyć VFX w Blenderze w pasującym stylu (tym razem **komiksowym**, styl Ragdoll Clash), i ogólnie jak sprawić, żeby Claude był w stanie takie rzeczy w Blenderze tworzyć. Agor zlecił to po obejrzeniu podglądu v2 finishera [[Finisher - deszcz mieczy - analiza referencji]].
 
 ## Skąd to zadanie
 

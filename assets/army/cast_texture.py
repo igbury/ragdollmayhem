@@ -52,7 +52,7 @@ def base(rng):
 
 MARKERS = [(32, 64, 190), (200, 36, 40), (30, 30, 34), (32, 120, 60), (110, 50, 150), (230, 120, 20)]
 WORDS = ["GET WELL SOON!", "Mom", "Jake", "Lily <3", "Ouch!", "Sam", "Max", "Grandpa", "Feel better!",
-         "Zoe", "Leo", "BFF", "Tough guy!", "Nina", "Coach", "Owen", "Ava", "Ragdoll Mayhem!", "Heal fast!"]
+         "Zoe", "Leo", "BFF", "Tough guy!", "Nina", "Coach", "Owen", "Ava", "Ragdoll Clash!", "Heal fast!"]
 
 
 def doodle(d, rng, x, y, col):

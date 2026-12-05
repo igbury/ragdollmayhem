@@ -1,7 +1,8 @@
 -- The asks, each a comic card top centre, gone after SHOW_TIME (or on OK):
 --  * like: "like the game?" Nothing is locked behind it and nothing is given for it (Roblox forbids
---    rewarding likes, and cannot check one anyway). Shown at 3 minutes and at an hour of saved play
---    time (StatPlaytime, server/Progress: time in a map, not in the menu).
+--    rewarding likes, and cannot check one anyway). Shown at 3, 15 and 60 minutes of saved play
+--    time (StatPlaytime, server/Progress: time in a map, not in the menu), and after the session's
+--    first disaster; never twice within 5 minutes. The menu also has a standing LIKE sticker (client/Menu).
 --  * favorite: Roblox's own favorite prompt, so the game is in their Favorites tomorrow. Nothing
 --    given for it either. Asked once, ever (the marks below).
 --  * group: Roblox's join prompt for the game's group, whose members get the FROST GUN
@@ -98,13 +99,19 @@ local function show(title: string, body: string, ok: boolean): () -> ()
 	return close
 end
 
+local lastLike = -math.huge
 local function like()
-	show("HAVING FUN? 👍", "A like on the game page really helps us keep adding weapons!", true)
+	if os.clock() - lastLike < 300 then
+		return -- asked a moment ago (the marks and a disaster can come close together)
+	end
+	lastLike = os.clock()
+	-- "more weapons" for everyone in updates, never a reward for this player (Roblox forbids that)
+	show("LIKE = MORE WEAPONS! 👍", "Every like on the game page brings new weapons in the next updates!", true)
 end
 
 local function favorite()
 	-- (no GetFavorite check: it needs PromptAllowInventoryReadAccess, a scarier prompt than this one)
-	local close = show("ADD US TO FAVORITES ⭐", "Find Ragdoll Mayhem in one tap next time you play!", false)
+	local close = show("ADD US TO FAVORITES ⭐", "Find Ragdoll Clash in one tap next time you play!", false)
 	pcall(AvatarEditorService.PromptSetFavorite, AvatarEditorService, game.PlaceId, Enum.AvatarItemType.Asset, true)
 	AvatarEditorService.PromptSetFavoriteCompleted:Once(close)
 end
@@ -130,6 +137,7 @@ local ASKS = {
 	{ run = like, at = 180, owned = math.huge },
 	{ run = favorite, at = 300, owned = 2 },
 	{ run = group, at = 420, owned = 3 },
+	{ run = like, at = 900, owned = math.huge },
 	{ run = like, at = 3600, owned = math.huge },
 }
 local function owned(): number
@@ -141,6 +149,15 @@ local function owned(): number
 	end
 	return n
 end
+local function later(run: () -> (), delay: number)
+	task.delay(delay, function() -- after the buy's own pop, and never over the tutorial's lines
+		while player:GetAttribute("Tutorial") ~= false do
+			player:GetAttributeChangedSignal("Tutorial"):Wait()
+			task.wait(5) -- its closing line (client/TutorialHud) has the card's spot for 4 s
+		end
+		run()
+	end)
+end
 local done = {}
 local lastPlayed, lastOwned = player:GetAttribute("StatPlaytime") or 0, owned()
 local function check(played: number, have: number)
@@ -148,18 +165,22 @@ local function check(played: number, have: number)
 		local crossed = (lastPlayed < ask.at and played >= ask.at) or (lastOwned < ask.owned and have >= ask.owned)
 		if crossed and not done[ask] then
 			done[ask] = true
-			task.delay(1, function() -- after the buy's own pop, and never over the tutorial's lines
-				while player:GetAttribute("Tutorial") ~= false do
-					player:GetAttributeChangedSignal("Tutorial"):Wait()
-					task.wait(5) -- its closing line (client/TutorialHud) has the card's spot for 4 s
-				end
-				ask.run()
-			end)
+			later(ask.run, 1)
 			break -- one at a time; a later one waits for its own mark
 		end
 	end
 	lastPlayed, lastOwned = played, have
 end
+
+-- the first disaster's REPORT (client/Disasters summary, bottom of the screen): the game's biggest
+-- show has just ended, the best moment to ask. Once a session.
+local disaster: RBXScriptConnection
+disaster = (game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("Disaster") :: RemoteEvent).OnClientEvent:Connect(function(what)
+	if what == "summary" then
+		disaster:Disconnect()
+		later(like, 2)
+	end
+end)
 
 player:GetAttributeChangedSignal("StatPlaytime"):Connect(function()
 	check(player:GetAttribute("StatPlaytime") or 0, lastOwned)

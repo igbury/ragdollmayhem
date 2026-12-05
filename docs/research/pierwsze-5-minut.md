@@ -1,4 +1,4 @@
-# Ragdoll Mayhem: pierwsze 5 minut, game feel i retencja
+# Ragdoll Clash: pierwsze 5 minut, game feel i retencja
 
 Research z 26.11.2026. Liczby z blogów i forów to reguły kciuka, nie standard: trzeba je
 skalibrować na własnych danych (funnel, Experiments). Wszystkie cytaty są krótkie.
@@ -127,7 +127,7 @@ skalibrować na własnych danych (funnel, Experiments). Wszystkie cytaty są kr�
 25. **Goat Simulator**: każda głupota daje unoszący się wynik i mnożnik combo, więc chaos staje się
     mierzalny. Śmieszne bugi zostają, crashe się naprawia. Liczy się to, co dzieje się między punktem A a B.
 
-## 3) Co zastosować w Ragdoll Mayhem
+## 3) Co zastosować w Ragdoll Clash
 
 Kolejność według wpływu na D1 i kosztu. Stan obecny ustaliłem z kodu tylko do odczytu:
 `src/server/Funnels.luau`, `src/client/Fx.luau`, `src/server/Tutorial.luau`.
