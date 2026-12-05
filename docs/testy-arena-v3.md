@@ -4,11 +4,8 @@ Stan na 5.12.2026. Opis mapy: `docs/mapa-arena-v3.md`. Metoda pomiarów FPS jak 
 
 ## Zanim cokolwiek da się przetestować poza Studio
 
-Nowa Arena jest tylko na gałęzi `arena-rebuild`, niezacommitowana. Wspólny place (Ragdoll Clash) nie ma ani jej kodu, ani modeli, więc publikacja w tym stanie niczego z niej nie wypuszcza.
+Zrobione 5.12.2026: gałąź wmergowana do `main` (PR #19), kod przez Rojo we wspólnym place (Ragdoll Clash), kit `Arena2Kit.glb` zaimportowany jako grupa i zainstalowany (`ReplicatedStorage.Arena2Kit`, 181 siatek). Żeby testować poza Studio, place trzeba jeszcze opublikować.
 
-1. Zacommitować gałąź i wmergować ją do `main`.
-2. Rojo do wspólnego place (najpierw sprawdzić, czy w place nie ma niewypchniętych skryptów kolegi).
-3. We wspólnym place: File > Import 3D `assets/arena2/Arena2Kit.glb`, twórca **grupa** 1109456163, potem `assets/arena2/install.luau` w trybie Edit. Zapisać i opublikować.
 4. Poza Studio nowy kod (`src/`) dostaje **tylko konto nxmv3** (`TESTER` w `src/WhichBuild.luau`). Testy na telefonie robi więc nxmv3, chyba że zmienimy `TESTER`.
 
 ## Co już sprawdzone (Studio, lokalny plik)

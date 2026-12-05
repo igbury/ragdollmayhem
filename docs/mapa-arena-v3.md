@@ -48,7 +48,7 @@ Legowiska bossów stawia `Monsters` w `workspace.MythYard` (klient szuka tej naz
 
 `assets/arena2/build.py`, potem `export.py`, oba w otwartym Blenderze przez MCP. Wynik: `Arena2Kit.glb` (26 elementów, 181 siatek, 84 tys. trójkątów, najwięcej 6,2 tys. na siatkę), `manifest.json`, `install.luau` i dwa pliki Luau wyżej.
 
-**Wdrożenie do wspólnego place (raz, jeszcze niezrobione):**
+**Wdrożenie do wspólnego place (zrobione 5.12.2026: kod z main przez Rojo, kit zaimportowany jako grupa, 181 z 181 siatek w `ReplicatedStorage.Arena2Kit`; przy nowej wersji kitu powtórzyć):**
 1. File > Import 3D, `assets/arena2/Arena2Kit.glb`, do Workspace jako jeden model. Twórca: **grupa** 1109456163, jak przy starym ArenaKit. Rig Type: No Rig, File Dimensions: Studs, Merge Meshes wyłączone, Anchored i Insert Using Scene Position włączone.
 2. W trybie edycji uruchom `assets/arena2/install.luau` (znajdzie model o nazwie `Arena2Kit`, `Arena2` albo `Scene`). Siatki trafią do `ReplicatedStorage.Arena2Kit`.
 3. Zapisz place.
