@@ -21,6 +21,10 @@ Christmas.spawn = nil :: CFrame? -- where Arena players appear while the tree st
 Christmas.tutorial = nil :: { player: CFrame, dummy: Vector3 }?
 local ON = true
 
+-- our snow: MaterialVariant MaterialService.XmasSnow (default.project.json; maps from assets/xmas/snow_texture.py,
+-- in the group). A script in a running game may not make one, so it comes with the place; only what this module
+-- turns to snow wears it (the caps, the snowy grass), the rest of the game keeps Roblox's Snow.
+local SNOW = if game:GetService("MaterialService"):FindFirstChild("XmasSnow") then "XmasSnow" else ""
 local GRASS = { ["5DAE34"] = "EEF2F7", ["57A630"] = "E2EAF2", ["4B9230"] = "D6E0EA" } -- ArenaGround's greens -> snow, light to shade
 local BULBS = { "FF2A3A", "2AFF6A", "3AA0FF", "FFD23A" }
 
@@ -28,7 +32,7 @@ local function snowy(p: Instance): boolean
 	if p:IsA("BasePart") then
 		local to = GRASS[p.Color:ToHex():upper()]
 		if to then
-			p.Color, p.Material = Color3.fromHex(to), Enum.Material.Snow
+			p.Color, p.Material, p.MaterialVariant = Color3.fromHex(to), Enum.Material.Snow, SNOW
 			return true
 		end
 	end
@@ -37,7 +41,6 @@ end
 
 -- snow on top of things -------------------------------------------------------------
 local CAP = Color3.fromHex("F4F8FC")
-local SNOW_MAPS = { color = "", normal = "", roughness = "" } -- rbxassetid:// of assets/xmas/snow/*.png; "" = Roblox's own Snow
 local INK = { ["000000"] = true } -- the kit's black outline shells: their copy stays black, so the snow has an outline too
 local NO_SNOW = { "Peak", "Volcano", "Cliff", "Basalt", "Meteor", "Lava", "Pool", "Acid", "Road", "Paint", "Christmas", "Ring", "Helipad", "Fountain" }
 local NO_MAT = { [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Snow] = true }
@@ -67,7 +70,7 @@ local function tuft(p: BasePart)
 	c.Name, c.Shape = "Snowcap", Enum.PartType.Ball
 	c:SetAttribute("Snowcap", true)
 	c.Size = Vector3.new(s.X * 1.4, s.X * 0.7, s.Z * 1.4)
-	c.Color, c.Material = CAP, Enum.Material.Snow
+	c.Color, c.Material, c.MaterialVariant = CAP, Enum.Material.Snow, SNOW
 	c.CFrame = CFrame.new(p.Position + Vector3.new(0, s.Y / 2 + 0.05, 0))
 	c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.Massless, c.CastShadow = false, false, false, false, true, false
 	local weld = Instance.new("WeldConstraint")
@@ -187,7 +190,7 @@ local function cap(p: BasePart)
 		up = (if s.Y > 1.6 * wide then 0.035 else 0.12) * s.Y
 	end
 	if not INK[p.Color:ToHex():upper()] then
-		c.Color, c.Material = CAP, Enum.Material.Snow -- XmasSnow when its maps are uploaded (below)
+		c.Color, c.Material, c.MaterialVariant = CAP, Enum.Material.Snow, SNOW
 		if c:IsA("MeshPart") then
 			(c :: MeshPart).TextureID = ""
 		end
@@ -499,15 +502,6 @@ function Christmas.start()
 			task.wait(if #queue > 0 then 0 else 1)
 		end
 	end)
-	-- our snow (assets/xmas/snow_texture.py, uploaded to the group): every Snow surface, the caps and the snowy grass
-	if SNOW_MAPS.color ~= "" then
-		local MaterialService = game:GetService("MaterialService")
-		local v = Instance.new("MaterialVariant")
-		v.Name, v.BaseMaterial, v.StudsPerTile = "XmasSnow", Enum.Material.Snow, 12
-		v.ColorMap, v.NormalMap, v.RoughnessMap = SNOW_MAPS.color, SNOW_MAPS.normal, SNOW_MAPS.roughness
-		v.Parent = MaterialService
-		MaterialService:SetBaseMaterialOverride(Enum.Material.Snow, "XmasSnow")
-	end
 	local grade = Instance.new("ColorCorrectionEffect") -- winter light: a touch colder and brighter
 	grade.Name, grade.TintColor, grade.Brightness, grade.Saturation = "XmasGrade", Color3.fromRGB(234, 241, 255), 0, 0.08
 	grade.Parent = game:GetService("Lighting")

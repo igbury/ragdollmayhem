@@ -47,6 +47,19 @@
       }
     },
 
+    "MaterialService": {
+      "XmasSnow": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Snow",
+          "StudsPerTile": 12,
+          "ColorMap": "rbxassetid://101115035574762",
+          "NormalMap": "rbxassetid://115784111421309",
+          "RoughnessMap": "rbxassetid://123605867910764"
+        }
+      }
+    },
+
     "Workspace": {
       "$properties": {
         "FilteringEnabled": true,
