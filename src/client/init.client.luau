@@ -34,6 +34,7 @@ require(script:WaitForChild("UFOClient")) -- flying the UFO, every UFO's laser; 
 require(script:WaitForChild("TankClient")) -- the tank: driving, the turret, the gun; runs itself
 require(script:WaitForChild("BikeClient")) -- the bike: pedal, steer, lean; runs itself
 require(script:WaitForChild("LaunchRamp")) -- the launch ramp speeds up what we drive up it; runs itself
+require(script:WaitForChild("Snow")) -- CHRISTMAS: falling snow while the event is on; runs itself
 require(script:WaitForChild("RideGuide")) -- a ride we spawn: lit through walls, an arrow to it; runs itself
 require(script:WaitForChild("Jetpack")) -- the jetpack's flight: jump held in the air; runs itself
 require(script:WaitForChild("RocketBoots")) -- the rocket boots' run (mv.began fires it); runs itself
