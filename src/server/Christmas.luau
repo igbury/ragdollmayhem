@@ -16,6 +16,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Christmas = {}
 Christmas.spawn = nil :: CFrame? -- where Arena players appear while the tree stands on their old spot
+-- the tutorial's spots while the tree stands in the middle of its cage (server/Tutorial: walls at +-20.5,
+-- the tree's boughs reach 13 out): the player in one corner, the dummy in the next, both clear of it
+Christmas.tutorial = nil :: { player: CFrame, dummy: Vector3 }?
 local ON = true
 
 local GRASS = { ["5DAE34"] = "EEF2F7", ["57A630"] = "E2EAF2", ["4B9230"] = "D6E0EA" } -- ArenaGround's greens -> snow, light to shade
@@ -50,12 +53,40 @@ local function skipModel(name: string): boolean
 	return false
 end
 
+-- road signs (Map.Roads.Sign*): a raised copy of each board doubles its letters, so only the post gets snow, a
+-- little heap on its top (the post is the kit's tall thin mesh)
+local function tuft(p: BasePart)
+	local s = p.Size
+	if s.Y < 8 or math.max(s.X, s.Z) > 3 then
+		return
+	end
+	local c = Instance.new("Part")
+	c.Name, c.Shape = "Snowcap", Enum.PartType.Ball
+	c:SetAttribute("Snowcap", true)
+	c.Size = Vector3.new(s.X * 1.4, s.X * 0.7, s.Z * 1.4)
+	c.Color, c.Material = CAP, Enum.Material.SmoothPlastic
+	c.CFrame = CFrame.new(p.Position + Vector3.new(0, s.Y / 2 + 0.05, 0))
+	c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.Massless, c.CastShadow = false, false, false, false, true, false
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = p, c
+	weld.Parent = c
+	c.Parent = p
+end
+
 local function cap(p: BasePart)
 	if p:GetAttribute("Snowcap") or p:FindFirstChild("Snowcap") or p.Transparency > 0.5 or NO_MAT[p.Material] or not p.Parent then
 		return
 	end
 	local model = p:FindFirstAncestorWhichIsA("Model") -- loose parts are the ground: snow already or road
 	if not model or skipModel(model.Name) then
+		return
+	end
+	local sign = p:FindFirstAncestorWhichIsA("Model")
+	while sign and not sign.Name:match("^Sign") do
+		sign = sign:FindFirstAncestorWhichIsA("Model")
+	end
+	if sign then
+		tuft(p)
 		return
 	end
 	local s = p.Size
@@ -116,7 +147,9 @@ local function later(p: Instance)
 	end
 end
 
-local SLEIGH = { { -60, -20, 30 }, { 22, 40, 200 }, { -40, -60, 90 }, { 60, 10, 0 }, { -20, 50, 150 }, { 60, -60, 45 } }
+-- the sleigh team: in the snowy clearing by the west forest, the reindeer pulling toward the plaza; first spot whose whole
+-- footprint is flat snow (on crates or a podium it floated)
+local SLEIGH = { { -166, -22, 0 }, { -150, -22, 0 }, { -182, -22, 0 }, { -222, 26, 180 } }
 local ARCHES = {} -- on the loop road's centre line (about 12 wide, centre at +-104): one per side at most
 for _, d in { -40, 0, 40, -70, 70 } do
 	table.insert(ARCHES, { d, -104, 90, "N" })
@@ -125,7 +158,7 @@ for _, d in { -40, 0, 40, -70, 70 } do
 	table.insert(ARCHES, { 104, d, 0, "E" })
 end
 local SNOWMEN = { { -30, 30, 200 }, { 22, 32, 160 }, { -70, 12, 250 }, { 60, -22, 120 }, { 136, 172, 180 }, { -130, 200, 210 }, { -60, -60, 30 } }
-local CANES = { { -24, 84, 0 }, { 24, -84, 180 }, { 82, -82, 135 }, { -79, 79, 315 }, { 86, 40, 90 }, { -86, -26, 270 } }
+local CANES = { { -24, 84, 0 }, { 86, 40, 90 }, { -86, -26, 270 } } -- not at the road corners: the signs stand there
 
 local params = RaycastParams.new()
 local overlap = OverlapParams.new()
@@ -173,6 +206,20 @@ local function put(piece: string, cf: CFrame)
 		p.Parent = model
 	end
 	model.Parent = folder
+end
+
+-- the sleigh team's footprint (sleigh at 0, reindeer to +x) all on snow at cf's height
+local function snowFlat(cf: CFrame): boolean
+	for _, lx in { -8, 0, 10, 20, 28 } do
+		for _, lz in { -4, 4 } do
+			local at = cf * CFrame.new(lx, 0, lz)
+			local y, under = ground(at.X, at.Z)
+			if not y or math.abs(y - cf.Y) > 0.4 or not under:IsA("BasePart") or under.Material ~= Enum.Material.Snow then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 -- the piece at x, z if the ground is flat there and a w x h x d box (turned by yaw) is empty
@@ -252,7 +299,14 @@ local function decorate()
 			local h = (7 + 37 * t) / 46
 			return 13 * (1 - (h - 0.14) / 0.86 * 0.84) + 0.6
 		end, 4.5, 80)
-		Christmas.spawn = CFrame.lookAt(tree.Position + Vector3.new(0, 5, 24), tree.Position + Vector3.new(0, 5, 0)) -- in front of it, not in it
+		-- in front of it, not in it. On the +X side: the client turns a player arriving from the menu to -X (the menu
+		-- camera's way), so they face the tree / the tutorial dummy
+		Christmas.spawn = CFrame.lookAt(tree.Position + Vector3.new(24, 5, 0), tree.Position + Vector3.new(0, 5, 0))
+		local base = tree.Position
+		Christmas.tutorial = {
+			player = CFrame.lookAt(base + Vector3.new(15, 5, 15), base + Vector3.new(-15, 5, 15)),
+			dummy = base + Vector3.new(-15, 4, 15),
+		}
 		local glow = Instance.new("Part") -- warm light round the foot of the tree
 		glow.Name, glow.Anchored, glow.Transparency, glow.CanCollide, glow.CanQuery, glow.CanTouch = "TreeGlow", true, 1, false, false, false
 		glow.Size, glow.Position = Vector3.new(1, 1, 1), tree.Position + Vector3.new(0, 9, 0)
@@ -295,7 +349,7 @@ local function decorate()
 	for _, s in SLEIGH do
 		local y = ground(s[1], s[2])
 		local cf = y and CFrame.new(s[1], y, s[2]) * CFrame.Angles(0, math.rad(s[3]), 0)
-		if cf and clear(cf * CFrame.new(10, 0, 0), Vector3.new(38, 12, 9)) then
+		if cf and snowFlat(cf) and clear(cf * CFrame.new(10, 0, 0), Vector3.new(38, 12, 9)) then
 			put("X_Sleigh", cf)
 			put("X_Reindeer", cf * CFrame.new(13, 0, -2.2))
 			put("X_Reindeer", cf * CFrame.new(13, 0, 2.2))

@@ -2135,10 +2135,11 @@ actionRemote.OnServerEvent:Connect(function(player, action, arg, extra, extra2, 
 		player:SetAttribute("Map", arg)
 		-- the maps are far apart and only what is near streams in: load the new one first, or the
 		-- character lands in the void
-		pcall(player.RequestStreamAroundAsync, player, SPAWNS[arg].Position, 5)
+		local at = if arg == "ARENA" then Tutorial.spawnFor(player, SPAWNS.ARENA) else SPAWNS[arg]
+		pcall(player.RequestStreamAroundAsync, player, at.Position, 5)
 		local char = player.Character
 		if char then
-			char:PivotTo(SPAWNS[arg])
+			char:PivotTo(at)
 			local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				root.Anchored = false
@@ -3278,8 +3279,9 @@ Players.PlayerAdded:Connect(function(player)
 		end)
 		local map = player:GetAttribute("Map")
 		if map then
-			pcall(player.RequestStreamAroundAsync, player, SPAWNS[map].Position, 5)
-			char:PivotTo(SPAWNS[map])
+			local at = if map == "ARENA" then Tutorial.spawnFor(player, SPAWNS.ARENA) else SPAWNS[map]
+			pcall(player.RequestStreamAroundAsync, player, at.Position, 5)
+			char:PivotTo(at)
 		else -- still in the menu: off the map, where nobody can hit it and it cannot fall
 			char:PivotTo(MENU_HOLD)
 			local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -4520,7 +4522,8 @@ RunService.Heartbeat:Connect(function(dt)
 		local busy = not rising and behave(d, now)
 		if now >= d.nextWander and not rising and not busy then
 			d.nextWander = now + math.random(4, 9)
-			local offset = Vector3.new(math.random(-20, 20), 0, math.random(-20, 20))
+			local far = if d.model:GetAttribute("TutorialFor") then 4 else 20 -- the tutorial's stays near its spot in the cage
+			local offset = Vector3.new(math.random(-far, far), 0, math.random(-far, far))
 			walkTo(d, d.home + offset)
 		end
 		if not rising then
@@ -4568,6 +4571,7 @@ Christmas.start() -- snow on the grass, the tree and the other holiday props
 if Christmas.spawn and SPAWNS.ARENA.Position.Magnitude < 12 then
 	SPAWNS.ARENA = Christmas.spawn -- the Arena spawn (0, 5, 0) is where the tree stands
 end
+Tutorial.spot = Christmas.tutorial -- and the middle of the tutorial's cage
 require(script.Pools).start({ -- the acid, lava and electric pools between the launch ramp and the ruins
 	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
 	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,

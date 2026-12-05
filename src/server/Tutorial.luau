@@ -25,6 +25,9 @@ local KILLS = 1 -- of them to kill (they earn the pistol)
 local ARENA_REACH = 440 -- a dummy this close to the arena's centre belongs to it (the other maps are far off)
 
 local hooks -- set by Tutorial.start
+-- where the player and the dummy go when the cage's middle is taken (server/Christmas: the tree); nil: the
+-- player at the arena spawn, the dummy 12 ahead
+Tutorial.spot = nil :: { player: CFrame, dummy: Vector3 }?
 local running = {} -- [player] = { dummies = { Model }, cleared = boolean, cage = Folder }
 
 -- The cage: the spawn's four pillars stand at x, z = +-20..24, so the walls' inner faces sit just behind
@@ -139,6 +142,11 @@ local function finish(player: Player, completed: boolean)
 	player:SetAttribute("TutorialStep", nil)
 end
 
+-- where `player` appears on the arena: their tutorial spot while they are in it (and one is set)
+function Tutorial.spawnFor(player: Player, arena: CFrame): CFrame
+	return if Tutorial.spot and player:GetAttribute("Tutorial") then Tutorial.spot.player else arena
+end
+
 -- `player` has just been put in the arena (client/Menu sends a first-timer there at once).
 function Tutorial.begin(player: Player)
 	if running[player] or not player:GetAttribute("Tutorial") then
@@ -157,7 +165,11 @@ function Tutorial.begin(player: Player)
 	for i = 1, COUNT do
 		local angle = (i - 1) / COUNT * math.pi * 2 -- the first one straight ahead of the spawn (it faces -Z)
 		local at = Vector3.new(math.sin(angle) * 12, 4, -math.cos(angle) * 12)
-		local model = hooks.spawn(CFrame.lookAt(at, Vector3.new(0, 4, 0)), "Normal")
+		local face = Vector3.new(0, 4, 0)
+		if Tutorial.spot then
+			at, face = Tutorial.spot.dummy, Tutorial.spot.player.Position * Vector3.new(1, 0, 1) + Vector3.new(0, Tutorial.spot.dummy.Y, 0)
+		end
+		local model = hooks.spawn(CFrame.lookAt(at, face), "Normal")
 		model:SetAttribute("TutorialFor", player.UserId)
 		table.insert(run.dummies, model)
 	end

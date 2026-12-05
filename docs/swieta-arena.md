@@ -18,8 +18,9 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
 
   To ok. 10,6 tys. dodatkowych części w całym place (6,4 tys. na Arenie): **sprawdzić FPS na telefonie**. Tryb wydajności chowa je z daleka razem z resztą mapy.
 - Zimowe światło: `Lighting.XmasGrade`, lekko chłodniejszy odcień. Modele z `ReplicatedStorage.XmasKit` stawia tylko tam, gdzie ziemia jest płaska, nic nie stoi i nie jest wyżej niż 37 (wyżej są tylko dachy):
-  - choinka na środku placu (z niewidzialnym pniem do zderzeń) i 3 prezenty pod nią. Choinka nie rzuca cienia, a u jej dołu świeci ciepłe światło. Stoi na starym miejscu odrodzenia (0, 5, 0), więc gracze Areny pojawiają się 24 studów przed nią, przodem do niej (`Christmas.spawn`, ustawiane w `init.server.luau`);
-  - sanie z czterema reniferami, w pierwszym wolnym z 6 miejsc;
+  - choinka na środku placu (z niewidzialnym pniem do zderzeń) i 3 prezenty pod nią. Choinka nie rzuca cienia, a u jej dołu świeci ciepłe światło. Stoi na starym miejscu odrodzenia (0, 5, 0), więc gracze Areny pojawiają się 24 studów od niej po stronie +X, przodem do niej (`Christmas.spawn`, ustawiane w `init.server.luau`; klient po menu i tak obraca gracza w stronę -X). Choinka stoi też w środku klatki samouczka, więc nowy gracz staje w jej rogu (15, 15), a manekin w sąsiednim (-15, 15) i nie odchodzi dalej niż 4 study (`Christmas.tutorial` → `Tutorial.spot`);
+  - sanie z czterema reniferami na polanie przy lesie na zachodzie (-166, -22), renifery ciągną w stronę placu; miejsce musi być całe płaskim śniegiem (`snowFlat`), bo na skrzyniach przy placu sanie wisiały w powietrzu;
+  - drogowskazy (`Map.Roads.Sign*`) nie dostają kopii śniegu na tablice (dublowała napisy), tylko kupkę śniegu na szczycie słupka; laski cukrowe nie stoją w rogach drogi, gdzie są drogowskazy, ani na dachu bloku;
   - 4 łuki MERRY XMAS nad pętlą, po jednym na stronę, na osi drogi (±104);
   - wielkie bombki i laski cukrowe wokół placu, za latarniami;
   - bałwany i zaspy rozrzucone losowo po śniegu (stałe ziarno, więc zawsze te same miejsca).
