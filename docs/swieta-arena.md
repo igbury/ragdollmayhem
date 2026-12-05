@@ -4,7 +4,20 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
 
 ## Co jest
 
-- `server/Christmas.luau`: trawa we wszystkich dzielnicach zamienia się w śnieg (biel i dwa odcienie, materiał Snow), także po resecie mapy. Modele z `ReplicatedStorage.XmasKit` stawia tylko tam, gdzie ziemia jest płaska, nic nie stoi i nie jest wyżej niż 37 (wyżej są tylko dachy):
+- `server/Christmas.luau`: trawa we wszystkich dzielnicach zamienia się w śnieg (biel i dwa odcienie, materiał Snow), także po resecie mapy.
+- Śnieg na wszystkim, co stoi: dachy (także wieżowców), mury, żywopłoty, płoty, korony drzew, piętra jodeł. Działa to tak:
+  - każda część, której góra jest pod gołym niebem, dostaje białą kopię, trochę mniejszą i podniesioną, przyspawaną do niej, więc pęka i spada razem z nią;
+  - na jodłach małe podniesienie bieli całą górną stronę każdego piętra;
+  - kopia czarnego konturu z kitu zostaje czarna, więc śnieg też ma kontur.
+
+  Bez śniegu zostają:
+  - drogi i posadzki na poziomach mapy,
+  - szkło, neon,
+  - góry, wulkan i lawa, baseny,
+  - ring, lądowisko, fontanna.
+
+  To ok. 10,6 tys. dodatkowych części w całym place (6,4 tys. na Arenie): **sprawdzić FPS na telefonie**. Tryb wydajności chowa je z daleka razem z resztą mapy.
+- Zimowe światło: `Lighting.XmasGrade`, lekko chłodniejszy odcień. Modele z `ReplicatedStorage.XmasKit` stawia tylko tam, gdzie ziemia jest płaska, nic nie stoi i nie jest wyżej niż 37 (wyżej są tylko dachy):
   - choinka na środku placu (z niewidzialnym pniem do zderzeń) i 3 prezenty pod nią;
   - sanie z czterema reniferami, w pierwszym wolnym z 6 miejsc;
   - 4 łuki MERRY XMAS nad pętlą, po jednym na stronę, na osi drogi (±104);
@@ -48,6 +61,10 @@ Stan na 5.12.2026. Wersja świąteczna działa tylko w `src/`, czyli w Studio i 
   - 15 zasp,
   - 512 żarówek.
 - Na zrzucie z placu widać śnieg, girlandy i linie do choinki.
+
+## Zrzuty
+
+`assets/xmas/zrzuty/`: cała mapa, park, domy, downtown (Studio, lokalny plik, 5.12.2026; bez siatek XmasKit).
 
 ## Niesprawdzone
 

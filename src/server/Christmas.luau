@@ -1,5 +1,9 @@
 -- CHRISTMAS: the Arena's holiday look (dev build).
--- * the grass of every district turns to snow (also the bits a map reset rebuilds);
+-- * the grass of every district turns to snow, and everything that stands gets snow on what faces the sky: a white
+--   copy of the part, a little smaller and a little higher, welded to it (so it falls and breaks with it):
+--   roofs, walls, hedges, fences, tree crowns, the tiers of firs (a small lift whitens each tier's top slope);
+--   also what a map reset rebuilds. Roads, plazas and the snow-capped mountains are left as they are;
+-- * a cold, bright grade on the light;
 -- * props from ReplicatedStorage.XmasKit (assets/xmas, made in Blender), each only where the ground is flat and nothing stands,
 --   so the map's own things win: the decorated tree with gifts on the plaza, a sleigh with two reindeer, MERRY XMAS arches
 --   over the loop road, giant baubles round the plaza, snowmen, candy canes and snow piles scattered over the snow;
@@ -16,12 +20,98 @@ local ON = true
 local GRASS = { ["5DAE34"] = "EEF2F7", ["57A630"] = "E2EAF2", ["4B9230"] = "D6E0EA" } -- ArenaGround's greens -> snow, light to shade
 local BULBS = { "FF2A3A", "2AFF6A", "3AA0FF", "FFD23A" }
 
-local function snowy(p: Instance)
+local function snowy(p: Instance): boolean
 	if p:IsA("BasePart") then
 		local to = GRASS[p.Color:ToHex():upper()]
 		if to then
 			p.Color, p.Material = Color3.fromHex(to), Enum.Material.Snow
+			return true
 		end
+	end
+	return false
+end
+
+-- snow on top of things -------------------------------------------------------------
+local CAP = Color3.fromHex("F4F8FC")
+local INK = { ["000000"] = true } -- the kit's black outline shells: their copy stays black, so the snow has an outline too
+local NO_SNOW = { "Peak", "Volcano", "Cliff", "Basalt", "Meteor", "Lava", "Pool", "Acid", "Road", "Paint", "Christmas", "Ring", "Helipad", "Fountain" }
+local NO_MAT = { [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Snow] = true }
+local LEVELS = { -10, 0, 15, 35 } -- ArenaGround's floors
+local capParams = RaycastParams.new()
+capParams.FilterType = Enum.RaycastFilterType.Include
+
+local function skipModel(name: string): boolean
+	for _, w in NO_SNOW do
+		if name:find(w) then
+			return true
+		end
+	end
+	return false
+end
+
+local function cap(p: BasePart)
+	if p:GetAttribute("Snowcap") or p:FindFirstChild("Snowcap") or p.Transparency > 0.5 or NO_MAT[p.Material] or not p.Parent then
+		return
+	end
+	local model = p:FindFirstAncestorWhichIsA("Model") -- loose parts are the ground: snow already or road
+	if not model or skipModel(model.Name) then
+		return
+	end
+	local s = p.Size
+	local wide = math.max(s.X, s.Z)
+	if wide < 1.2 or math.max(s.X, s.Y, s.Z) > 70 then
+		return
+	end
+	if s.Y <= 1.2 and math.min(s.X, s.Z) >= 4 then -- a floor slab (plaza, path, deck) at one of the map's levels stays clear
+		local y = p.Position.Y + s.Y / 2
+		for _, level in LEVELS do
+			if math.abs(y - level) < 1.3 then
+				return
+			end
+		end
+	end
+	local top = p.Position.Y + math.max(s.X, s.Y, s.Z)
+	local hit = workspace:Raycast(Vector3.new(p.Position.X, top + 60, p.Position.Z), Vector3.new(0, -(top + 60 - p.Position.Y), 0), capParams)
+	if hit and hit.Instance ~= p and not hit.Instance:IsDescendantOf(model) then
+		return -- something else is over it
+	end
+	local c = p:Clone()
+	c:ClearAllChildren()
+	for _, t in c:GetTags() do
+		c:RemoveTag(t)
+	end
+	for k in c:GetAttributes() do
+		c:SetAttribute(k, nil)
+	end
+	c.Name = "Snowcap"
+	c:SetAttribute("Snowcap", true)
+	local block = (p:IsA("Part") and (p :: Part).Shape == Enum.PartType.Block) or p:IsA("WedgePart") or p:IsA("CornerWedgePart")
+	local up
+	if block then -- a slab: the same box raised, a hair narrower so its sides do not flicker against the part's
+		c.Size = Vector3.new(s.X - 0.04 - s.X * 0.01, s.Y, s.Z - 0.04 - s.Z * 0.01)
+		up = math.min(0.25 * s.Y, 0.45)
+	else -- meshes, balls: a slightly smaller copy lifted: its top shows over the part's top half
+		c.Size = s * 0.985
+		up = (if s.Y > 1.6 * wide then 0.035 else 0.12) * s.Y
+	end
+	if not INK[p.Color:ToHex():upper()] then
+		c.Color, c.Material = CAP, Enum.Material.SmoothPlastic
+		if c:IsA("MeshPart") then
+			(c :: MeshPart).TextureID = ""
+		end
+	end
+	c.CFrame = p.CFrame + Vector3.new(0, up, 0)
+	c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.Massless, c.CastShadow = false, false, false, false, true, false
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = p, c
+	weld.Parent = c
+	c.Parent = p
+end
+
+local queue = {}
+local function later(p: Instance)
+	if p:IsA("BasePart") and not snowy(p) and not p:GetAttribute("Snowcap") then
+		table.insert(queue, p)
 	end
 end
 
@@ -262,12 +352,27 @@ function Christmas.start()
 	if not map then
 		return
 	end
-	for _, p in map:GetDescendants() do
-		snowy(p)
-	end
-	map.DescendantAdded:Connect(snowy)
 	params.FilterType, overlap.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances, overlap.FilterDescendantsInstances = { map }, { map }
+	capParams.FilterDescendantsInstances = { map }
+	for _, p in map:GetDescendants() do
+		later(p)
+	end
+	map.DescendantAdded:Connect(later)
+	task.spawn(function() -- snow on top, a batch at a time (and what resets rebuild, a second later)
+		while true do
+			local n = 0
+			while #queue > 0 and n < 400 do
+				local p = table.remove(queue)
+				cap(p)
+				n += 1
+			end
+			task.wait(if #queue > 0 then 0 else 1)
+		end
+	end)
+	local grade = Instance.new("ColorCorrectionEffect") -- winter light: a touch colder and brighter
+	grade.Name, grade.TintColor, grade.Brightness, grade.Saturation = "XmasGrade", Color3.fromRGB(234, 241, 255), 0, 0.08
+	grade.Parent = game:GetService("Lighting")
 	folder = Instance.new("Folder")
 	folder.Name = "Christmas"
 	folder.Parent = workspace
