@@ -1,6 +1,6 @@
 # Mapa Arena 2.0 — Mayhem Park
 
-Stan na 26.11.2026.
+Stan na 26.11.2026. Układ i legowiska zastąpiła `docs/mapa-arena-v3.md` (dev build, 5.12.2026); publiczna wersja gry nadal ma ten.
 
 ## Założenia
 

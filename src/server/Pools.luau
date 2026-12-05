@@ -1,6 +1,6 @@
 --!strict
--- The three garden pools in a row north of the launch ramp, between the ruins (assets/pool, put in the place by its
--- install.luau): jump them off the ramp, or throw someone in.
+-- The three garden pools in a row on their steel trestle behind the launch ramp (ArenaWorld.DECK; the pools: assets/pool, put in
+-- the place by its install.luau): jump them off the ramp, or throw someone in.
 -- Each one throws a living dummy back out to a random side (2026-12-04, as the lava always did):
 --  * Acid turns it greener and slimy on the way; a dead body stays in and dissolves;
 --  * Lava sets it alight; a dead body stays in and burns away;
@@ -10,12 +10,15 @@
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ArenaWorld = require(script.Parent.ArenaWorld)
+
 local Pools = {}
 
-local ROW = {
-	{ kind = "Acid", at = Vector3.new(-35, 0, -222), sign = "ACID POOL", color = Color3.fromRGB(170, 255, 80) },
-	{ kind = "Lava", at = Vector3.new(0, 0, -222), sign = "LAVA POOL", color = Color3.fromRGB(255, 130, 60) },
-	{ kind = "Electric", at = Vector3.new(35, 0, -222), sign = "ELECTRIC POOL", color = Color3.fromRGB(110, 190, 255) },
+local DECK_HIGH = 6 -- studs, the trestle's deck
+local ROW = { -- `along` the trestle, studs from its middle
+	{ kind = "Acid", along = -42, sign = "ACID POOL", color = Color3.fromRGB(170, 255, 80), liquid = Color3.fromHex("39FF14") },
+	{ kind = "Lava", along = 0, sign = "LAVA POOL", color = Color3.fromRGB(255, 130, 60), liquid = Color3.fromHex("FF3B00") },
+	{ kind = "Electric", along = 42, sign = "ELECTRIC POOL", color = Color3.fromRGB(110, 190, 255), liquid = Color3.fromHex("00BFFF") },
 }
 local TURN = CFrame.Angles(0, math.pi / 2, 0) -- long side along the ramp's flight
 -- the liquid, in studs before install.luau's SCALE (the room between the walls, from its BED to the waterline)
@@ -34,7 +37,7 @@ local K -- init.server's helpers: dummies, harm, kill, knockDown, release, addIn
 local rng = Random.new()
 
 local function liftOut(power: number, side: number): Vector3
-	local a = rng:NextNumber(0, math.pi) -- never north: the map ends right behind the pools
+	local a = rng:NextNumber(0, math.pi * 2)
 	return Vector3.new(math.cos(a) * side, power, math.sin(a) * side)
 end
 
@@ -183,15 +186,23 @@ function Pools.start(helpers)
 	for _, spec in ROW do
 		local model = kit:FindFirstChild(spec.kind):Clone() :: Model
 		model.Name = spec.kind .. "Pool"
-		local scale, pivot = model:GetScale(), CFrame.new(spec.at) * TURN
+		local at = ArenaWorld.DECK * CFrame.new(spec.along, DECK_HIGH, 0)
+		local scale, pivot = model:GetScale(), at * TURN
 		model:PivotTo(pivot)
-		model.Parent = map
+		model.Parent = map:FindFirstChild("HazardZone") or map
 		local liquid = model:FindFirstChild("Liquid", true)
+		local glow = Instance.new("Part") -- the liquid's plain colour, seen through the drawn sheet that waves over it
+		glow.Name = "Glow"
+		glow.Anchored, glow.CanCollide, glow.CanQuery, glow.CanTouch, glow.CastShadow = true, false, false, false, false
+		glow.Size = Vector3.new(INSIDE.X, 0.1, INSIDE.Z) * scale
+		glow.CFrame = pivot * CFrame.new(0, (MIDDLE + INSIDE.Y / 2 - 0.2) * scale, 0)
+		glow.Color, glow.Material = spec.liquid, if spec.kind == "Electric" then Enum.Material.SmoothPlastic else Enum.Material.Neon
+		glow.Parent = liquid and liquid.Parent or model
 		local loop = if spec.kind == "Acid" then K.Sfx.BOIL_SIZZLE elseif spec.kind == "Lava" then K.Sfx.FIRE_BURNING_LOOP else nil
 		if liquid and loop then
 			K.Sfx.loop(liquid, loop, 0.22, 60)
 		end
-		K.sign(spec.sign, spec.at + Vector3.yAxis * (if spec.kind == "Lava" then 28 else 20), spec.color) -- staggered: side by side they overlap
+		K.sign(spec.sign, at.Position + Vector3.yAxis * (if spec.kind == "Lava" then 28 else 20), spec.color) -- staggered: side by side they overlap
 		table.insert(pools, {
 			kind = spec.kind, middle = pivot * CFrame.new(0, MIDDLE * scale, 0), size = INSIDE * scale,
 			visits = setmetatable({}, { __mode = "k" }),

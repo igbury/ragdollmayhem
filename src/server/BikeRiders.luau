@@ -13,9 +13,9 @@ local BikeRiders = {}
 
 -- Calibration knobs: try them in play.
 local RIDERS = 3
--- clockwise round the skyscraper block on the outer edge of its four streets (Map: street bands
--- [144,160] and [208,224]), clear of the cars parked on the centre lines
-local ROUTE = { Vector3.new(146, 0, 146), Vector3.new(222, 0, 146), Vector3.new(222, 0, 222), Vector3.new(146, 0, 222) }
+-- clockwise round the block with the fountain, downtown on the plateau, on the outer side of its four streets (ArenaGround:
+-- bands 112..128 and 208..224), clear of the cars parked along the block
+local ROUTE = { Vector3.new(117, 15, 117), Vector3.new(220, 15, 117), Vector3.new(220, 15, 220), Vector3.new(117, 15, 220) }
 local SPEED = 16 -- studs/s
 local CORNER_SPEED = 9 -- studs/s into a corner
 local SLOW_AT = 14 -- studs before the corner it starts slowing

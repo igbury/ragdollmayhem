@@ -1,6 +1,6 @@
 --!strict
--- The hydraulic press where the walled parkour alley stood, west of the plaza (assets/press, put in the place by its
--- install.luau), its open front on the path to the west gate. Throw dummies into the shallow bowl on its table (its
+-- The hydraulic press on its podium west of the plaza, under an open steel roof (both ArenaWorld's; the press: assets/press,
+-- put in the place by its install.luau), its open front to the plaza. Throw dummies into the shallow bowl on its table (its
 -- rim at the old table top, TABLE) and press the red button (Y): the ram slams down onto the rim, the bowl's shape
 -- under it filling the bowl, flattens everything under it like a cartoon ("flat as a pancake": short and
 -- wide), holds, then rises again. The flat ones
@@ -15,6 +15,8 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local SlowTime = require(ReplicatedStorage.Shared.SlowTime)
 
+local ArenaWorld = require(script.Parent.ArenaWorld)
+
 local HydraulicPress = {}
 
 -- Three bodies still lie side by side on its table: a dummy is 3.5 x 5.3 studs (arms out), the table 11.2 square,
@@ -22,9 +24,8 @@ local HydraulicPress = {}
 -- plate (7.6 to the bottom of the dome under it).
 -- 15% under 3.9, where they had room to spare.
 local SCALE = 3.3
--- the kit faces -Z: front on the path to the west gate (z -3..3), back 14 short of the boxing ring; 10 clear of the
--- gate's pillar (W) and the advertising column (E), which Map keeps out of its way, like the ring's wall and oak
-local AT = CFrame.new(-46, 0, 14.2)
+-- the kit faces -Z
+local AT = ArenaWorld.PRESS + Vector3.yAxis * ArenaWorld.PODIUM_HIGH
 -- the kit at scale 1, in studs (press.py's metres / 0.28)
 local M = 1 / 0.28
 local REST = 1.30 * M -- the ram's pivot (the press plate's underside) at rest
@@ -217,7 +218,7 @@ function HydraulicPress.start(helpers)
 	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.Y, Enum.KeyCode.ButtonY
 	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 0, 12, false
 	prompt.Parent = knob
-	press.Parent = map
+	press.Parent = map:FindFirstChild("CentralHub") or map
 	K.sign("HYDRAULIC PRESS", AT * Vector3.new(0, TOP * SCALE + 6, 0), YELLOW)
 
 	-- the box it presses: the whole table top (what hangs off it under the plate's rim too), from just under it up to

@@ -1,7 +1,7 @@
 --!strict
 -- The fighter jet (assets/stealth_jet, uploaded as a group model; its install.luau leaves it in ServerStorage.Jet): a
 -- kind of server/Chopper, so it is got into, rams, takes blasts and wrecks like the helicopters; client/ChopperClient
--- flies it (fast, banking hard) and it waits for its pilot hovering over the road by the military base (Map.pads.ARENA.jet; no landing gear).
+-- flies it (fast, banking hard) and it waits for its pilot hovering over the yard of the military base (Map.pads.ARENA.jet; no landing gear).
 -- Its weapons come over JetControl, what client/AttackHeli sends: "gun" (a shell out of the cannon, at the sight
 -- when it is near the nose's line), "rocket" (a bomb out of the belly bay) and "missile" (one after what the pilot
 -- locked on; the bay holds Jet.MISSILES, each back a while after it went). The numbers: shared/Jet.

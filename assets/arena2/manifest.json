@@ -1,0 +1,3131 @@
+{
+ "A2_Barrels": [
+  {
+   "name": "A2_Barrels__D8402F",
+   "color": "D8402F",
+   "tris": 184,
+   "at": [
+    -2.4,
+    4.25,
+    0.05
+   ],
+   "size": [
+    4.6,
+    8.5,
+    3.1
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Barrels__121214",
+   "color": "121214",
+   "tris": 528,
+   "at": [
+    -0.0,
+    6.4,
+    0.1
+   ],
+   "size": [
+    9.65,
+    11.4,
+    3.65
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Barrels__4E5260",
+   "color": "4E5260",
+   "tris": 264,
+   "at": [
+    -0.0,
+    8.52,
+    0.1
+   ],
+   "size": [
+    8.8,
+    8.8,
+    2.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Barrels__3A7AD8",
+   "color": "3A7AD8",
+   "tris": 184,
+   "at": [
+    0.8,
+    4.25,
+    0.25
+   ],
+   "size": [
+    4.6,
+    8.5,
+    3.1
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Barrels__F7C52E",
+   "color": "F7C52E",
+   "tris": 184,
+   "at": [
+    1.6,
+    6.4,
+    0.0
+   ],
+   "size": [
+    6.2,
+    12.8,
+    3.2
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Barrels__000000",
+   "color": "000000",
+   "tris": 1344,
+   "at": [
+    -0.0,
+    6.4474,
+    0.1
+   ],
+   "size": [
+    9.8014,
+    13.0758,
+    3.8014
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Basalt": [
+  {
+   "name": "A2_Basalt__18191C",
+   "color": "18191C",
+   "tris": 61,
+   "at": [
+    0.2425,
+    7.0,
+    0.0607
+   ],
+   "size": [
+    11.654,
+    14.0,
+    10.893
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Basalt__232528",
+   "color": "232528",
+   "tris": 22,
+   "at": [
+    -0.0298,
+    5.0,
+    0.0607
+   ],
+   "size": [
+    11.1094,
+    10.0,
+    10.893
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Basalt__34373D",
+   "color": "34373D",
+   "tris": 27,
+   "at": [
+    -0.1022,
+    7.0,
+    0.3136
+   ],
+   "size": [
+    10.9645,
+    14.0,
+    10.3872
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Basalt__8B3A2B",
+   "color": "8B3A2B",
+   "tris": 36,
+   "at": [
+    1.0657,
+    0.15,
+    -0.4409
+   ],
+   "size": [
+    10.7598,
+    0.3,
+    12.3702
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Basalt__000000",
+   "color": "000000",
+   "tris": 146,
+   "at": [
+    0.4139,
+    7.0254,
+    -0.4346
+   ],
+   "size": [
+    12.3054,
+    14.2689,
+    12.6156
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_CliffA": [
+  {
+   "name": "A2_CliffA__8B3A2B",
+   "color": "8B3A2B",
+   "tris": 12,
+   "at": [
+    -0.0,
+    4.8,
+    -1.0
+   ],
+   "size": [
+    16.0,
+    9.6,
+    2.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_CliffA__232528",
+   "color": "232528",
+   "tris": 60,
+   "at": [
+    -1.1927,
+    5.6017,
+    -2.837
+   ],
+   "size": [
+    15.1294,
+    11.449,
+    6.3378
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_CliffA__34373D",
+   "color": "34373D",
+   "tris": 60,
+   "at": [
+    3.6366,
+    4.7556,
+    -4.4945
+   ],
+   "size": [
+    11.3492,
+    9.7232,
+    7.1084
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_CliffA__000000",
+   "color": "000000",
+   "tris": 132,
+   "at": [
+    0.2805,
+    5.6008,
+    -3.8587
+   ],
+   "size": [
+    18.3517,
+    11.681,
+    8.6652
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_CliffB": [
+  {
+   "name": "A2_CliffB__8B3A2B",
+   "color": "8B3A2B",
+   "tris": 12,
+   "at": [
+    -0.0,
+    4.8,
+    -1.0
+   ],
+   "size": [
+    16.0,
+    9.6,
+    2.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_CliffB__232528",
+   "color": "232528",
+   "tris": 80,
+   "at": [
+    -2.9567,
+    5.6056,
+    -3.1116
+   ],
+   "size": [
+    11.5688,
+    11.4138,
+    5.9589
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_CliffB__18191C",
+   "color": "18191C",
+   "tris": 40,
+   "at": [
+    6.0532,
+    5.3065,
+    -3.1507
+   ],
+   "size": [
+    8.7738,
+    10.8215,
+    5.912
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_CliffB__000000",
+   "color": "000000",
+   "tris": 132,
+   "at": [
+    0.8476,
+    5.603,
+    -3.0721
+   ],
+   "size": [
+    19.4666,
+    11.6464,
+    6.3521
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_FirA": [
+  {
+   "name": "A2_FirA__6E4A2E",
+   "color": "6E4A2E",
+   "tris": 24,
+   "at": [
+    -0.0,
+    3.74,
+    0.0884
+   ],
+   "size": [
+    3.4805,
+    7.48,
+    3.3932
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirA__1E5A38",
+   "color": "1E5A38",
+   "tris": 48,
+   "at": [
+    0.1621,
+    15.9511,
+    -0.0336
+   ],
+   "size": [
+    16.1498,
+    23.2464,
+    16.5672
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirA__3C8A54",
+   "color": "3C8A54",
+   "tris": 48,
+   "at": [
+    -0.5834,
+    18.7981,
+    -0.1754
+   ],
+   "size": [
+    13.6655,
+    13.094,
+    13.9876
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirA__2A7046",
+   "color": "2A7046",
+   "tris": 24,
+   "at": [
+    -0.5057,
+    29.4734,
+    0.2544
+   ],
+   "size": [
+    6.2105,
+    9.045,
+    6.1461
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirA__000000",
+   "color": "000000",
+   "tris": 144,
+   "at": [
+    0.1665,
+    17.0141,
+    -0.0359
+   ],
+   "size": [
+    16.4902,
+    34.2767,
+    16.9164
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_FirB": [
+  {
+   "name": "A2_FirB__6E4A2E",
+   "color": "6E4A2E",
+   "tris": 24,
+   "at": [
+    -0.0,
+    2.75,
+    0.0728
+   ],
+   "size": [
+    2.8663,
+    5.5,
+    2.7944
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirB__1E5A38",
+   "color": "1E5A38",
+   "tris": 48,
+   "at": [
+    -0.143,
+    10.9483,
+    -0.2557
+   ],
+   "size": [
+    13.503,
+    15.3582,
+    13.6034
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirB__3C8A54",
+   "color": "3C8A54",
+   "tris": 24,
+   "at": [
+    -0.006,
+    12.6319,
+    0.0742
+   ],
+   "size": [
+    10.886,
+    7.5735,
+    10.9399
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirB__2A7046",
+   "color": "2A7046",
+   "tris": 24,
+   "at": [
+    -0.0394,
+    20.5428,
+    -0.5198
+   ],
+   "size": [
+    5.6587,
+    8.9108,
+    5.554
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirB__000000",
+   "color": "000000",
+   "tris": 120,
+   "at": [
+    -0.1401,
+    12.5134,
+    -0.2593
+   ],
+   "size": [
+    13.852,
+    25.2754,
+    13.955
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_FirClump": [
+  {
+   "name": "A2_FirClump__6E4A2E",
+   "color": "6E4A2E",
+   "tris": 96,
+   "at": [
+    0.4591,
+    4.07,
+    1.7786
+   ],
+   "size": [
+    26.1939,
+    8.14,
+    12.9628
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirClump__1E5A38",
+   "color": "1E5A38",
+   "tris": 120,
+   "at": [
+    -4.1976,
+    20.3286,
+    -0.1838
+   ],
+   "size": [
+    28.0839,
+    33.3155,
+    21.6772
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirClump__3C8A54",
+   "color": "3C8A54",
+   "tris": 208,
+   "at": [
+    0.8911,
+    13.3297,
+    -0.5475
+   ],
+   "size": [
+    36.7084,
+    28.4593,
+    16.9868
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirClump__2A7046",
+   "color": "2A7046",
+   "tris": 280,
+   "at": [
+    0.3329,
+    14.5494,
+    1.529
+   ],
+   "size": [
+    37.1564,
+    30.8987,
+    22.6683
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_FirClump__000000",
+   "color": "000000",
+   "tris": 704,
+   "at": [
+    0.5,
+    18.0154,
+    0.9245
+   ],
+   "size": [
+    37.9274,
+    38.3108,
+    24.2869
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Gantry": [
+  {
+   "name": "A2_Gantry__F08A24",
+   "color": "F08A24",
+   "tris": 440,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    50.0,
+    23.6,
+    18.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__2E333C",
+   "color": "2E333C",
+   "tris": 700,
+   "at": [
+    -0.0,
+    14.2706,
+    0.0
+   ],
+   "size": [
+    44.7,
+    28.5413,
+    15.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__F7C52E",
+   "color": "F7C52E",
+   "tris": 116,
+   "at": [
+    -0.0,
+    13.0,
+    0.0
+   ],
+   "size": [
+    51.4,
+    23.6,
+    19.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__121214",
+   "color": "121214",
+   "tris": 900,
+   "at": [
+    -0.0,
+    13.15,
+    0.0
+   ],
+   "size": [
+    51.5,
+    23.9,
+    19.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__4E5664",
+   "color": "4E5664",
+   "tris": 44,
+   "at": [
+    7.0,
+    25.8,
+    0.0
+   ],
+   "size": [
+    7.0,
+    2.0,
+    8.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__3A7AD8",
+   "color": "3A7AD8",
+   "tris": 44,
+   "at": [
+    7.0,
+    11.0,
+    0.0
+   ],
+   "size": [
+    14.0,
+    6.6,
+    6.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__2A5CA8",
+   "color": "2A5CA8",
+   "tris": 72,
+   "at": [
+    7.0,
+    11.0,
+    0.0
+   ],
+   "size": [
+    11.7,
+    5.8,
+    6.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__F6F0E2",
+   "color": "F6F0E2",
+   "tris": 44,
+   "at": [
+    -14.0,
+    19.0,
+    -0.2
+   ],
+   "size": [
+    5.0,
+    4.6,
+    5.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__2C3C5C",
+   "color": "2C3C5C",
+   "tris": 24,
+   "at": [
+    -14.0,
+    19.6,
+    -0.2
+   ],
+   "size": [
+    5.3,
+    2.2,
+    5.3
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Gantry__000000",
+   "color": "000000",
+   "tris": 2384,
+   "at": [
+    0.0,
+    14.2686,
+    0.0
+   ],
+   "size": [
+    51.6679,
+    28.7492,
+    19.8676
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Hut": [
+  {
+   "name": "A2_Hut__8F887D",
+   "color": "8F887D",
+   "tris": 24,
+   "at": [
+    -0.0,
+    9.525,
+    0.0
+   ],
+   "size": [
+    17.0,
+    19.05,
+    14.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__9A6640",
+   "color": "9A6640",
+   "tris": 336,
+   "at": [
+    -0.0,
+    5.4,
+    0.0
+   ],
+   "size": [
+    16.4,
+    8.8,
+    13.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__8A5A36",
+   "color": "8A5A36",
+   "tris": 224,
+   "at": [
+    -0.0,
+    5.4,
+    0.0
+   ],
+   "size": [
+    16.4,
+    5.3,
+    13.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__5E3C24",
+   "color": "5E3C24",
+   "tris": 36,
+   "at": [
+    -0.0,
+    8.775,
+    0.0
+   ],
+   "size": [
+    13.0,
+    15.75,
+    17.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__B98250",
+   "color": "B98250",
+   "tris": 16,
+   "at": [
+    -0.0,
+    12.4,
+    0.0
+   ],
+   "size": [
+    15.2,
+    5.6,
+    12.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__9C3A2C",
+   "color": "9C3A2C",
+   "tris": 48,
+   "at": [
+    -0.0,
+    11.695,
+    0.0
+   ],
+   "size": [
+    19.2386,
+    6.0603,
+    16.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__C8523C",
+   "color": "C8523C",
+   "tris": 48,
+   "at": [
+    -0.0,
+    13.465,
+    0.0
+   ],
+   "size": [
+    14.7886,
+    6.0603,
+    16.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__7A4A2C",
+   "color": "7A4A2C",
+   "tris": 12,
+   "at": [
+    -2.0,
+    4.3,
+    -6.5
+   ],
+   "size": [
+    3.6,
+    6.6,
+    0.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__F6F0E2",
+   "color": "F6F0E2",
+   "tris": 108,
+   "at": [
+    0.775,
+    4.6,
+    0.0
+   ],
+   "size": [
+    10.15,
+    7.4,
+    13.88
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__F2B53A",
+   "color": "F2B53A",
+   "tris": 80,
+   "at": [
+    -0.8,
+    4.2,
+    -7.0
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__2C3C5C",
+   "color": "2C3C5C",
+   "tris": 24,
+   "at": [
+    1.95,
+    5.6,
+    0.0
+   ],
+   "size": [
+    6.9,
+    2.8,
+    13.34
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__3C7A5C",
+   "color": "3C7A5C",
+   "tris": 48,
+   "at": [
+    1.9,
+    5.6,
+    0.0
+   ],
+   "size": [
+    10.5,
+    3.0,
+    13.16
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__F6C84A",
+   "color": "F6C84A",
+   "tris": 80,
+   "at": [
+    2.9416,
+    3.9,
+    -6.85
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__9A5ADC",
+   "color": "9A5ADC",
+   "tris": 80,
+   "at": [
+    3.6472,
+    3.9,
+    -6.85
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__F4F4F4",
+   "color": "F4F4F4",
+   "tris": 80,
+   "at": [
+    4.3528,
+    3.9,
+    -6.85
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__E8506E",
+   "color": "E8506E",
+   "tris": 80,
+   "at": [
+    5.0584,
+    3.9,
+    -6.85
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__B9B1A2",
+   "color": "B9B1A2",
+   "tris": 56,
+   "at": [
+    0.65,
+    9.55,
+    -2.6
+   ],
+   "size": [
+    10.9,
+    17.9,
+    13.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Hut__000000",
+   "color": "000000",
+   "tris": 1380,
+   "at": [
+    -0.0,
+    9.525,
+    -0.4
+   ],
+   "size": [
+    19.4643,
+    19.2117,
+    17.9617
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Pallets": [
+  {
+   "name": "A2_Pallets__5E3C24",
+   "color": "5E3C24",
+   "tris": 72,
+   "at": [
+    -0.0,
+    0.4,
+    0.0
+   ],
+   "size": [
+    18.0,
+    0.8,
+    6.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Pallets__B98250",
+   "color": "B98250",
+   "tris": 396,
+   "at": [
+    0.1026,
+    2.7,
+    0.0
+   ],
+   "size": [
+    18.6241,
+    4.3,
+    7.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Pallets__D0A068",
+   "color": "D0A068",
+   "tris": 440,
+   "at": [
+    0.0499,
+    3.45,
+    0.0
+   ],
+   "size": [
+    18.7228,
+    5.8,
+    7.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Pallets__C08E54",
+   "color": "C08E54",
+   "tris": 396,
+   "at": [
+    0.103,
+    3.45,
+    0.0
+   ],
+   "size": [
+    18.3623,
+    5.8,
+    7.4
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Pallets__2C2E36",
+   "color": "2C2E36",
+   "tris": 48,
+   "at": [
+    -0.0,
+    3.6,
+    0.0
+   ],
+   "size": [
+    15.2,
+    6.5,
+    8.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Pallets__000000",
+   "color": "000000",
+   "tris": 1352,
+   "at": [
+    0.0516,
+    3.425,
+    0.0
+   ],
+   "size": [
+    18.9013,
+    6.9655,
+    8.1155
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_PeakA": [
+  {
+   "name": "A2_PeakA__8C93A0",
+   "color": "8C93A0",
+   "tris": 110,
+   "at": [
+    -5.3571,
+    20.1908,
+    0.6106
+   ],
+   "size": [
+    68.9476,
+    40.3817,
+    44.0731
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakA__646B78",
+   "color": "646B78",
+   "tris": 60,
+   "at": [
+    -1.6463,
+    20.1908,
+    -2.1098
+   ],
+   "size": [
+    76.3692,
+    40.3817,
+    46.2356
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakA__434954",
+   "color": "434954",
+   "tris": 132,
+   "at": [
+    0.2664,
+    19.4853,
+    -1.2902
+   ],
+   "size": [
+    80.1947,
+    38.9706,
+    47.8748
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakA__EEF2F7",
+   "color": "EEF2F7",
+   "tris": 8,
+   "at": [
+    2.3532,
+    41.9747,
+    0.8769
+   ],
+   "size": [
+    10.6776,
+    10.0506,
+    9.6326
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakA__000000",
+   "color": "000000",
+   "tris": 310,
+   "at": [
+    0.2657,
+    23.5607,
+    -1.3045
+   ],
+   "size": [
+    80.7614,
+    47.5171,
+    48.413
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_PeakB": [
+  {
+   "name": "A2_PeakB__646B78",
+   "color": "646B78",
+   "tris": 53,
+   "at": [
+    -0.966,
+    19.6236,
+    -2.4389
+   ],
+   "size": [
+    77.8416,
+    39.2472,
+    45.7906
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakB__434954",
+   "color": "434954",
+   "tris": 132,
+   "at": [
+    1.586,
+    19.6236,
+    -1.9538
+   ],
+   "size": [
+    82.9455,
+    39.2472,
+    46.7608
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakB__8C93A0",
+   "color": "8C93A0",
+   "tris": 110,
+   "at": [
+    -1.6028,
+    21.5,
+    1.4112
+   ],
+   "size": [
+    76.5679,
+    43.0,
+    40.0308
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakB__EEF2F7",
+   "color": "EEF2F7",
+   "tris": 15,
+   "at": [
+    2.3484,
+    39.873,
+    -0.9473
+   ],
+   "size": [
+    35.7034,
+    12.254,
+    11.0729
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakB__000000",
+   "color": "000000",
+   "tris": 310,
+   "at": [
+    1.6035,
+    23.0601,
+    -1.9703
+   ],
+   "size": [
+    83.4859,
+    46.5179,
+    47.3162
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_PeakC": [
+  {
+   "name": "A2_PeakC__646B78",
+   "color": "646B78",
+   "tris": 52,
+   "at": [
+    -2.8201,
+    18.0,
+    -2.6658
+   ],
+   "size": [
+    68.3916,
+    36.0,
+    36.7833
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakC__8C93A0",
+   "color": "8C93A0",
+   "tris": 93,
+   "at": [
+    -2.8201,
+    18.0,
+    -0.808
+   ],
+   "size": [
+    68.3916,
+    36.0,
+    33.0678
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakC__434954",
+   "color": "434954",
+   "tris": 103,
+   "at": [
+    -0.11,
+    18.0,
+    -2.6658
+   ],
+   "size": [
+    73.8118,
+    36.0,
+    36.7833
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PeakC__000000",
+   "color": "000000",
+   "tris": 248,
+   "at": [
+    -0.1156,
+    18.0591,
+    -2.6685
+   ],
+   "size": [
+    74.3498,
+    36.5214,
+    37.2879
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Podium": [
+  {
+   "name": "A2_Podium__3A3E45",
+   "color": "3A3E45",
+   "tris": 212,
+   "at": [
+    -0.0,
+    1.095,
+    0.0
+   ],
+   "size": [
+    44.0,
+    2.19,
+    44.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Podium__F7C52E",
+   "color": "F7C52E",
+   "tris": 28,
+   "at": [
+    -0.0,
+    1.85,
+    0.0
+   ],
+   "size": [
+    42.8,
+    0.3,
+    42.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Podium__121214",
+   "color": "121214",
+   "tris": 624,
+   "at": [
+    -0.0,
+    2.01,
+    0.0
+   ],
+   "size": [
+    43.3129,
+    0.14,
+    43.3129
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Podium__5A606A",
+   "color": "5A606A",
+   "tris": 124,
+   "at": [
+    -0.0,
+    1.075,
+    0.0
+   ],
+   "size": [
+    49.2,
+    2.15,
+    49.2
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Podium__000000",
+   "color": "000000",
+   "tris": 988,
+   "at": [
+    -0.0,
+    1.074,
+    0.0
+   ],
+   "size": [
+    49.3617,
+    2.3937,
+    49.3617
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_PoolDeck": [
+  {
+   "name": "A2_PoolDeck__5A606A",
+   "color": "5A606A",
+   "tris": 12,
+   "at": [
+    -0.0,
+    5.5,
+    0.0
+   ],
+   "size": [
+    134.0,
+    1.0,
+    58.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PoolDeck__4E5664",
+   "color": "4E5664",
+   "tris": 396,
+   "at": [
+    -0.0,
+    6.5,
+    14.275
+   ],
+   "size": [
+    135.2,
+    13.0,
+    87.75
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PoolDeck__2E333C",
+   "color": "2E333C",
+   "tris": 2796,
+   "at": [
+    -0.0,
+    6.4967,
+    14.2843
+   ],
+   "size": [
+    135.2,
+    13.2067,
+    87.7687
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PoolDeck__F7C52E",
+   "color": "F7C52E",
+   "tris": 1944,
+   "at": [
+    -0.0,
+    8.0625,
+    14.15
+   ],
+   "size": [
+    134.6,
+    16.725,
+    88.3
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PoolDeck__121214",
+   "color": "121214",
+   "tris": 1008,
+   "at": [
+    0.3562,
+    8.85,
+    3.2
+   ],
+   "size": [
+    133.1171,
+    8.3,
+    66.5
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_PoolDeck__000000",
+   "color": "000000",
+   "tris": 6156,
+   "at": [
+    -0.0,
+    8.0625,
+    14.1226
+   ],
+   "size": [
+    135.3616,
+    16.8867,
+    88.5164
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_RoadLamp": [
+  {
+   "name": "A2_RoadLamp__3A3E45",
+   "color": "3A3E45",
+   "tris": 44,
+   "at": [
+    -0.0,
+    0.8,
+    0.0
+   ],
+   "size": [
+    3.2,
+    1.6,
+    3.2
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_RoadLamp__F7C52E",
+   "color": "F7C52E",
+   "tris": 12,
+   "at": [
+    -0.0,
+    2.8,
+    0.0
+   ],
+   "size": [
+    2.5,
+    2.6,
+    2.5
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_RoadLamp__121214",
+   "color": "121214",
+   "tris": 24,
+   "at": [
+    0.1562,
+    2.8,
+    0.0
+   ],
+   "size": [
+    2.1875,
+    2.6,
+    2.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_RoadLamp__2E333C",
+   "color": "2E333C",
+   "tris": 112,
+   "at": [
+    -0.0,
+    12.0196,
+    -3.1503
+   ],
+   "size": [
+    1.5,
+    17.0392,
+    7.8005
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_RoadLamp__4E5664",
+   "color": "4E5664",
+   "tris": 72,
+   "at": [
+    -0.0,
+    14.425,
+    -4.8
+   ],
+   "size": [
+    3.4,
+    11.65,
+    11.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_RoadLamp__FFE29A",
+   "color": "FFE29A",
+   "tris": 12,
+   "at": [
+    -0.0,
+    18.8,
+    -8.0
+   ],
+   "size": [
+    2.6,
+    0.6,
+    4.2
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "A2_RoadLamp__000000",
+   "color": "000000",
+   "tris": 276,
+   "at": [
+    -0.0,
+    10.2746,
+    -4.5
+   ],
+   "size": [
+    3.6452,
+    20.7944,
+    12.4452
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Shelter": [
+  {
+   "name": "A2_Shelter__3A3E45",
+   "color": "3A3E45",
+   "tris": 176,
+   "at": [
+    -0.0,
+    0.6,
+    0.0
+   ],
+   "size": [
+    40.6,
+    1.2,
+    35.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__4E5664",
+   "color": "4E5664",
+   "tris": 192,
+   "at": [
+    -0.0,
+    26.3,
+    0.0
+   ],
+   "size": [
+    44.0,
+    52.6,
+    33.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__2E333C",
+   "color": "2E333C",
+   "tris": 336,
+   "at": [
+    -0.0,
+    26.1414,
+    0.0
+   ],
+   "size": [
+    40.5657,
+    52.2828,
+    32.1
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__F7C52E",
+   "color": "F7C52E",
+   "tris": 1000,
+   "at": [
+    -0.0,
+    27.725,
+    0.0
+   ],
+   "size": [
+    47.0,
+    52.55,
+    39.8
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__121214",
+   "color": "121214",
+   "tris": 420,
+   "at": [
+    0.3917,
+    27.725,
+    0.0
+   ],
+   "size": [
+    46.2167,
+    52.55,
+    39.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__D8402F",
+   "color": "D8402F",
+   "tris": 36,
+   "at": [
+    -3.9,
+    53.2,
+    0.0
+   ],
+   "size": [
+    37.4,
+    0.8,
+    38.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__F6F0E2",
+   "color": "F6F0E2",
+   "tris": 36,
+   "at": [
+    3.9,
+    53.2,
+    0.0
+   ],
+   "size": [
+    37.4,
+    0.8,
+    38.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Shelter__000000",
+   "color": "000000",
+   "tris": 2196,
+   "at": [
+    0.0091,
+    26.9869,
+    0.0
+   ],
+   "size": [
+    47.1799,
+    54.219,
+    40.0711
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_SignN": [
+  {
+   "name": "A2_SignN__3A3E45",
+   "color": "3A3E45",
+   "tris": 92,
+   "at": [
+    -0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    6.2824,
+    1.3,
+    6.2824
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__F7C52E",
+   "color": "F7C52E",
+   "tris": 92,
+   "at": [
+    -0.0,
+    1.7,
+    0.0
+   ],
+   "size": [
+    4.6194,
+    1.0,
+    4.6194
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__121214",
+   "color": "121214",
+   "tris": 180,
+   "at": [
+    -0.0,
+    12.9267,
+    -6.85
+   ],
+   "size": [
+    33.24,
+    23.7866,
+    19.54
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__2E333C",
+   "color": "2E333C",
+   "tris": 28,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    1.7,
+    22.6,
+    1.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__6B3FA8",
+   "color": "6B3FA8",
+   "tris": 28,
+   "at": [
+    0.0,
+    21.6,
+    -6.85
+   ],
+   "size": [
+    1.32,
+    5.8,
+    18.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__FFF8E8",
+   "color": "FFF8E8",
+   "tris": 3488,
+   "at": [
+    -0.0,
+    16.6292,
+    -5.975
+   ],
+   "size": [
+    25.8,
+    11.1331,
+    13.85
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__F08A24",
+   "color": "F08A24",
+   "tris": 28,
+   "at": [
+    6.85,
+    16.6,
+    0.0
+   ],
+   "size": [
+    18.9,
+    5.8,
+    1.32
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__D8402F",
+   "color": "D8402F",
+   "tris": 108,
+   "at": [
+    -6.85,
+    17.55,
+    0.0
+   ],
+   "size": [
+    18.9,
+    17.7,
+    2.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignN__000000",
+   "color": "000000",
+   "tris": 4044,
+   "at": [
+    -0.0,
+    13.2086,
+    -6.7322
+   ],
+   "size": [
+    33.47,
+    26.6629,
+    20.0055
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_SignNE": [
+  {
+   "name": "A2_SignNE__3A3E45",
+   "color": "3A3E45",
+   "tris": 92,
+   "at": [
+    -0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    6.2824,
+    1.3,
+    6.2824
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__F7C52E",
+   "color": "F7C52E",
+   "tris": 120,
+   "at": [
+    -4.8414,
+    7.85,
+    4.8414
+   ],
+   "size": [
+    14.3022,
+    13.3,
+    14.3022
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__121214",
+   "color": "121214",
+   "tris": 1356,
+   "at": [
+    -0.0,
+    12.9267,
+    4.8278
+   ],
+   "size": [
+    33.24,
+    23.7866,
+    14.5557
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__2E333C",
+   "color": "2E333C",
+   "tris": 28,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    1.7,
+    22.6,
+    1.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__F08A24",
+   "color": "F08A24",
+   "tris": 28,
+   "at": [
+    6.85,
+    21.6,
+    0.0
+   ],
+   "size": [
+    18.9,
+    5.8,
+    1.32
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__FFF8E8",
+   "color": "FFF8E8",
+   "tris": 2408,
+   "at": [
+    -0.0,
+    19.1189,
+    -0.0
+   ],
+   "size": [
+    25.8,
+    6.2295,
+    1.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__6B3FA8",
+   "color": "6B3FA8",
+   "tris": 28,
+   "at": [
+    -6.85,
+    16.6,
+    -0.0
+   ],
+   "size": [
+    18.9,
+    5.8,
+    1.32
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__D8402F",
+   "color": "D8402F",
+   "tris": 80,
+   "at": [
+    -0.0,
+    25.1,
+    0.0
+   ],
+   "size": [
+    2.9,
+    2.6,
+    2.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignNE__000000",
+   "color": "000000",
+   "tris": 4140,
+   "at": [
+    -0.0,
+    13.2086,
+    4.4864
+   ],
+   "size": [
+    33.47,
+    26.6629,
+    15.514
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_SignS": [
+  {
+   "name": "A2_SignS__3A3E45",
+   "color": "3A3E45",
+   "tris": 92,
+   "at": [
+    -0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    6.2824,
+    1.3,
+    6.2824
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__F7C52E",
+   "color": "F7C52E",
+   "tris": 120,
+   "at": [
+    -0.0,
+    7.85,
+    -6.85
+   ],
+   "size": [
+    4.6194,
+    13.3,
+    18.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__121214",
+   "color": "121214",
+   "tris": 1356,
+   "at": [
+    -0.0,
+    12.9267,
+    -6.85
+   ],
+   "size": [
+    33.24,
+    23.7866,
+    19.54
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__2E333C",
+   "color": "2E333C",
+   "tris": 28,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    1.7,
+    22.6,
+    1.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__3A7AD8",
+   "color": "3A7AD8",
+   "tris": 28,
+   "at": [
+    6.85,
+    21.6,
+    0.0
+   ],
+   "size": [
+    18.9,
+    5.8,
+    1.32
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__FFF8E8",
+   "color": "FFF8E8",
+   "tris": 1304,
+   "at": [
+    0.1537,
+    18.7713,
+    -0.0
+   ],
+   "size": [
+    25.4926,
+    6.9425,
+    1.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__3E9A3A",
+   "color": "3E9A3A",
+   "tris": 28,
+   "at": [
+    -6.85,
+    16.6,
+    -0.0
+   ],
+   "size": [
+    18.9,
+    5.8,
+    1.32
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__D8402F",
+   "color": "D8402F",
+   "tris": 80,
+   "at": [
+    -0.0,
+    25.1,
+    0.0
+   ],
+   "size": [
+    2.9,
+    2.6,
+    2.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignS__000000",
+   "color": "000000",
+   "tris": 3036,
+   "at": [
+    -0.0,
+    13.2086,
+    -6.7322
+   ],
+   "size": [
+    33.47,
+    26.6629,
+    20.0055
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_SignSE": [
+  {
+   "name": "A2_SignSE__3A3E45",
+   "color": "3A3E45",
+   "tris": 92,
+   "at": [
+    -0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    6.2824,
+    1.3,
+    6.2824
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__F7C52E",
+   "color": "F7C52E",
+   "tris": 120,
+   "at": [
+    -6.85,
+    7.85,
+    0.0
+   ],
+   "size": [
+    18.9,
+    13.3,
+    4.6194
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__121214",
+   "color": "121214",
+   "tris": 1356,
+   "at": [
+    -0.0,
+    12.9267,
+    -6.85
+   ],
+   "size": [
+    33.24,
+    23.7866,
+    19.54
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__2E333C",
+   "color": "2E333C",
+   "tris": 28,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    1.7,
+    22.6,
+    1.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__3A7AD8",
+   "color": "3A7AD8",
+   "tris": 28,
+   "at": [
+    6.85,
+    21.6,
+    0.0
+   ],
+   "size": [
+    18.9,
+    5.8,
+    1.32
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__FFF8E8",
+   "color": "FFF8E8",
+   "tris": 1872,
+   "at": [
+    5.975,
+    19.1044,
+    -5.975
+   ],
+   "size": [
+    13.85,
+    6.2762,
+    13.85
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__F08A24",
+   "color": "F08A24",
+   "tris": 28,
+   "at": [
+    0.0,
+    16.6,
+    -6.85
+   ],
+   "size": [
+    1.32,
+    5.8,
+    18.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__D8402F",
+   "color": "D8402F",
+   "tris": 80,
+   "at": [
+    -0.0,
+    25.1,
+    0.0
+   ],
+   "size": [
+    2.9,
+    2.6,
+    2.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSE__000000",
+   "color": "000000",
+   "tris": 3604,
+   "at": [
+    -0.0,
+    13.2086,
+    -6.7322
+   ],
+   "size": [
+    33.47,
+    26.6629,
+    20.0055
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_SignSW": [
+  {
+   "name": "A2_SignSW__3A3E45",
+   "color": "3A3E45",
+   "tris": 92,
+   "at": [
+    -0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    6.2824,
+    1.3,
+    6.2824
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__F7C52E",
+   "color": "F7C52E",
+   "tris": 120,
+   "at": [
+    4.8414,
+    7.85,
+    -4.8414
+   ],
+   "size": [
+    14.3022,
+    13.3,
+    14.3022
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__121214",
+   "color": "121214",
+   "tris": 1356,
+   "at": [
+    -0.0,
+    12.9267,
+    -2.2572
+   ],
+   "size": [
+    24.2113,
+    23.7866,
+    28.7257
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__2E333C",
+   "color": "2E333C",
+   "tris": 28,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    1.7,
+    22.6,
+    1.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__3E9A3A",
+   "color": "3E9A3A",
+   "tris": 28,
+   "at": [
+    -4.8437,
+    21.6,
+    4.8437
+   ],
+   "size": [
+    14.2977,
+    5.8,
+    14.2977
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__FFF8E8",
+   "color": "FFF8E8",
+   "tris": 1552,
+   "at": [
+    -4.313,
+    19.4813,
+    -1.662
+   ],
+   "size": [
+    10.5261,
+    6.8373,
+    22.4761
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__D8402F",
+   "color": "D8402F",
+   "tris": 108,
+   "at": [
+    -0.0,
+    20.05,
+    -6.85
+   ],
+   "size": [
+    2.9,
+    12.7,
+    18.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignSW__000000",
+   "color": "000000",
+   "tris": 3284,
+   "at": [
+    -0.0,
+    13.2086,
+    -2.2458
+   ],
+   "size": [
+    24.4869,
+    26.6629,
+    28.9784
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_SignW": [
+  {
+   "name": "A2_SignW__3A3E45",
+   "color": "3A3E45",
+   "tris": 92,
+   "at": [
+    -0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    6.2824,
+    1.3,
+    6.2824
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__F7C52E",
+   "color": "F7C52E",
+   "tris": 120,
+   "at": [
+    6.85,
+    7.85,
+    0.0
+   ],
+   "size": [
+    18.9,
+    13.3,
+    4.6194
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__121214",
+   "color": "121214",
+   "tris": 1356,
+   "at": [
+    -0.0,
+    12.9267,
+    6.85
+   ],
+   "size": [
+    33.24,
+    23.7866,
+    19.54
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__2E333C",
+   "color": "2E333C",
+   "tris": 28,
+   "at": [
+    -0.0,
+    12.9,
+    0.0
+   ],
+   "size": [
+    1.7,
+    22.6,
+    1.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__D8402F",
+   "color": "D8402F",
+   "tris": 108,
+   "at": [
+    -6.85,
+    22.55,
+    0.0
+   ],
+   "size": [
+    18.9,
+    7.7,
+    2.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__FFF8E8",
+   "color": "FFF8E8",
+   "tris": 1552,
+   "at": [
+    -5.975,
+    18.7187,
+    5.8213
+   ],
+   "size": [
+    13.85,
+    6.8373,
+    13.5426
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__3E9A3A",
+   "color": "3E9A3A",
+   "tris": 28,
+   "at": [
+    0.0,
+    16.6,
+    6.85
+   ],
+   "size": [
+    1.32,
+    5.8,
+    18.9
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_SignW__000000",
+   "color": "000000",
+   "tris": 3284,
+   "at": [
+    -0.0,
+    13.2086,
+    6.7322
+   ],
+   "size": [
+    33.47,
+    26.6629,
+    20.0055
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_Volcano": [
+  {
+   "name": "A2_Volcano__232528",
+   "color": "232528",
+   "tris": 93,
+   "at": [
+    3.8661,
+    22.5,
+    0.4625
+   ],
+   "size": [
+    117.6006,
+    45.0,
+    113.1919
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Volcano__34373D",
+   "color": "34373D",
+   "tris": 167,
+   "at": [
+    1.8178,
+    22.5,
+    1.3643
+   ],
+   "size": [
+    121.6972,
+    45.0,
+    114.9955
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Volcano__18191C",
+   "color": "18191C",
+   "tris": 144,
+   "at": [
+    1.8178,
+    22.5,
+    1.279
+   ],
+   "size": [
+    121.6972,
+    45.0,
+    115.166
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Volcano__FF3B00",
+   "color": "FF3B00",
+   "tris": 238,
+   "at": [
+    5.3864,
+    22.4625,
+    -0.3972
+   ],
+   "size": [
+    102.4849,
+    46.065,
+    110.7978
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Volcano__FF9A1E",
+   "color": "FF9A1E",
+   "tris": 224,
+   "at": [
+    6.1389,
+    22.7595,
+    -0.3972
+   ],
+   "size": [
+    101.6035,
+    46.065,
+    111.4215
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Volcano__8B3A2B",
+   "color": "8B3A2B",
+   "tris": 292,
+   "at": [
+    -1.4199,
+    16.6219,
+    0.804
+   ],
+   "size": [
+    115.066,
+    34.6479,
+    108.6823
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_Volcano__000000",
+   "color": "000000",
+   "tris": 1158,
+   "at": [
+    1.8219,
+    22.5589,
+    1.2835
+   ],
+   "size": [
+    122.2398,
+    47.0837,
+    115.7223
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_WallPanel": [
+  {
+   "name": "A2_WallPanel__5A606A",
+   "color": "5A606A",
+   "tris": 56,
+   "at": [
+    -0.0,
+    9.0,
+    -1.0
+   ],
+   "size": [
+    16.0,
+    18.0,
+    2.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__3A3E45",
+   "color": "3A3E45",
+   "tris": 188,
+   "at": [
+    -0.0,
+    9.0,
+    -1.4
+   ],
+   "size": [
+    16.0,
+    18.0,
+    3.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__74372A",
+   "color": "74372A",
+   "tris": 12,
+   "at": [
+    -0.0,
+    6.7,
+    -1.8
+   ],
+   "size": [
+    12.2,
+    8.8,
+    0.5
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__9A4E3C",
+   "color": "9A4E3C",
+   "tris": 312,
+   "at": [
+    -0.0,
+    7.15,
+    -2.17
+   ],
+   "size": [
+    12.0,
+    8.64,
+    0.64
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__B9694F",
+   "color": "B9694F",
+   "tris": 84,
+   "at": [
+    -0.0,
+    7.15,
+    -2.17
+   ],
+   "size": [
+    12.0,
+    8.64,
+    0.64
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__F7C52E",
+   "color": "F7C52E",
+   "tris": 12,
+   "at": [
+    -0.0,
+    14.1,
+    -1.5
+   ],
+   "size": [
+    16.0,
+    1.5,
+    3.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__121214",
+   "color": "121214",
+   "tris": 60,
+   "at": [
+    0.386,
+    14.1,
+    -1.5
+   ],
+   "size": [
+    15.172,
+    1.5,
+    3.1
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPanel__000000",
+   "color": "000000",
+   "tris": 724,
+   "at": [
+    -0.0,
+    8.9791,
+    -1.4209
+   ],
+   "size": [
+    16.2452,
+    18.2034,
+    3.8034
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ],
+ "A2_WallPillar": [
+  {
+   "name": "A2_WallPillar__3A3E45",
+   "color": "3A3E45",
+   "tris": 112,
+   "at": [
+    -0.0,
+    10.575,
+    0.0
+   ],
+   "size": [
+    5.2,
+    21.15,
+    5.2
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPillar__5A606A",
+   "color": "5A606A",
+   "tris": 44,
+   "at": [
+    -0.0,
+    9.0,
+    0.0
+   ],
+   "size": [
+    4.0,
+    18.0,
+    4.0
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPillar__F7C52E",
+   "color": "F7C52E",
+   "tris": 24,
+   "at": [
+    -0.0,
+    14.1,
+    0.0
+   ],
+   "size": [
+    4.62,
+    1.5,
+    4.6
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPillar__121214",
+   "color": "121214",
+   "tris": 72,
+   "at": [
+    -0.0,
+    14.1,
+    0.0
+   ],
+   "size": [
+    4.72,
+    1.5,
+    4.7
+   ],
+   "neon": false,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPillar__FFE29A",
+   "color": "FFE29A",
+   "tris": 44,
+   "at": [
+    -0.0,
+    19.8,
+    0.0
+   ],
+   "size": [
+    2.6,
+    1.8,
+    2.6
+   ],
+   "neon": true,
+   "transparency": 0
+  },
+  {
+   "name": "A2_WallPillar__000000",
+   "color": "000000",
+   "tris": 296,
+   "at": [
+    -0.0,
+    10.5541,
+    0.0
+   ],
+   "size": [
+    5.4452,
+    21.3534,
+    5.4452
+   ],
+   "neon": false,
+   "transparency": 0
+  }
+ ]
+}
