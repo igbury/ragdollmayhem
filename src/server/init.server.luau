@@ -4563,6 +4563,7 @@ if MAP_ON.FACTORY then
 	end
 end
 Map.build(hazard)
+require(script.Christmas).start() -- snow on the grass, the tree and the other holiday props
 require(script.Pools).start({ -- the acid, lava and electric pools between the launch ramp and the ruins
 	dummies = dummies, harm = harm, kill = kill, knockDown = knockDown, release = release, addInjury = addInjury,
 	hazard = hazard, fx = fxRemote, Sfx = Sfx, sign = Map.sign,
